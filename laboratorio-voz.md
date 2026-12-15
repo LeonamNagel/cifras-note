@@ -2,7 +2,15 @@
 
 O leitor prepara as colunas antes de escutar. Só um evento de fala ou um comando manual movimenta a cifra. O tempo sozinho nunca vira uma página. A execução normal continua com Shift, toque no verso, setas, espaço e pedal. Com voz, voltar uma vez reinicia a tela e duas vezes rapidamente recua. A escuta continua habilitada ao trocar de música. O app encerra o reconhecedor anterior e inicia outro para isolar respostas atrasadas.
 
-## Como a decisão funciona
+## Padrão do leitor · versão A
+
+O teste com voz e violão favoreceu a versão A. O leitor voltou a usar o comparador `createMatcher` e as decisões de virada de `c11a17a`. Em trechos ambíguos, aguarda mais palavras ou o resultado final. Na última coluna de uma tela dupla, pode virar em um dos dois últimos versos. Na tela simples, vira ao reconhecer o último. Em três colunas, centraliza o verso quando possível.
+
+A integração preserva o destaque ao redimensionar, ignora resultados de uma escuta anterior e descarta a parcial que estava pendente antes de um clique. Reenvios idênticos de um resultado final em menos de 400 ms não contam como outra frase.
+
+## Modelo experimental de contexto
+
+O histórico abaixo descreve o modelo experimental e os testes realizados quando ele era o padrão. A comparação sintética serve para investigar casos controlados. O ensaio com voz e violão guiou a escolha do modelo de uso diário.
 
 1. `voice.js` percorre todas as colunas e registra a posição de cada verso em todas as janelas. O identificador combina a seção e a linha dentro dela. Cada escuta tem uma geração e cada resultado tem um índice. O navegador pode [reescrever ou remover resultados parciais](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognitionEvent/results). Correções manuais invalidam o segmento pendente. Uma entrega com vários resultados produz uma única atualização visual.
 2. `match.js` indexa a frequência por verso e região, pares de palavras e ocorrências idênticas. Um alinhamento ponderado tolera contrações, fonética aproximada, palavras emendadas, incompletas e inversões. Mantém até cinco hipóteses. O alinhamento contínuo anterior ainda ajuda em versos curtos na progressão local. As pontuações ordenam candidatos, sem representar probabilidades calibradas.
@@ -17,12 +25,13 @@ Na raiz do projeto com Node recente, Chrome e Playwright instalados, rode
 ```sh
 node --test *.test.mjs
 node check-voice.cjs
+node voice-lab.mjs --model=app
 node voice-lab.mjs --seed=731
 node voice-lab.mjs --seed=1907 --split=test
 node voice-lab.mjs --model=new --file=desenho-de-deus --case=skip --trace
 ```
 
-O laboratório usa os TXT locais e escreve JSON por modelo na saída padrão. A opção de rastreamento envia índices, tempo, janela e motivo para stderr, sem imprimir a letra. A comparação requer o commit `c11a17a` no Git. Use `--model=new` sem o histórico. A opção `--baseline` no teste de navegador reproduz falhas conhecidas da versão anterior. O Chrome usa textos sintéticos e um reconhecedor simulado em perfil isolado.
+O laboratório usa os TXT locais e escreve JSON por modelo na saída padrão. A opção de rastreamento envia índices, tempo, janela e motivo para stderr, sem imprimir a letra. A comparação requer o commit `c11a17a` no Git. Use `--model=app` para avaliar o código do leitor instalado e `--model=new` para avaliar o modelo de contexto sem o histórico. A opção `--baseline` no teste de navegador reproduz falhas conhecidas da versão anterior. O Chrome usa textos sintéticos e um reconhecedor simulado em perfil isolado.
 
 Para explorar outra transcrição, os exemplos em `follower.test.mjs` usam `createFollower(rows, view)`. Passe a `feed` um objeto com `at` em ms crescentes, `text`, `final`, `confidence` e `id`. Mantenha o mesmo ID enquanto revisar a frase e mude-o para cada segmento novo. Use `seek`, `pause` e `reflow` para intervenções, interrupções e alterações de tela. Cada música começa com outra instância.
 
@@ -67,9 +76,9 @@ Na execução de referência em Node, a linha de base consumiu 3,12 s de CPU e a
 
 ## Diagnóstico e teste acústico
 
-Abra [o leitor com diagnóstico](http://127.0.0.1:4183/#voz). No console do navegador, chame `diagnosticoVoz()` durante a escuta. O objeto inclui palavras recentes normalizadas, alternativas, índices provável e confirmado, seção, andamento em palavras por segundo, histórico, motivo da decisão e custo em ms. A função só existe nessa abertura. A aplicação não grava áudio nem persiste a transcrição. O console pode reter o que você decidir imprimir. Prefira inspecionar só os índices quando houver outras pessoas.
+Abra [o leitor com diagnóstico](http://127.0.0.1:4183/#voz). No console do navegador, chame `diagnosticoVoz()` durante a escuta. O objeto informa modelo, página, índice confirmado, índice proposto e intervalo entre versos em milissegundos. A função só existe nessa abertura. A aplicação não grava áudio nem persiste a transcrição. O console pode reter o que você decidir imprimir. Prefira inspecionar só os índices quando houver outras pessoas.
 
-Para um ensaio real, escolha as mesmas passagens em cada condição. Anote separadamente início esperado da virada, virada observada, intervenção manual, repetição e recuperação. Compare fala, canto, canto com violão e coro com interrupções. Inclua uma pausa de 15 segundos, uma antecipação do refrão e um retorno manual durante uma parcial. Repita no modo local quando instalado. Não misture essas medidas com as simulações. Ainda não há resultados acústicos.
+Para um ensaio real, escolha as mesmas passagens em cada condição. Anote separadamente início esperado da virada, virada observada, intervenção manual, repetição e recuperação. Compare fala, canto, canto com violão e coro com interrupções. Inclua uma pausa de 15 segundos, uma antecipação do refrão e um retorno manual durante uma parcial. Repita no modo local quando instalado. Não misture essas medidas com as simulações. O teste pessoal foi qualitativo, sem medição acústica.
 
 O modo normal usa a entrada do próprio navegador, que pode enviar áudio para transcrição. A preferência [processLocally](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/processLocally) exige suporte e pacote pt-BR. A [API de fala](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API) também prevê sugestões de vocabulário, mas favorecer refrões antes da hora pode tornar falsas coincidências mais prováveis. A aplicação usa o vocabulário depois da transcrição.
 

@@ -1,4 +1,4 @@
-import {createFollower} from './follower.js'
+import {createMatcher} from './match.js'
 
 const $=selector=>document.querySelector(selector)
 const Recognition=window.SpeechRecognition || window.webkitSpeechRecognition
@@ -24,8 +24,7 @@ function indexMusic(pages){
           copy.querySelectorAll('b,[data-chord]').forEach(chord=>chord.remove())
           const text=copy.textContent.replaceAll('\u200b','')
           if(!/\p{L}/u.test(text) || /^Parte \d+ de \d+$/i.test(text))continue
-          const row={el,text,visible:new Map(),id:el.dataset.anchor,
-            section:el.dataset.section,kind:el.dataset.kind,changes:el.querySelectorAll('[data-chord]').length}
+          const row={el,text,visible:new Map()}
           entries.push(row)
           rows.push(row)
         }
@@ -108,9 +107,12 @@ function localOptions(){
 export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=>{},toast=()=>{}}){
   const button=$('#voice'), dialog=$('#voiceDialog'), local=localOptions()
   let recognizer,timer,pages,page,rows=[],cursor=-1,auto=true
-  let detector,songKey,epoch=0,firstResult=0,pending=-1,discard=-1
-  // Só a sessão de diagnóstico tem acesso ao último quadro, nunca ao áudio.
-  if(location.hash==='#voz')window.diagnosticoVoz=()=>detector?.inspect()
+  let songKey,discard=-1,lastFinal='',finalAt=0
+  let recent='',firstResult=0,pending=[],ignored=[]
+  let align,sections,kinds,proposal,lastMove=0,lastWord=0,interval=0
+  if(window.location?.hash==='#voz')window.diagnosticoVoz=()=>({
+    modelo:'A',pagina:page,confirmado:cursor,proposto:proposal?.index,intervaloMs:interval
+  })
   function status(text){
     button.querySelector('span').textContent=text
     button.ariaPressed=String(!!recognizer)
@@ -121,76 +123,74 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     rows[cursor]?.el.classList.remove('singing')
     cursor=-1
   }
-  function fence(){
-    if(pending>=0)discard=pending
-  }
-  function render(out){
-    const {index,confirmed}=out
-    const row=rows[index]
-    if(!row || !out.move && !row.visible.has(page))return
-    if(cursor!==index){
-      clear()
-      clearCarry()
-      cursor=index
-      row.el.classList.add('singing')
-    }
-    if(out.move){
-      if(out.page===page+1 && row.visible.has(page))advance(row.el)
-      else jump(out.page)
-      page=out.page
-    }
-    if(confirmed===index && row.visible.has(page))onLine(row.el)
+  function startPhrase(){
+    lastFinal=''
+    recent=''
+    proposal=null
+    lastWord=lastMove=interval=0
+    ignored=pending.slice()
   }
   function follow(list,index,key=songKey){
-    const changed=songKey!==key
-    const reflow=detector && pages!==list && !changed
-    page=index
+    const changed=key!==songKey
+    const anchor=!changed && list!==pages && rows[cursor]?.el.dataset.anchor
+    songKey=key
+    if(list===pages && pending.length)discard=firstResult+pending.length-1
+    clear()
+    startPhrase()
     if(pages!==list){
-      clear()
       pages=list
       rows=indexMusic(pages)
+      sections=rows.map(row=>row.el.dataset.section)
+      kinds=rows.map(row=>row.el.dataset.kind)
+      align=createMatcher(rows.map(row=>row.text))
     }
-    songKey=key
-    if(!recognizer){detector=null;return}
-    const view={page,columns:pages[page].columns.length,auto}
-    if(reflow){
-      const out=detector.reflow(rows,view)
-      if(out.replacement)detector=out.replacement
-      if(out.page!==page){page=out.page;jump(page)}
-      if(rows[out.index]?.visible.has(page))render({...out,move:false})
-      return
+    page=index
+    if(recognizer && changed){
+      const previous=recognizer
+      recognizer=null
+      clearTimeout(timer)
+      previous.abort()
+      listen()
+    }else if(recognizer && anchor){
+      const target=rows.findIndex(row=>row.el.dataset.anchor===anchor && row.visible.has(page))
+      if(target>=0)highlight(target)
     }
-    fence()
+  }
+  function highlight(index){
     clear()
-    if(changed || !detector){
-      detector=createFollower(rows,view)
-      if(changed && recognizer){
-        const old=recognizer
-        recognizer=null
-        clearTimeout(timer)
-        old.abort()
-        listen()
-      }
-    }else detector.seek(-1,index,performance.now())
+    cursor=index
+    const el=rows[cursor].el
+    el.classList.add('singing')
+    onLine(el)
+  }
+  // A mesma linha pode estar à direita, no meio ou à esquerda de janelas vizinhas.
+  function center(row){
+    const windows=[...row.visible]
+    // Só a primeira e a última coluna não têm uma janela central.
+    const target=(windows.find(([,column])=>column===1) || windows[0])[0]
+    if(target===page)return
+    if(target===page+1)advance(row.el)
+    else jump(target)
+    page=target
   }
   function seek(el,index=page){
     if(!recognizer)return false
     const target=rows.findIndex(row=>row.visible.has(index) && (!el || row.el===el))
-    fence()
-    clear()
+    if(target<0)return false
     clearCarry()
-    page=index
-    const out=detector.seek(target,index,performance.now(),!!el)
-    render(out)
-    return target>=0
+    follow(pages,index)
+    highlight(target)
+    if(el && auto && pages[page].columns.length===3)center(rows[target])
+    return true
   }
   function stop(){
     clearTimeout(timer)
     const current=recognizer
     recognizer=null
+    pending=[]
+    startPhrase()
     current?.abort()
     clear()
-    detector=null
     onActive(false)
     status('Voz')
     setMode(false)
@@ -208,6 +208,53 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     stop()
     toast(errors[code] || 'Escuta encerrada. Use o toque ou as setas.')
   }
+  function track(text,final,confidence,now){
+    const first=rows.findIndex(row=>row.visible.has(page))
+    const last=rows.findLastIndex(row=>row.visible.has(page))
+    if(first<0)return
+    const elapsed=now-lastMove
+    const rapid=interval>0 && elapsed<interval*.3
+    const candidate=align(cursor,text,{first,last:auto && jump && cursor>=0 ? rows.length-1 : last,
+      sections,kinds,confidence,rapid})
+    if(!candidate){proposal=null;return}
+    const {index,certain,repeat}=candidate
+    const row=rows[index]
+    const visible=row.visible.has(page)
+    if(!visible && (!auto || !jump || index===cursor))return
+
+    // Uma revisão parcial não vale como uma segunda frase. Espere mais
+    // palavras ou a confirmação do navegador antes de um salto arriscado.
+    const confirmed=proposal?.index===index && text!==proposal.text && now-proposal.time>150
+    if(proposal?.index!==index)proposal={index,text,time:now}
+    if((!certain || repeat || !visible || rapid) && !final && !confirmed)return
+    if((!visible || repeat) && !certain)return
+    const three=auto && pages[page].columns.length===3
+    if(index!==cursor){
+      if(index===cursor+1 && lastMove && elapsed>450 && elapsed<9000)
+        interval=interval ? interval*.7+elapsed*.3 : elapsed
+      lastMove=now
+      clearCarry()
+      if(!visible && !three){
+        const destinations=[...row.visible.keys()]
+        page=repeat?destinations.at(-1):destinations[0]
+        jump(page)
+      }
+      highlight(index)
+    }
+    status('Parar')
+    if(three){
+      if(certain)center(row)
+      return
+    }
+    if(!auto || !pages[page+1] || repeat || !certain || !visible)return
+    const single=pages[page].columns.length===1
+    const column=row.visible.get(page)
+    const ready=single ? index===last : column===1 && rows[index+2]?.visible.get(page)!==1
+    if(ready){
+      advance(row.el)
+      page++
+    }
+  }
   function listen(){
     let engine
     try{engine=new Recognition()}catch{return fail('audio-capture')}
@@ -223,8 +270,9 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     engine.interimResults=true
     let started=false
     firstResult=0
-    pending=discard=-1
-    const generation=++epoch
+    discard=-1
+    pending=[]
+    ignored=[]
     engine.onstart=()=>{
       if(recognizer!==engine)return
       started=true
@@ -232,39 +280,55 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     }
     engine.onresult=event=>{
       if(recognizer!==engine)return
-      const at=performance.now()
-      let decision
-      // O navegador devolve todos os finais anteriores e uma cauda mutável.
-      // Uma revisão substitui o mesmo segmento. Aplique só o último quadro.
-      const from=Math.max(firstResult,event.resultIndex ?? 0)
-      pending=event.results.length-1
-      for(let i=from;i<event.results.length;i++){
-        const result=event.results[i]
-        if(result.isFinal)firstResult=i+1
-        if($('dialog[open]') || i<=discard){
-          if(!result.isFinal)discard=Math.max(discard,i)
-          else if(i===discard)discard=-1
+      const now=performance.now()
+      if(lastWord && now-lastWord>10000)startPhrase()
+      const results=Array.from(event.results).slice(firstResult)
+      if(!results.length)return
+      pending=[]
+      const parts=[recent]
+      for(const [i,result] of results.entries()){
+        const tokens=result[0].transcript.trim().split(/\s+/)
+        // Uma parcial iniciada antes da correção pode voltar inteiramente reescrita.
+        if(firstResult+pending.length<=discard){
+          if(result.isFinal)firstResult++
+          else pending.push(tokens)
           continue
         }
-        const out=detector.feed({at,id:generation+'-'+i,text:result[0].transcript,
-          final:result.isFinal,confidence:result[0].confidence})
-        decision=out
+        const old=ignored[i] || []
+        let skip=0
+        while(skip<old.length && old[skip]===tokens[skip])skip++
+        const fresh=tokens.slice(skip).join(' ')
+        // O serviço às vezes reenvia o mesmo verso logo após a virada.
+        if(fresh===lastFinal && now-finalAt<400){
+          if(result.isFinal)firstResult++
+          else pending.push(tokens)
+          continue
+        }
+        parts.push(fresh)
+        if(!result.isFinal){
+          pending.push(tokens)
+          continue
+        }
+        lastFinal=fresh
+        finalAt=now
+        recent=(recent+' '+fresh).trim().split(/\s+/).slice(-14).join(' ')
+        firstResult++
       }
-      if(pending<firstResult)pending=-1
-      if(!decision)return
-      render({...decision,move:decision.page!==page})
-      if(decision.index>=0)status('Parar')
+      ignored=ignored.slice(results.length-pending.length,results.length)
+      if($('dialog[open]')){startPhrase();return}
+      if(!parts.slice(1).some(Boolean))return
+      lastWord=now
+      const last=results.at(-1)
+      track(parts.join(' ').trim(),last.isFinal,last[0].confidence,now)
     }
     engine.onerror=event=>{
       if(recognizer!==engine)return
-      if(event.error==='no-speech'){fence();detector.pause();return}
+      if(event.error==='no-speech'){startPhrase();return}
       fail(local.enabled() && event.error==='service-not-allowed'?'local':event.error)
     }
     engine.onend=()=>{
       if(recognizer!==engine)return
       if(!started)return fail('network')
-      detector.pause()
-      engine.onresult=()=>{}
       timer=setTimeout(()=>{if(recognizer===engine)listen()},400)
     }
     try{engine.start()}catch{fail('audio-capture')}
@@ -280,7 +344,6 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     button.blur()
     onActive(true)
     setMode(auto)
-    detector=createFollower(rows,{page,columns:pages[page].columns.length,auto})
     listen()
   }
   function toggle(){

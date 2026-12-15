@@ -1,4 +1,4 @@
-// node voice-lab.mjs [--baseline] [--seed=731] [--split=dev|test] [--model=single|new] [--case=...] [--file=...] [--trace]
+// node voice-lab.mjs [--baseline] [--seed=731] [--split=dev|test] [--model=app|single|new] [--case=...] [--file=...] [--trace]
 // Apenas transcrições sintéticas em memória. Nenhum áudio, letra ou resultado real é persistido.
 import {readFileSync,readdirSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
@@ -11,6 +11,7 @@ const seed=Number(arg('seed') || 731)
 if(!Number.isSafeInteger(seed))throw Error('Informe uma semente inteira.')
 const trace=process.argv.includes('--trace')
 const baseline=process.argv.includes('--baseline')
+const app=!baseline && arg('model')==='app'
 const hash=text=>[...text].reduce((n,c)=>Math.imul(n^c.charCodeAt(0),16777619)>>>0,2166136261)
 function random(n){
   return ()=>((n=(Math.imul(1664525,n)+1013904223)>>>0)/4294967296)
@@ -49,8 +50,9 @@ const document={createElement:stub,addEventListener:noop,querySelector(selector)
 const browser={document,window:{SpeechRecognition:Speech,addEventListener:noop},
   localStorage:{getItem:key=>String(key==='cifras:anticipate')},performance:{now:()=>now},setTimeout:fn=>fn()}
 let old
-if(!arg('model') || baseline){
-  const source=original('voice.js').replace("'./match.js'","'"+moduleURL(original('match.js'))+"'")
+if(!arg('model') || baseline || app){
+  const load=file=>app?readFileSync(new URL(file,import.meta.url),'utf8'):original(file)
+  const source=load('voice.js').replace("'./match.js'","'"+moduleURL(load('match.js'))+"'")
   globalThis.voiceLabBrowser=browser
   old=await import(moduleURL('const {document,window,performance,localStorage,setTimeout}=globalThis.voiceLabBrowser;\n'+source))
   delete globalThis.voiceLabBrowser
@@ -100,7 +102,7 @@ function legacy(view){
     pause(){engine.onerror({error:'no-speech'})},
     restart(){engine.onend()},
     change(next,e){
-      view=next;page=0;index=-1;api.follow(next.pages,0)
+      view=next;page=0;index=-1;api.follow(next.pages,0,e.action==='resize'?undefined:String(now))
       return e.action==='resize'?this.seek(e.truth,0):0
     }
   }
@@ -320,8 +322,9 @@ function report(factory,label){
     peakRSSKiB:process.resourceUsage().maxRSS,buckets}))
 }
 if(!arg('model') || baseline)report(legacy,'c11a17a')
-if(!baseline){
-  if(arg('model') && !['new','single'].includes(arg('model')))throw Error('Escolha --model=new ou --model=single')
+if(app)report(legacy,'app')
+if(!baseline && !app){
+  if(arg('model') && !['new','single'].includes(arg('model')))throw Error('Escolha --model=app, --model=new ou --model=single')
   const {createFollower}=await import('./follower.js')
   function modern(singleFrame){
     return view=>{

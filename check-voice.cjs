@@ -92,6 +92,7 @@ async function open(browser,viewport,motion,errors,early){
 }
 
 async function forecast(p){
+  const last=await anchor(rows(p,1).last())
   await rows(p,1).last().click()
   const next=rows(p,2).first()
   const id=await anchor(next),text=await verse(next)
@@ -99,8 +100,9 @@ async function forecast(p){
   await sing(p,prefix[0],false)
   assert.equal(await number(p),1)
   await sing(p,prefix.join(' '),false)
-  await expectLine(p,id,1)
-  assert.equal(await number(p),2)
+  // Na versão A, o prefixo ambíguo mantém o verso atual até haver confirmação.
+  await expectLine(p,last,1)
+  assert.equal(await number(p),1)
   await sing(p,text)
   await expectLine(p,id,1)
   assert.equal(await number(p),2)
@@ -296,7 +298,7 @@ async function turn(p,n,motion,durationMs){
   const failures=[]
   try{
     for(const [name,fn,size=desktop,motion='reduce'] of [
-      ['antecipar na parcial',forecast],['centralizar',center],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
+      ['confirmar a entrada na versão A',forecast],['centralizar',center],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
       ['retomada',resume],['rodapé',p=>turn(p,1,'reduce'),portrait],
       ['duas colunas',p=>turn(p,2,'no-preference'),landscape,'no-preference'],
       ['três colunas',p=>turn(p,3,'no-preference'),desktop,'no-preference'],
