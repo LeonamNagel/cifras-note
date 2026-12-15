@@ -344,12 +344,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     try{engine.start()}catch{fail('audio-capture')}
   }
   const preference='cifras:anticipate'
-  let configured=false
-  try{
-    const saved=localStorage.getItem(preference)
-    configured=saved==='true' || saved==='false'
-    auto=saved!=='false'
-  }catch{}
+  try{auto=localStorage.getItem(preference)!=='false'}catch{}
   function activate(){
     button.blur()
     onActive(true)
@@ -358,7 +353,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   }
   function toggle(){
     if(recognizer)return stop()
-    if(!configured || !Recognition || !rows.length)return prompt()
+    if(!Recognition || !rows.length)return prompt()
     activate()
   }
   button.onclick=toggle
@@ -371,7 +366,6 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   $('#startVoice').onclick=()=>{
     auto=$('#autoTurn').checked
     local.save()
-    configured=true
     try{localStorage.setItem(preference,String(auto))}catch{}
     dialog.close()
     activate()

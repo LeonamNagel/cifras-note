@@ -85,9 +85,12 @@ async function open(browser,viewport,motion,errors,early){
   await p.addInitScript(setup,early)
   await p.goto('http://127.0.0.1:4183/')
   await p.waitForSelector('body[data-loaded=true]',{timeout:20000})
-  await p.click('#voice')
-  assert.equal(await p.locator('#voiceOptions details').first().evaluate(el=>el.open),false)
-  await p.click('#startVoice')
+  if(early)await p.keyboard.press('Shift')
+  else await p.click('#voice')
+  if(baseline)await p.click('#startVoice')
+  assert.equal(await p.locator('#voiceDialog').isVisible(),false)
+  assert.equal(await p.getAttribute('#voice','aria-pressed'),'true')
+  assert.equal(await p.evaluate(()=>engines.length),1)
   return p
 }
 
