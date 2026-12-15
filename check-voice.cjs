@@ -72,7 +72,7 @@ async function open(browser,viewport,motion,errors,early){
   p.on('pageerror',e=>errors.push(e.message))
   // Carregue os módulos reais diretamente do checkout. Assim a validação
   // não depende da disponibilidade do servidor compartilhado.
-  await p.route('http://127.0.0.1:4183/**',route=>{
+  await p.route('http://127.0.0.1:4184/**',route=>{
     const file=new URL(route.request().url()).pathname.slice(1)||'index.html'
     if(!/^[\w.-]+\.(?:html|css|js|svg|png|webmanifest)$/.test(file))
       return route.fulfill({status:404,body:''})
@@ -83,7 +83,7 @@ async function open(browser,viewport,motion,errors,early){
   // concorrentes e mantenha este teste reproduzível sem o catálogo privado.
   await p.route('**/cifras/*.txt',r=>r.fulfill({status:404,body:''}))
   await p.addInitScript(setup,early)
-  await p.goto('http://127.0.0.1:4183/')
+  await p.goto('http://127.0.0.1:4184/')
   await p.waitForSelector('body[data-loaded=true]',{timeout:20000})
   if(early)await p.keyboard.press('Shift')
   else await p.click('#voice')

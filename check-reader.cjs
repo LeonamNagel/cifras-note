@@ -8,7 +8,7 @@ const assert=require('node:assert/strict')
     p.setDefaultTimeout(40000)
     const errors=[]
     p.on('pageerror',e=>errors.push(e.message))
-    await p.goto('http://127.0.0.1:4183/')
+    await p.goto('http://127.0.0.1:4184/')
     await p.waitForSelector('body[data-loaded=true]')
     await p.evaluate(async()=>{
       const {loadItem,loadExtras}=await import('./catalog.js')

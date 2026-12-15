@@ -1,9 +1,9 @@
 # Cifras Note
 
-Abra [o leitor local](http://127.0.0.1:4183/). Se o servidor estiver parado, execute na pasta do projeto
+Abra [o leitor local](http://127.0.0.1:4184/). Reutilize a porta 4184 para todas as atualizações. Só inicie o servidor se estiver parado, na pasta do projeto
 
 ```sh
-python3 -m http.server 4183 --bind 127.0.0.1
+python3 -m http.server 4184 --bind 127.0.0.1
 ```
 
 O app usa HTML, CSS e módulos JS. Os TXT ficam fora do Git. Sem eles, a instalação abre os guias com trechos e aceita importações por texto ou arquivo. O endereço local vale apenas no próprio aparelho.
@@ -61,7 +61,7 @@ A rotina usa a lista de músicas e versões de `songs.js` e `repertorio.js`. Ela
 
 Execute o comando novamente para completar downloads pendentes. Arquivos existentes são preservados. Se houver falhas, a rotina informa os títulos afetados, continua com os demais e termina com código de erro. A validação confere a página de origem nos downloads e verifica se o texto contém acordes reconhecidos pelo importador. A rotina também salva cópias em `cifras/` dentro do app. Se uma cópia já existir e for diferente, ela é preservada e a divergência é informada.
 
-Ao abrir o [Cifras Note local](http://127.0.0.1:4183/), as cifras completas são carregadas automaticamente. Para alternar entre a cifra e o guia curto, clique no nome da versão. Se faltar um TXT, o guia curto continua disponível quando existir. Músicas sem guia aparecem quando o TXT está disponível. As versões importadas pelo usuário permanecem no navegador.
+Ao abrir o [Cifras Note local](http://127.0.0.1:4184/), as cifras completas são carregadas automaticamente. Para alternar entre a cifra e o guia curto, clique no nome da versão. Se faltar um TXT, o guia curto continua disponível quando existir. Músicas sem guia aparecem quando o TXT está disponível. As versões importadas pelo usuário permanecem no navegador.
 
 ### Baixar também as simplificadas
 
@@ -139,7 +139,7 @@ Cada execução produz uma pasta privada em `~/Cifras-Note-auditoria/execucao-�
 1. O downloader exige duas leituras iguais do bloco em até três tentativas. Rejeita ciclos, HTML de erro, texto inválido e dados insuficientes para importação automática. Novas extrações do lote gravam `.txt.json` junto ao original em Downloads com endereço, data, indicação de tom, afinação, capo e SHA-256. A igualdade entre cópias antigas não comprova a integridade histórica da página original.
 2. O parser preserva o texto bruto e normaliza a representação para tocar. Interpreta marcações técnicas, separa saídas de repetições e mantém avisos da fonte fora do índice de voz. Um segundo leitor compara palavras, símbolos, posições, títulos e repetições. O teste percorre deslocamentos de −11 a +11, retirada do capo e sugestões de digitação. A recomendação considera esforço e pestanas. Não estima extensão vocal.
 3. O Chrome usa os arquivos reais do projeto em contexto isolado, com a rede interceptada. O auditor percorre as páginas com os controles do app, mede texto e acordes e compara o conteúdo renderizado. A matriz em `audit-browser.cjs` inclui tela cheia, zoom até 44 px, transposição, posição recomendada e ausência de capo. O leitor volta a medir margens até três vezes. A prévia reduz a fonte até 14 px, permite quebra e, se preciso, conserva somente o começo tocável com palavras e acordes inteiros. A página seguinte mantém o conteúdo completo.
-4. O auditor salva a primeira imagem de cada tipo de problema por configuração e versão e registra as demais ocorrências por página. Roda os testes `*.test.mjs` e `*.test.cjs`. Para exercitar a escuta simulada use `node check-voice.cjs` e `node voice-lab.mjs --model=app`. Para testar sessão e importação offline, rode `node check-session.cjs` com o app local na porta 4183.
+4. O auditor salva a primeira imagem de cada tipo de problema por configuração e versão e registra as demais ocorrências por página. Roda os testes `*.test.mjs` e `*.test.cjs`. Para exercitar a escuta simulada use `node check-voice.cjs` e `node voice-lab.mjs --model=app`. Para testar sessão e importação offline, rode `node check-session.cjs` com o app local na porta 4184.
 5. Cifras particulares importadas pelo formulário ficam no navegador. Ao salvar, o app confere estrutura musical e dimensões das páginas na tela atual. Para ver os alertas musicais, abra o seletor de versão. O processo de terminal não lê o armazenamento privado do Chrome.
 
 A verificação da âncora compara o ponto escrito na fonte com a sílaba exibida. Não identifica uma sílaba errada já presente na fonte nem prova a completude de uma gravação. A ausência da tônica e diferenças entre versões são indícios para revisão, inclusive em relativos maiores e menores. Os guias curtos são verificados separadamente. Os resultados de voz usam texto, sem captura de microfone.

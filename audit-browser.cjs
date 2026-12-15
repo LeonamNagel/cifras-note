@@ -129,7 +129,7 @@ function instrument(){
 
 async function visual(root,out,{configs=screens,targets,examples=[],recommended={}}={}){
   const browser=await chromium.launch({channel:'chrome'})
-  const errors=[],captures=[],results=[],origin='http://127.0.0.1:4183/'
+  const errors=[],captures=[],results=[],origin='http://127.0.0.1:4184/'
   try{
     const p=await browser.newPage({serviceWorkers:'block',reducedMotion:'reduce'})
     p.on('pageerror',e=>errors.push(e.message))
