@@ -1,3 +1,4 @@
+import {lote} from './luau-catalogo.js'
 // Metadados das versões consultadas. Os textos ficam apenas no aparelho.
 export const alternatives = {
   'armandinho/outra-vida/simplificada': {"key": "Dm"},
@@ -48,4 +49,5 @@ export const alternatives = {
   'charlie-brown-jr/so-os-loucos-sabem/simplificada': {"key": "G"},
   'charlie-brown-jr/so-os-loucos-sabem/simplificada-2': {"key": "G"},
   'charlie-brown-jr/ceu-azul/simplificada': {"key": "Em"},
+  ...lote.alternatives
 }

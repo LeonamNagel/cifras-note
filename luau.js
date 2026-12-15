@@ -50,13 +50,15 @@ export function profile(song){
   }
   const pairs=new Set(chords.slice(1).map((c,i)=>chords[i]+' '+c))
   return {id:id(song),artist:artist(song),key:song.key,capo:song.capo || 0,
-    tuning:song.tuningOffset || 0,count,chords,pairs,
+    tuning:song.specialTuning || song.tuningOffset || 0,count,chords,pairs,
     get barre(){
+      if(song.specialTuning)return ''
       const shapes=positionsForSong()
       if(shapes.some(s=>s?.barre))return 'yes'
       return count && shapes.every(Boolean)?'no':''
     },
     get difficulty(){
+      if(song.specialTuning)return ''
       const shapes=positionsForSong()
       if(!count || !shapes.every(Boolean))return ''
       const bars=shapes.filter(s=>s.barre).length

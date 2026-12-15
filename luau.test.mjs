@@ -50,3 +50,10 @@ test('A fila varia artistas, evita a atual e usa marcações pessoais sem adivin
   assert.deepEqual(sequence(start,tracks,'Românticas'),[same])
   assert.deepEqual(sequence(start,tracks,'Rock nacional'),[])
 })
+
+test('Afinação especial impede medley em afinação padrão e estimativas de pestana',()=>{
+  const special=profile({id:'especial',specialTuning:'D A D G A D',sections:[{lines:[],chords:'D G D'}]})
+  assert.deepEqual(overlap(special,sample('outra','D G D')),[])
+  assert.equal(special.difficulty,'')
+  assert.equal(special.barre,'')
+})

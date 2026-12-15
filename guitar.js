@@ -54,13 +54,15 @@ export function setupGuitar({getSong,getSource,change,study}){
     find('.tune-row b').textContent=song.shape||'Tom não informado'
     capo.value=song.capo
     const warning=find('.tune-offset')
-    warning.hidden=!song.tuningOffset&&!/afinação\s*:/i.test(song.raw||'')
-    warning.textContent=song.tuning===-1?'Afine todas as cordas meio tom abaixo da afinação padrão.':song.tuningOffset?
+    warning.hidden=!song.specialTuning&&!song.tuningOffset&&!/afinação\s*:/i.test(song.raw||'')
+    warning.textContent=song.specialTuning?'Afinação da fonte · '+song.specialTuning+' · Diagramas para afinação padrão.':song.tuning===-2?
+      'Afine todas as cordas um tom abaixo da afinação padrão.':song.tuning===-1?
+      'Afine todas as cordas meio tom abaixo da afinação padrão.':song.tuningOffset?
       'A forma da fonte difere do tom real em '+Math.abs(song.tuningOffset)+' semitom. Confira a afinação original.':
       'A fonte indica outra afinação. Os diagramas usam a afinação padrão.'
     const tips=find('.tune-suggest')
     tips.replaceChildren()
-    const options=suggestions(song)
+    const options=song.specialTuning?[]:suggestions(song)
     if(options.length)tips.append('Posições mais simples no mesmo tom')
     for(const option of options){
       const button=document.createElement('button')
@@ -119,7 +121,7 @@ export function setupGuitar({getSong,getSource,change,study}){
     const shape=list[index]
     get('#grip-title').textContent=chord
     const real=transpose(chord,song.capo+song.tuningOffset)
-    get('.tune-head small').textContent=real!==chord?'Soa '+real:''
+    get('.tune-head small').textContent=song.specialTuning?'Diagrama em afinação padrão':real!==chord?'Soa '+real:''
     get('.drawing').innerHTML=shape?diagram(shape,song.capo):'Sem posição verificada'
     get('.grip-nav').hidden=list.length<2
     get('.grip-nav span').textContent='Posição '+(index+1)+' de '+list.length

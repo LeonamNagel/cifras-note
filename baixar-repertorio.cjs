@@ -47,6 +47,13 @@ function validar(texto, {parse,isChord}) {
 
 const hash = texto => createHash('sha256').update(texto).digest('hex')
 
+function afinacaoFonte(value){
+  if(!value || /^(padrão|E A D G B E)$/i.test(value))return {}
+  if(/^(1\/2|meio) tom abaixo$/i.test(value))return {tuning:-1}
+  if(/^1 tom abaixo$/i.test(value))return {tuning:-2}
+  return {specialTuning:value}
+}
+
 async function verificarRegistro(caminho,texto) {
   const registro = await existente(caminho+'.json')
   if (registro === null) return null
@@ -92,9 +99,9 @@ async function conferirOrigem(nome, song, original=pasta, local=acervo) {
       const correct = !song || (version && version!=='main'
         ? [address+version+'.html',address+version+'/'].includes(url)
         : url===address)
-      const tuning = /1\/2 tom abaixo|meio tom abaixo/i.test(afinacao)?-1:0
+      const {tuning=0,specialTuning} = afinacaoFonte(afinacao)
       if (song && (!correct || key !== song.key || shape && shape !== song.shape ||
-          tuning !== (song.tuning||0) || (capo ? Number.parseInt(capo,10) : 0) !== (song.capo || 0)))
+          specialTuning !== (song.specialTuning||undefined) || tuning !== (song.tuning||0) || (capo ? Number.parseInt(capo,10) : 0) !== (song.capo || 0)))
         falha('download','Verifique endereço, tom, forma, afinação e capotraste contra o catálogo','review')
     }
   } catch (erro) {
@@ -111,10 +118,11 @@ async function abrir(pagina, musica, url) {
   const resposta = await pagina.goto(url, {waitUntil: 'domcontentloaded'})
   const titulo = (await pagina.title()).toLowerCase()
   if (resposta?.status() !== 200 || pagina.url() !== url ||
-      !titulo.startsWith(musica.name.toLowerCase()+' ') ||
-      !titulo.includes(musica.artist.toLowerCase() + ' - cifra club')) {
+      (musica.name && !titulo.startsWith(musica.name.toLowerCase()+' ')) ||
+      !titulo.endsWith(' - ' + musica.artist.toLowerCase() + ' - cifra club')) {
     throw new Error('Página inesperada ou acesso negado. HTTP ' + resposta?.status() + ' ' + titulo)
   }
+  if (!musica.name) musica.name = (await pagina.title()).slice(0,-(' - '+musica.artist+' - Cifra Club').length)
   const ativa = pagina.locator('[data-active=true] button[title]').first()
   const rotulo = await ativa.getAttribute('title', {timeout:5000})
   if (url === principal(musica) ? rotulo !== 'Principal' : !simplificada(rotulo)) {
@@ -157,7 +165,7 @@ async function extrair(pagina, musica, parser) {
   const texto = await lerBloco(pagina,parser)
   const info = metadados(await pagina.innerText('body'))
   console.log('Tom', musica.slug, info.tom, info.capo || '',info.afinacao || '')
-  const registro = {url:pagina.url(),...info,
+  const registro = {url:pagina.url(),name:musica.name,artist:musica.artist,...info,
     data:new Date().toISOString(),sha256:hash(texto)}
   return {texto,registro}
 }
@@ -184,6 +192,7 @@ async function versoes(pagina, musica) {
   const lista = pagina.getByText('Criar minha versão', {exact:true}).first()
   if (await mais.count()) {
     for (let tentativa=0; tentativa<3; tentativa++) {
+      if(tentativa===2)await pagina.waitForLoadState('load',{timeout:10000}).catch(()=>{})
       for (const aviso of ['Agora não','Dispensar']) {
         const fechar = pagina.locator('#modal-root').getByText(aviso, {exact:true}).first()
         if (await fechar.isVisible()) await fechar.click({timeout:500}).catch(()=>{})
@@ -191,7 +200,7 @@ async function versoes(pagina, musica) {
       if (!(await pagina.getByText('Filtros de versões da música',{exact:true}).count())) {
         await mais.click({timeout:800}).catch(()=>{})
       }
-      if (await lista.waitFor({state:'visible',timeout:750}).then(()=>true,()=>false)) break
+      if (await lista.waitFor({state:'visible',timeout:tentativa===2?3000:750}).then(()=>true,()=>false)) break
     }
     if (!(await lista.isVisible())) console.warn('Apenas menu principal', musica.slug)
   }
@@ -305,7 +314,8 @@ async function main() {
   auditar()
 }
 
-module.exports = {validar,lerBloco,conferirOrigem,metadados}
+module.exports = {afinacaoFonte,validar,lerBloco,conferirOrigem,metadados,abrir,extrair,guardar,versoes,
+  baixarVersoes,principal,existente,pasta,acervo,auditar}
 
 if (require.main === module) main().catch(erro => {
   console.error(erro.message)

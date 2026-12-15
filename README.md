@@ -81,6 +81,27 @@ O comando preserva a principal e consulta o menu de versões do Cifra Club, incl
 
 Os arquivos ficam em `~/Downloads/cifras-note/` e em `cifras/`. Por exemplo, `armandinho--outra-vida.txt` continua sendo a principal. As alternativas usam sufixos como `--simplificada.txt` e `--simplificada-2.txt`. Cada arranjo mantém o tom e os acordes da fonte. Confira o tom e o capotraste no terminal durante o download. Clique em **Principal** ao lado do tom para escolher uma versão cadastrada em `alternatives.js`. O app lembra a escolha. Para alternativas novas ainda fora desse índice, use **… → Importar cifra** e escolha o TXT.
 
+## Baixar e cadastrar a seleção do luau
+
+A [pauta](selecao-luau.md) deu origem à [lista de caminhos públicos do Cifra Club](luau-lista.json). Cada entrada agrupa o identificador do artista, o nome exibido pela fonte e os caminhos das músicas. Na pasta do projeto, com Chrome e Playwright disponíveis, escolha um dos comandos.
+
+```sh
+# Percorrer a seleção inteira
+node baixar-luau.cjs
+
+# Conferir apenas algumas músicas
+node baixar-luau.cjs papas-na-lingua/eu-sei so-pra-contrariar/depois-do-prazer
+
+# Verificar os arquivos locais e cadastrar novos itens sem consultar o site
+node baixar-luau.cjs --indexar
+```
+
+A rotina busca a principal e até três simplificadas distintas, preserva os TXT existentes e verifica o artista, a URL, a versão e a integridade da cópia. Os originais e registros de origem ficam em `~/Downloads/cifras-note/`. A pasta `cifras/` guarda as cópias do app. O índice `luau-catalogo.js` recebe apenas metadados de novos itens verificados. Ajustes existentes têm precedência. Uma cópia divergente ou sem registro precisa de conferência e não é sobrescrita.
+
+Cada comando termina com a auditoria de todo o catálogo local. O código 0 indica execução sem pendências técnicas ou de revisão musical, 1 indica erro e 2 indica revisão musical. A adequação à voz de quem canta depende de ensaio. Após atualizar o catálogo, recarregue o app online e confira a contagem em **Disponível offline** antes de desconectar.
+
+A forma e o tom vêm da versão selecionada. Em *Tempos Modernos*, a principal indica todas as cordas um tom abaixo (`tuning: -2`). Em *Depois da Curva*, a afinação DADGAD não corresponde a um deslocamento uniforme. O app sinaliza a afinação, identifica os desenhos como padrão e evita recomendar capotraste ou transições de medley com outra afinação.
+
 ## Biblioteca
 
 Clique no nome da música ou pressione `/`. Busque por título, artista, uma combinação dos dois ou trecho da letra. A busca aceita nomes sem acentos e o atalho `cbjr`. Use as setas para cima e para baixo para escolher, Enter para abrir e Esc para sair. A aba Artistas mostra o catálogo por intérprete. As estrelas e as últimas 30 músicas abertas ficam neste navegador.

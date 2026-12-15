@@ -35,7 +35,7 @@ async function analyze(){
       const file=fileFor(path),name=basename(file)
       names.add(name)
       const variant=path===item.slug?'main':path.split('/').pop()
-      const meta=variant==='main'?item:{...item,shape:null,capo:0,tuning:0,...alternatives[path]}
+      const meta=variant==='main'?item:{...item,shape:null,capo:0,tuning:0,specialTuning:null,...alternatives[path]}
       const record={name:item.name,artist:item.artist,slug:item.slug,variant,file,key:meta.key,capo:meta.capo||0,tuning:meta.tuning,shape:meta.shape,
         ...await conferirOrigem(name,{...meta,variant})}
       records.push(record)

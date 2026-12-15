@@ -1,3 +1,4 @@
+import {lote} from './luau-catalogo.js'
 export const repertorio = [
   {"slug": "armandinho/analua", "name": "Analua", "key": "A", "artist": "Armandinho"},
   {"slug": "armandinho/sol-loiro", "name": "Sol Loiro", "key": "F", "artist": "Armandinho", "shape": "C", "capo": 5},
@@ -94,5 +95,6 @@ export const repertorio = [
   {"slug": "charlie-brown-jr/dias-de-luta-dias-de-gloria", "name": "Dias de Luta, Dias de Glória", "key": "B", "artist": "Charlie Brown Jr.", "shape": "C", "tuning": -1},
   {"slug": "charlie-brown-jr/pontes-indestrutiveis", "name": "Pontes Indestrutíveis", "key": "Dm", "artist": "Charlie Brown Jr."},
   {"slug": "charlie-brown-jr/so-os-loucos-sabem", "name": "Só Os Loucos Sabem", "key": "Em", "artist": "Charlie Brown Jr.", "shape": "C#m", "capo": 3},
-  {"slug": "charlie-brown-jr/ceu-azul", "name": "Céu Azul", "key": "Fm", "artist": "Charlie Brown Jr.", "shape": "Em", "capo": 1}
+  {"slug": "charlie-brown-jr/ceu-azul", "name": "Céu Azul", "key": "Fm", "artist": "Charlie Brown Jr.", "shape": "Em", "capo": 1},
+  ...lote.songs
 ]

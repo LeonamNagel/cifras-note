@@ -64,3 +64,11 @@ Só entram os nomes lembrados ou aprovados nesta rodada. Os títulos sugeridos s
 ## Já armazenadas
 
 104 cifras locais. Armandinho, Charlie Brown Jr., Nando Reis, Os Paralamas do Sucesso e Skank têm 20 cada. Há também três de João Gomes e uma de Natiruts. Conferir duplicatas antes de gerar o próximo lote.
+
+## Lote de 15 de dezembro de 2026
+
+A [lista do luau](luau-lista.json) reúne 128 músicas de 46 artistas. Onde a pauta deixou títulos em aberto, foram escolhidas opções para experimentar. O [índice local](luau-catalogo.js) registra as 128 principais e 74 simplificadas. A biblioteca passou de 104 para 232 músicas, com 354 cifras completas. Os oito guias curtos continuam separados.
+
+- *Depois do Prazer* mantém Lá maior nas três versões. *Essa Tal Liberdade* mantém Mi maior, com forma de Dó e capotraste na quarta casa na simplificada.
+- Ficaram sem correspondência confirmada *Resposta* do Falamansa, *Ilha Bela* do Dazaranha e *Roots Rock Reggae* do Iriê. Não foram substituídas por músicas homônimas de outros artistas.
+- Seu Jorge continua em avaliação.

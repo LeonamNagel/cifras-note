@@ -60,7 +60,7 @@ test('confere original e metadados sem regravar edição local',async t=>{
 
 test('CLI propaga o código de revisão e não sobrescreve diferenças manuais',async t=>{
   const dir = await sandbox(t)
-  const arquivos=['baixar-repertorio.cjs','parser.js','songs.js','repertorio.js']
+  const arquivos=['baixar-repertorio.cjs','parser.js','songs.js','repertorio.js','luau-catalogo.js']
   for (const arquivo of arquivos) await copyFile(join(__dirname,arquivo),join(dir,arquivo))
   await writeFile(join(dir,'audit.cjs'),"process.exitCode=2")
   const run = arg=>spawnSync(process.execPath,['baixar-repertorio.cjs',arg],{
@@ -87,4 +87,15 @@ test('lê afinação e capo mesmo com informações entre os campos',()=>{
   assert.deepEqual(metadados('Tom: Gm (com forma de F#m)\nAfinação: 1/2 tom abaixo\nCapotraste: 2ª casa'),{
     tom:'Gm (com forma de F#m)',afinacao:'1/2 tom abaixo',capo:'2ª casa'
   })
+})
+
+test('Lote do luau preserva tom real, forma, capotraste e afinação da fonte',()=>{
+  const {metadata,selection}=require('./baixar-luau.cjs')
+  assert.equal(new Set(selection.map(s=>s.slug)).size,selection.length)
+  assert.deepEqual(metadata({tom:'F# (forma de G)',afinacao:'1/2 tom abaixo'}),{key:'F#',shape:'G',tuning:-1})
+  assert.deepEqual(metadata({tom:'F#m (forma de Em)',capo:'2ª casa'}),{key:'F#m',shape:'Em',capo:2})
+  assert.deepEqual(metadata({tom:'G',afinacao:'DADGAD'}),{key:'G',specialTuning:'DADGAD'})
+  assert.deepEqual(metadata({tom:'Dm (com forma de Em)',afinacao:'1 tom abaixo'}),{key:'Dm',shape:'Em',tuning:-2})
+  assert.throws(()=>metadata({tom:'?'}),/Tom/)
+  assert.throws(()=>metadata({tom:'Db',capo:'?'}),/Capotraste/)
 })
