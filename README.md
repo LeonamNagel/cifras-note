@@ -24,6 +24,24 @@ Execute o comando novamente para completar downloads pendentes. Arquivos existen
 
 Ao abrir o [Cifras Note local](http://127.0.0.1:4183/), as cifras completas são carregadas automaticamente. Para alternar entre a cifra e o guia curto, abra as informações da música. Se faltar um TXT, o guia curto continua disponível quando existir. Músicas sem guia aparecem quando o TXT está disponível. As versões importadas pelo usuário permanecem no navegador.
 
+### Baixar também as simplificadas
+
+Para procurar versões no catálogo inteiro, execute na pasta do projeto
+
+```sh
+node baixar-repertorio.cjs --simplificadas
+```
+
+Para uma ou mais músicas, acrescente os identificadores do catálogo
+
+```sh
+node baixar-repertorio.cjs --simplificadas armandinho/outra-vida nando-reis/all-star
+```
+
+O comando preserva a principal e consulta o menu de versões do Cifra Club, inclusive **Mais**. Guarda até três alternativas distintas por música que o site identifica como simplificadas ou fáceis. Se aparecer “Apenas menu principal”, a lista expandida não pôde ser conferida. Repita o comando para a música indicada. Uma versão numerada sem indicação de dificuldade fica fora da seleção.
+
+Os arquivos ficam em `~/Downloads/cifras-note/` e em `cifras/`. Por exemplo, `armandinho--outra-vida.txt` continua sendo a principal. As alternativas usam sufixos como `--simplificada.txt` e `--simplificada-2.txt`. Cada arranjo mantém o tom e os acordes da fonte. Confira o tom e o capotraste no terminal durante o download. O app continua abrindo a principal. Para experimentar uma alternativa, use **Importar** e escolha o TXT.
+
 ## Biblioteca
 
 Clique no nome da música ou pressione `/`. Busque por título, artista, uma combinação dos dois ou trecho da letra. A busca aceita nomes sem acentos e o atalho `cbjr`. Use as setas para cima e para baixo para escolher, Enter para abrir e Esc para sair. A aba Artistas mostra o catálogo por intérprete. As estrelas e as últimas 30 músicas abertas ficam neste navegador.
