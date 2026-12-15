@@ -23,7 +23,9 @@ function ledger(){
       if(!symbol.test(m[1]))continue
       text+=line.slice(from,m.index)
       chords.push(m[1])
-      anchors.push(lyrics.length+':'+compact(text).length+':'+m[1])
+      const offset=compact(text).length
+      const pickup=!offset && /^\s/.test(line.slice(m.index+m[0].length))
+      anchors.push(lyrics.length+':'+(pickup?'antes':offset)+':'+m[1])
       from=m.index+m[0].length
     }
     text+=line.slice(from)
@@ -89,7 +91,7 @@ function sourceLedger(raw){
       if(!standalone && !/\d+[x×]\)?\s*$/i.test(line))pending=parts
     }else{
       if(!header && !standalone)for(const m of above)
-        out.anchors.push(out.lyrics.length+':'+compact(line.slice(0,m.index)).length+':'+m[0])
+        out.anchors.push(out.lyrics.length+':'+(m.index<line.search(/\S/)?'antes':compact(line.slice(0,m.index)).length)+':'+m[0])
       out.lyric(line.replace(/\s*\(\d+[x×]\)\.?$/i,''))
     }
   }

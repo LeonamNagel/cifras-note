@@ -46,3 +46,9 @@ test('repetição de verso, grupo instrumental e saída mantêm escopos distinto
   assert.deepEqual(sections.map(s=>[s.chords,s.times]),[['G C',2],['D7(9) G',undefined],[undefined,undefined],[undefined,3],[undefined,undefined],['G C G',2]])
   assert.deepEqual(sections.flatMap(s=>s.lines),['[C]Chove','[G]Sol [C]vem','Passa o vento'])
 })
+
+test('a entrada antes da voz distingue recuo comum, troca interna e saída',()=>{
+  const sections=parse('Gm\n   Vento sopra\n  Gm\n  Vento sopra\nC  Dm  C\nVento')
+  assert.deepEqual(sections[0].lines,['[Gm] Vento sopra','[Gm]Vento sopra','[C]Ven[Dm]to[C]'])
+  assert.equal(arrange({key:'Gm',sections},{shift:2}).sections[0].lines[0],'[Am] Vento sopra')
+})

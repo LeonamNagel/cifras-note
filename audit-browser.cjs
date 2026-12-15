@@ -95,7 +95,9 @@ function instrument(){
               range.selectNodeContents(t)
               const boxes=range.getClientRects()
               if(!boxes.length || !t.parentElement.checkVisibility({opacityProperty:true,visibilityProperty:true}))issue('letra-oculta',sec)
-              if(boxes.length>1 && rect(w).width<box.width-1)issue('palavra-quebrada',sec)
+              // ::first-letter produz dois retângulos na mesma linha.
+              if(boxes.length>1 && [...boxes].some(r=>Math.abs(r.top-boxes[0].top)>1) &&
+                  rect(w).width<box.width-1)issue('palavra-quebrada',sec)
               for(const r of boxes){
                 if(r.left<box.left-1 || r.right>box.right+1)issue('letra-fora',sec)
                 if(chords.some(c=>intersects(c,r)))issue('acorde-sobre-letra',sec)

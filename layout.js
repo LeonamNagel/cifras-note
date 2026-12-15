@@ -19,7 +19,8 @@ function lyric(text){
       if(token.startsWith('[')&&isChord(token.slice(1,-1))){
         const syllable=parts[++i]
         const space=syllable && i===parts.length-1 && tokens[index+2] && !tokens[index+2].includes('[')
-        html+='<span class="change'+(space?' overhang':'')+'"><b'+chordAttr(token.slice(1,-1))+'>'+escape(token.slice(1,-1))+'</b><span>'+escape(syllable || '\u200b')+'</span></span>'
+        const timing=!syllable?' beat':parts[i-2]?' inside':''
+        html+='<span class="change'+timing+(space?' overhang':'')+'"><b'+chordAttr(token.slice(1,-1))+'>'+escape(token.slice(1,-1))+'</b><span>'+escape(syllable || '\u200b')+'</span></span>'
       }else html+=escape(token)
     }
     return '<span class="word">'+html+'</span>'

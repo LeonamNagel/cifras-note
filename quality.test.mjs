@@ -68,3 +68,10 @@ test('verifica as posições após o riff e a contagem das saídas instrumentais
   song.sections[2].times=3
   assert.deepEqual(codes(song),['anchors','repeats'])
 })
+
+test('audita uma entrada instrumental mesmo sem deslocamento na contagem de letras',()=>{
+  const song=make('G\n   Vento sopra')
+  assert.deepEqual(codes(song),[])
+  song.sections[0].lines[0]='[G]Vento sopra'
+  assert.deepEqual(codes(song),['anchors'])
+})

@@ -22,7 +22,15 @@ function chordRow(line) {
 // ultrapassam a última palavra e precisam ficar juntos no fim da linha.
 function align(tokens, lyric) {
   let result = '', from = 0
+  const first = lyric.search(/\S/)
   for (const {chord, column} of tokens) {
+    // Uma entrada instrumental antes da primeira sílaba precisa de espaço
+    // próprio. Só a coluna comum às duas linhas é recuo tipográfico.
+    if (column < first) {
+      result += '[' + chord + '] '
+      from = first
+      continue
+    }
     let at = Math.min(column, lyric.length)
     while (at < lyric.length && /\s/.test(lyric[at])) at++
     result += lyric.slice(from, at)
