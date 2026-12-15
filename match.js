@@ -227,14 +227,15 @@ export function createSearch(lines,sections=[]){
   const map=songMap(lines,sections)
   const cells=21*(map.reduce((max,row)=>Math.max(max,row.words.length),0)+1)
   const grid=new Float32Array(cells),trace=new Uint8Array(cells)
-  function search(transcript,cursor=-1){
+  function search(transcript,cursor=-1,first=0,last=map.length-1){
     const heard=words(transcript).slice(-20)
     if(!heard.length)return []
     grid.fill(0)
     trace.fill(0)
     const phonetic=heard.map(sound)
     const candidates=[]
-    for(const row of map){
+    for(let i=first;i<=last;i++){
+      const row=map[i]
       const hit=alignLine(row,heard,phonetic,grid,trace)
       if(!hit)continue
       // O contexto separa refrões iguais sem contar o verso anterior
@@ -258,4 +259,28 @@ export function createSearch(lines,sections=[]){
   }
   search.map=map
   return search
+}
+
+// Só tenta recuperar depois de uma posição conhecida. Uma palavra solta
+// ou um trecho que já terminou antes do evento atual não basta.
+export function createRecovery(lines){
+  const search=createSearch(lines)
+  return (cursor,text,fresh,last=lines.length-1)=>{
+    if(cursor<0 || cursor>=last)return null
+    const chunk=words(fresh)
+    const tokens=(chunk.length>=2 ? chunk : words(text)).slice(-12)
+    const extra=Math.min(2,chunk.length-1)
+    for(let cut=0;cut<=extra;cut++){
+      const phrase=tokens.slice(0,tokens.length-cut).join(' ')
+      const hits=search(phrase,cursor,cursor,Math.min(cursor+24,last))
+      const hit=hits.find(h=>h.distinct>=2 && h.exact>=1 && h.score>=.56)
+      if(!hit || hit.index===cursor)continue
+      const distance=hit.index-cursor
+      if(distance>5 && !hit.whole && hit.score<.7)continue
+      if(distance>2 && !hit.whole && hit.exact<2 && !hit.unique)continue
+      if(cut && !hit.whole && hit.score<.66)continue
+      return {index:hit.index,certain:hit.score>=.7 || hit.whole}
+    }
+    return null
+  }
 }

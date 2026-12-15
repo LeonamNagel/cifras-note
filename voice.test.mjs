@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createMatcher,createSearch,match,words} from './match.js'
+import {createMatcher,createSearch,createRecovery,match,words} from './match.js'
 
 // Frases próprias para testar o alinhamento sem microfone, rede nem acervo.
 const lines=[
@@ -122,4 +122,15 @@ test('ao recuperar o canto prefere o próximo refrão idêntico mesmo longe',()=
   const song=[...lines,...lines,chorus,...lines,chorus]
   const kinds=song.map(l=>l===chorus?'chorus':'verse')
   assert.equal(createMatcher(song)(0,chorus,{kinds}).index,12)
+})
+
+test('recupera o verso depois de falhas, sem reaproveitar o que já foi cantado',()=>{
+  const recover=createRecovery(['Noite de seda','Na beira do rio','Vento azul','A praia dourada','Vou viajar de madrugada'])
+  assert.equal(recover(0,'vento azul barulho','vento azul barulho').index,2)
+  assert.equal(recover(0,'praia dorada','praia dorada').index,3)
+  assert.equal(recover(0,'vou viajar de madrugada som fora','viajar de madrugada som fora').index,4)
+  assert.equal(recover(0,'vento azul ruído','ruído'),null)
+  assert.equal(recover(0,'vento azul','vento azul',1),null)
+  assert.equal(recover(3,'vento azul','vento azul'),null)
+  assert.equal(recover(0,'vento','vento'),null)
 })

@@ -1,4 +1,4 @@
-import {createMatcher} from './match.js'
+import {createMatcher,createRecovery} from './match.js'
 
 const $=selector=>document.querySelector(selector)
 const Recognition=window.SpeechRecognition || window.webkitSpeechRecognition
@@ -109,7 +109,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   let recognizer,timer,pages,page,rows=[],cursor=-1,auto=true
   let songKey,discard=-1,lastFinal='',finalAt=0
   let recent='',firstResult=0,pending=[],ignored=[]
-  let align,kinds,proposal,lastMove=0,lastWord=0,interval=0
+  let align,recover,kinds,proposal,lastMove=0,lastWord=0,interval=0
   if(window.location?.hash==='#voz')window.diagnosticoVoz=()=>({
     modelo:'A',pagina:page,confirmado:cursor,proposto:proposal?.index,intervaloMs:interval
   })
@@ -141,7 +141,9 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       pages=list
       rows=indexMusic(pages)
       kinds=rows.map(row=>row.el.dataset.kind)
-      align=createMatcher(rows.map(row=>row.text))
+      const lines=rows.map(row=>row.text)
+      align=createMatcher(lines)
+      recover=createRecovery(lines)
     }
     page=index
     if(recognizer && changed){
@@ -207,15 +209,20 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     stop()
     toast(errors[code] || 'Escuta encerrada. Use o toque ou as setas.')
   }
-  function track(text,final,confidence,now){
+  function track(text,fresh,final,confidence,now){
     const first=rows.findIndex(row=>row.visible.has(page))
     const last=rows.findLastIndex(row=>row.visible.has(page))
     if(first<0)return
     const elapsed=now-lastMove
     const rapid=interval>0 && elapsed<interval*.3
-    const candidate=align(cursor,text,{first,last:auto && jump && cursor>=0 ? rows.length-1 : last,
-      kinds,confidence,rapid})
-    if(!candidate){proposal=null;return}
+    const limit=auto && jump && cursor>=0 ? rows.length-1 : last
+    let candidate=align(cursor,text,{first,last:limit,kinds,confidence,rapid})
+    if(final && (!candidate || candidate.index>cursor+5 || !candidate.certain && candidate.index>cursor)){
+      const local=recover(cursor,text,fresh,limit)
+      if(local && (!candidate || local.index<=candidate.index))candidate=local
+    }
+    // Um ruído entre duas pistas não apaga a primeira.
+    if(!candidate)return
     const {index,certain}=candidate
     const row=rows[index]
     const visible=row.visible.has(page)
@@ -225,7 +232,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     // palavras ou a confirmação do navegador antes de um salto arriscado.
     // Um refrão distante pode ser só alguém cantando junto. Quando já
     // estamos acompanhando, use a continuação para confirmar esse salto.
-    const continuation=proposal && index>proposal.index && index<=proposal.index+2 && now-proposal.time<10000
+    const continuation=proposal && index>proposal.index && index<=proposal.index+4 && now-proposal.time<10000
     const confirmed=proposal?.index===index && text!==proposal.text && now-proposal.time>150
     if(proposal?.index!==index)proposal={index,text,time:now,continuation}
     if(cursor>=0 && index-cursor>5 && !proposal.continuation)return
@@ -322,7 +329,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       if(!parts.slice(1).some(Boolean))return
       lastWord=now
       const last=results.at(-1)
-      track(parts.join(' ').trim(),last.isFinal,last[0].confidence,now)
+      track(parts.join(' ').trim(),parts.slice(1).join(' '),last.isFinal,last[0].confidence,now)
     }
     engine.onerror=event=>{
       if(recognizer!==engine)return

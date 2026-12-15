@@ -152,6 +152,17 @@ async function forward(p){
   await expectLine(p,await anchor(start),0)
 }
 
+async function noisy(p){
+  const start=first(p)
+  await start.click()
+  const far=rows(p,1).nth(0),next=rows(p,1).nth(3)
+  await sing(p,await verse(far)+' barulho')
+  await sing(p,'ruído de fundo')
+  await expectLine(p,await anchor(start),0)
+  await sing(p,await verse(next)+' barulho')
+  await expectLine(p,await anchor(next),1)
+}
+
 async function manual(p){
   await p.keyboard.press('ArrowRight')
   const start=await anchor(first(p))
@@ -314,7 +325,7 @@ async function turn(p,n,motion,durationMs){
   const failures=[]
   try{
     for(const [name,fn,size=desktop,motion='reduce'] of [
-      ['confirmar a entrada na versão A',forecast],['avanço e retomada por clique',forward],['centralizar',center],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
+      ['confirmar a entrada na versão A',forecast],['avanço e retomada por clique',forward],['ruído e versos omitidos',noisy],['centralizar',center],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
       ['retomada',resume],['rodapé',p=>turn(p,1,'reduce'),portrait],
       ['duas colunas',p=>turn(p,2,'no-preference'),landscape,'no-preference'],
       ['três colunas',p=>turn(p,3,'no-preference'),desktop,'no-preference'],
