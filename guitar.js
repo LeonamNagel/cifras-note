@@ -55,7 +55,7 @@ export function setupGuitar({getSong,getSource,change,study}){
     capo.value=song.capo
     const warning=find('.tune-offset')
     warning.hidden=!song.tuningOffset&&!/afinação\s*:/i.test(song.raw||'')
-    warning.textContent=song.tuningOffset?
+    warning.textContent=song.tuning===-1?'Afine todas as cordas meio tom abaixo da afinação padrão.':song.tuningOffset?
       'A forma da fonte difere do tom real em '+Math.abs(song.tuningOffset)+' semitom. Confira a afinação original.':
       'A fonte indica outra afinação. Os diagramas usam a afinação padrão.'
     const tips=find('.tune-suggest')

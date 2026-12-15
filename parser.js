@@ -1,5 +1,7 @@
 // Acordes sem colchetes, inclusive baixos invertidos e extensões como 7M(9).
 export function isChord(token) {
+  // Não aceite o fechamento de uma extensão como delimitador de grupo.
+  if (/[()]/.test(token) && /[()]/.test(token.replace(/\([^()]*\)/g, ''))) return false
   return /^[A-G][#b♯♭]?(?:maj|min|dim|sus|add|aug|omit|m|M|°|ø|º|Δ|[0-9()+#b♯♭-]|\/(?=\d))*(?:\/[A-G][#b♯♭]?)?$/.test(token)
 }
 
@@ -32,7 +34,11 @@ function align(tokens, lyric) {
 function heading(line) {
   const match = line.trim().match(/^\[([^\]]+)\]\s*:?\s*(.*)$/)
   if (match && !isChord(match[1])) return {title: match[1].trim(), rest: match[2]}
-  const label = line.trim().match(/^((?:intro(?:dução)?|estrofe|verso|(?:pré[- ]?)?refrão|ponte|solo|interlúdio|final|últimos \d+ acordes|(?:primeira|segunda|terceira) parte)(?:\s*\d+[x×]?)?)\s*(?::\s*(.*))?$/i)
+  const solo = line.trim().match(/^\(solo sobre\s+(.+?)\s*\)$/i)
+  if (solo && chordRow(solo[1])) return {title:'Solo',rest:solo[1]}
+  const part = line.trim().match(/^\((base do solo|solo|final(?: do verso)?|passagem|assovio|metais|guitarra(?: base| solo)?)\)\s*(.*)$/i)
+  if (part && (!part[2] || chordRow(part[2]))) return {title:part[1],rest:part[2]}
+  const label = line.trim().match(/^((?:rep(?:ete|ita) (?:a |o )?)?(?:intro(?:dução)?(?: solo)?|estrofe|verso|(?:variação \d+ do |pré[- ]?)?(?:refrão|chorus)(?: final)?|ponte|(?:base )?solo(?: intro| de baixo)?|interlúdio|final|últimos \d+ acordes|(?:primeira|segunda|terceira) parte)(?:\s*\d+[x×]?)?)\s*(?::\s*(.*))?$/i)
   if (label) return {title: label[1].trim(), rest: label[2] || ''}
 }
 
@@ -42,12 +48,19 @@ export function withoutTabs(text) {
   const kept = []
   const stringLine = /^(?:[a-g][#b]?\s*\||\||[a-g][#b]?(?=--))\s*[-–—\d.x/\\~(][^|]*[-–—]/i
   const tabLabel = /^(?:\[(?:tab(?:latura)?\b[^\]]*|solo(?: final)?)\]|parte \d+ de \d+|solo:?)$/i
+  const tabCaption = /^(?:\d+|\[?guitarra\]?\s*\d+\]?|pré chorus \(\s*guitarra \d+\s*\)|solo de baixo|\(guitarra (?:solo|base)\)|\(solo\)|\(tablatura .+\))$/i
   const hasTabs = rows.some(row => stringLine.test(row.trim()))
   for (let row of rows) {
+    if (hasTabs) {
+      row = row.replace(/(?:^|\s)(?:P\.M|H\.N)[.\s]+$/i, '')
+      if (/^(?:riif \d+|\(tabs?\)|violão \d+|parte \d+ de \d+ \(variação\))$/i.test(row.trim())) continue
+    }
     // As legendas da digitação e setas de batida não são versos.
     if (hasTabs && /^(?:\[(?:tab(?:latura)?\b[^\]]*|parte \d+ de \d+)\]|parte \d+ de \d+|[↓↑\s]+|(?:P\.M\.|H\.N\.)[.\s]*)$/i.test(row.trim()) && row.trim()) continue
     // Preserve as colunas dos acordes à direita, mesmo em "[Riff 1  Bm".
     if (/\briff\b/i.test(row)) {
+      const base = row.match(/\briff\b.*\b(?:notas|acordes)\s+(.+?)\s*\)$/i)
+      if (base && chordRow(base[1])) row = '[Base] ' + base[1]
       if (/^(?:riff(?:\s+\d+)?|note:.*\briff\b.*|\(.*\briff\b.*\))$/i.test(row.trim())) row = ''
       row = row.replace(/\[(?:tab\b[^\]]*?\b)?riff\b[^\]]*\]|\[riff\s+\d+[º°]?/gi,
         marker => ' '.repeat(marker.length))
@@ -57,11 +70,13 @@ export function withoutTabs(text) {
       continue
     }
     // Remova os títulos que ficaram sem conteúdo, preservando solos com acordes.
-    while (kept.length && (!kept.at(-1).trim() || tabLabel.test(kept.at(-1).trim()))) kept.pop()
+    while (kept.length && (!kept.at(-1).trim() || tabLabel.test(kept.at(-1).trim()) || tabCaption.test(kept.at(-1).trim()))) kept.pop()
     if (kept.length) kept.push('')
   }
   return kept.join('\n')
 }
+
+const instruction = /^\s*(?:\(capo(?:traste)?\s+\d|afinação:|obs\.?:|\(com .*distorção|(?:ao|na hora de) trocar .*\bacordes\b)/i
 
 export function parse(text) {
   const sections = []
@@ -80,6 +95,22 @@ export function parse(text) {
       if (section?.lines.length || section?.chords) section = null
       continue
     }
+    if (/^\(revisão\s*[-:].*\)$/i.test(line.trim())) continue
+    if (instruction.test(line)) {
+      const ending = line.match(/\(([^()]*)\)\s*$/)
+      start('Na fonte')
+      section.sourceNote = true
+      if (ending && chordRow(ending[1])) {
+        section.chords = chordRow(ending[1]).map(t=>t.chord).join(' ')
+        line = line.slice(0,ending.index)
+      }
+      section.note = line.trim()
+      if (/\bacordes\b/i.test(line) && /\bharmonia\b/i.test(rows[i+1]) && !heading(rows[i+1]) && !rows[i+1].includes('[')) {
+        section.note += ' ' + rows[++i].trim()
+      }
+      section = null
+      continue
+    }
     const volta = line.trim().match(/^\[(\d+)[x×]\]$/i)
     if (volta && section) {
       section.times = Number(volta[1])
@@ -89,7 +120,10 @@ export function parse(text) {
     if (header) {
       const prefix = header.rest.match(/^(\d+)[x×]:\s*/i)
       const count = prefix || header.title.match(repeat)
-      start(header.title.replace(repeat, '').trim())
+      const title = header.title.replace(repeat, '').trim()
+      if (/^(?:\(|\[\d+[º°]? (?:violão|guitarra))/i.test(line.trim()) && section && !section.chords && !section.lines.length) {
+        section.title += ' · ' + title
+      } else start(title)
       if (count) section.times = Number(count[1])
       line = header.rest.slice(prefix?.[0].length || 0)
       if (!line) continue
@@ -107,12 +141,13 @@ export function parse(text) {
     // Uma sequência entre parênteses antes da letra é a base da estrofe.
     const instrumental = line.trim().match(/^\(\s*(.+?)\s*\)\s*(?:\((\d+)[x×]\)|mais solo\s*\d*\.?)?$/i)
     if (instrumental && chordRow(instrumental[1])) {
+      if (instrumental[2] && (section?.chords || section?.lines.length)) start('Interlúdio')
       if (!section) start(rows[i+1] && !heading(rows[i+1]) ? undefined : 'Interlúdio')
       const sequence = chordRow(instrumental[1]).map(t=>t.chord).join(' ')
       if (!section.lines.length && !section.chords) {
         section.chords = sequence
         if (instrumental[2]) section.times = Number(instrumental[2])
-      } else section.lines.push(instrumental[2] ? line.trim() : sequence)
+      } else section.lines.push(sequence)
       continue
     }
     if (!section) start()
@@ -120,6 +155,7 @@ export function parse(text) {
     const count = line.match(repeat)
     const tokens = chordRow(line.replace(repeat, ''))
     if (count && (tokens || (header && !line.replace(repeat, '')))) {
+      if (section.chords || section.lines.length) start('Interlúdio')
       section.times = Number(count[1])
       if (!tokens) continue
     }
@@ -129,13 +165,19 @@ export function parse(text) {
     }
 
     const next = rows[i + 1]
-    if (!header && next && !heading(next) && !chordRow(next.replace(repeat, '')) && !/\[[A-G][^\]]*\]/.test(next)) {
+    if (!header && !count && next && !instruction.test(next) && !heading(next) && !chordRow(next.replace(repeat, '')) && !/\[[A-G][^\]]*\]/.test(next)) {
       section.lines.push(align(tokens, rows[++i]))
     } else {
+      if (section.times && section.chords && !section.lines.length) start('Saída')
       const chords = tokens.map(t => t.chord).join(' ')
       if (!section.chords && !section.lines.length) section.chords = chords
       else section.lines.push(chords)
     }
   }
-  return sections.filter(s => s.chords || s.lines.length || s.times || /refrão|volta|repita/i.test(s.title))
+  // Os espaços e sublinhados da fonte servem de guia para os acordes.
+  // Remova o preenchimento só depois de calcular suas posições.
+  for (const item of sections) {
+    item.lines = item.lines.map(line=>line.replace(/_+/g, '').replace(/\s+/g,' '))
+  }
+  return sections.filter(s => s.note || s.chords || s.lines.length || s.times || /refrão|volta|repita|repete/i.test(s.title))
 }

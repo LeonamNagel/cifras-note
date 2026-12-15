@@ -276,3 +276,12 @@ body:not(.compact) #stageVoice{display:none}
   #rehearsal .pair button{padding:0 4px;font-size:13px}
   #rehearsal #beat{min-width:87px}
 }
+#preview .entry.wrap,#preview .wrap :is(.line,.chords,.note,.exception){white-space:normal}
+#preview .wrap .chords{display:block}
+#preview .chords [data-chord]{white-space:nowrap}
+h3 span{white-space:nowrap}
+main .change b{line-height:max(1.07em,calc(1.2em - 2.5px))}
+@media(max-width:540px){
+  main h3{font-size:clamp(14px,.68em,20px)}
+  main :is(.note,.exception){font-size:clamp(15px,.78em,21px)}
+}

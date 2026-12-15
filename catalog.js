@@ -63,7 +63,7 @@ export async function startCatalog(session){
 export async function loadExtras(item){
   const entries=Object.entries(alternatives).filter(([path])=>path.startsWith(item.slug+'/'))
   const extra=await Promise.all(entries.map(([path,meta],i)=>load(item,path,{
-    shape:null,capo:0,...meta,variant:path.split('/').pop(),label:'Simplificada'+(entries.length>1?' '+(i+1):''),
+    shape:null,capo:0,tuning:0,...meta,variant:path.split('/').pop(),label:'Simplificada'+(entries.length>1?' '+(i+1):''),
     url:'https://www.cifraclub.com.br/'+path+'.html'
   })))
   for(const version of extra)if(version){

@@ -1,7 +1,7 @@
 const shell='cifras-shell-v1'
 const resources=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','praia.svg',
   'style.css','library.css','guitar.css','app.js','catalog.js','alternatives.js','parser.js','songs.js',
-  'repertorio.js','layout.js','library.js','luau.js','voice.js','follower.js','match.js','harmony.js','guitar.js','rehearsal.js','storage.js']
+  'repertorio.js','layout.js','library.js','luau.js','voice.js','follower.js','match.js','quality.js','harmony.js','guitar.js','rehearsal.js','storage.js']
 const paths=new Set(resources.map(file=>new URL(file,self.registration.scope).href))
 self.addEventListener('install',event=>event.waitUntil(caches.open(shell).then(c=>c.addAll(resources))))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

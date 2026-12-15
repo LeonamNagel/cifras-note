@@ -76,16 +76,43 @@ function measure(sections,limit){
   probe.append(...blocks)
   // Reserve a largura do acorde quando ele ultrapassaria a borda da coluna.
   const right=probe.getBoundingClientRect().right
-  const wide=[]
-  let previous
-  for(const b of probe.querySelectorAll('.change b')){
-    const rect=b.getBoundingClientRect()
-    if(rect.right>right+1)wide.push(b)
-    if(previous && Math.abs(previous.rect.top-rect.top)<3 && previous.rect.right+1>rect.left)
-      wide.push(previous.b)
-    previous={b,rect}
+  // A quebra de uma palavra pode deslocar outros acordes. Cada passada
+  // só retira concessões de largura. Na terceira, reserve a linha inteira.
+  for(let pass=0;pass<3;pass++){
+    const wide=[]
+    let previous
+    for(const b of probe.querySelectorAll('.change b')){
+      const rect=b.getBoundingClientRect()
+      if(rect.right>right+1)wide.push(b)
+      if(previous && Math.abs(previous.rect.top-rect.top)<3 && previous.rect.right+1>rect.left)
+        wide.push(previous.b)
+      previous={b,rect}
+    }
+    if(!wide.length)break
+    for(const b of wide){
+      if(pass===2)for(const el of b.closest('.line').querySelectorAll('.overhang'))el.classList.remove('overhang')
+      else b.parentElement.classList.remove('overhang')
+    }
   }
-  for(const b of wide)b.parentElement.classList.remove('overhang')
+  // Com zoom alto, um só verso pode ocupar quase toda a página. Ofereça
+  // quebras naturais ao paginador sem separar cada palavra do seu acorde.
+  const breaks=[]
+  for(const line of probe.querySelectorAll('.line,.chords')){
+    if(height(line)<limit*.5)continue
+    let last
+    for(const word of line.querySelectorAll('.word,.chords > [data-chord]')){
+      const bottom=word.getBoundingClientRect().bottom
+      if(last && bottom-last>5)breaks.push({line,word})
+      last=bottom
+    }
+  }
+  for(const {line,word} of breaks.reverse()){
+    const tail=line.cloneNode(false)
+    if(word.previousElementSibling?.matches('i'))word.previousElementSibling.remove()
+    while(line.lastChild!==word)tail.prepend(line.lastChild)
+    tail.prepend(word)
+    line.after(tail)
+  }
   const gap=parseFloat(getComputedStyle(probe).rowGap)
   const units=[]
 
@@ -150,6 +177,18 @@ function measure(sections,limit){
     }
     keep(fragment)
   }
+  // Cada fragmento da linha precisa de identidade própria para a voz
+  // e a retomada, mesmo quando o verso cabe inteiro após girar a tela.
+  const fragments=new Map()
+  for(const unit of units){
+    for(const row of unit.el.children){
+      const id=row.dataset.anchor
+      const occurrence=fragments.get(id)||0
+      if(occurrence)row.dataset.anchor=id+'-'+occurrence
+      fragments.set(id,occurrence+1)
+    }
+    unit.start=unit.el.firstElementChild.dataset.anchor
+  }
   return {units,gap}
 }
 // Escolha quebras que evitem colunas vazias e respeitem as estrofes.
@@ -166,7 +205,8 @@ function pack({units,gap},limit){
       // Prefira entradas com acorde e evite deixar uma frase solta.
       // Evite empurrar o primeiro verso longo para outra coluna e deixar a abertura vazia.
       const split=units[j].continued ? (units[j].single ? .28 : .1) : 0
-      const score=cost[j]+empty*empty*(j===0 ? 2 : 1)+split+(units[j].pickup ? .09 : 0)
+      const sparse=used<limit*.45 && end<units.length ? .42 : 0
+      const score=cost[j]+sparse+empty*empty*(j===0 ? 2 : 1)+split+(units[j].pickup ? .09 : 0)
       if(counts[j]+1<counts[end] || (counts[j]+1===counts[end] && score<cost[end])){
         counts[end]=counts[j]+1
         start[end]=j
@@ -180,8 +220,10 @@ function pack({units,gap},limit){
   return cols
 }
 function preview(el){
-  const chords=el.querySelector('h3 + .chords, .chords:first-child')?.outerHTML || ''
-  const first=el.querySelector('.line,.cue,.note,.exception')
+  // Não pule a segunda linha instrumental para buscar uma letra distante.
+  const start=el.querySelector(':scope > :not(h3)')
+  const chords=start?.matches('.chords')?start.outerHTML:''
+  const first=chords?start.nextElementSibling:start
   const title=el.querySelector('h3')?.childNodes[1]?.textContent || 'Continuação'
   return '<b>A seguir · '+escape(title)+'</b><div class="entry">'+chords+(first?.outerHTML || '')+'</div>'
 }

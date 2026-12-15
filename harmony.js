@@ -53,7 +53,7 @@ export function arrange(song,options={}){
   const progression=s=>s?.replace(/\S+/g,move)
   const note=s=>s?.replace(/[^\s,.;:]+/g,move)
   const sections=!mod(distance)?song.sections:song.sections.map(s=>({
-    ...s,chords:progression(s.chords),note:note(s.note),exception:note(s.exception),
+    ...s,chords:progression(s.chords),note:s.sourceNote?s.note:note(s.note),exception:note(s.exception),
     lines:s.lines.map(l=>sequence(l)?progression(l):l.replace(inline,(_,c)=>'['+move(c)+']'))
   }))
   return {...song,sections,loop:progression(song.loop),shift,key,shape,capo,tuningOffset}

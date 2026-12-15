@@ -5,6 +5,7 @@ import {setupGuitar} from './guitar.js'
 import {rehearsal} from './rehearsal.js'
 import {setupStorage} from './storage.js'
 import {parse,withoutTabs} from './parser.js'
+import {inspectSong,compareVersions} from './quality.js'
 import {createVoice} from './voice.js'
 import {paginate,progression} from './layout.js'
 
@@ -171,10 +172,17 @@ function select(anchor,keep=false){
   $('#about').dataset.short=label.replace('Simplificada','Simples')
   $('#about').ariaLabel='Versão · '+label
   zoom=read(fontKey(),-4)
-  position=typeof anchor==='string' && /^\d+-\d+$/.test(anchor)?anchor:null
+  position=typeof anchor==='string' && /^\d+-\d+(?:-\d+)?$/.test(anchor)?anchor:null
   practice.reset(0,keep)
   layout()
   document.title=song.name+' · Cifras Note'
+}
+function problems(item){
+  if(!item.raw)return []
+  const issues=inspectSong(item).issues
+  const primary=base.variants?.find(v=>v.variant==='main')
+  if(primary && item.variant.startsWith('simplificada'))issues.push(...compareVersions(primary,item))
+  return issues.map(i=>i.detail)
 }
 function versions(){
   const list=$('#versions')
@@ -198,6 +206,8 @@ function versions(){
     list.append(btn)
   }
   $('#source').textContent=song.id?'Importada neste navegador.':song.raw?'Cifra local do Cifra Club.':'Guia harmônico com trechos.'
+  const issues=problems(source(base))
+  if(issues.length)$('#source').append(' Revisar antes de tocar. '+issues.join('. '))
   const link=$('#origin')
   link.hidden=!song.slug
   link.href=song.url || 'https://www.cifraclub.com.br/'+song.slug+'/'
@@ -224,8 +234,10 @@ function navigate(index){
   }
 }
 function pageFor(anchor){
-  if(!anchor || !/^\d+-\d+$/.test(anchor))return 0
-  return Math.max(0,pages.findLastIndex(p=>p.columns.some(c=>c.querySelector('[data-anchor="'+anchor+'"]'))))
+  if(!anchor || !/^\d+-\d+(?:-\d+)?$/.test(anchor))return 0
+  const find=id=>pages.findLastIndex(p=>p.columns.some(c=>c.querySelector('[data-anchor="'+id+'"]')))
+  const exact=find(anchor)
+  return exact>=0?exact:Math.max(0,find(anchor.split('-').slice(0,2).join('-')))
 }
 function defaultSize(){
   if(innerHeight<=500)return innerHeight<350?16:18
@@ -261,28 +273,38 @@ function show(carry=null){
     $('#preview').innerHTML='<b>Cantando</b><div class="entry"></div>'
     $('#preview .entry').append(carry.cloneNode(true))
   }
+  $('output').textContent=(page+1)+' / '+pages.length
+  $('#back').disabled=!listening && page===0
+  const last=page===pages.length-1
+  $('#next').disabled=last && isolated===null && !browse.peek()
   const entry=$('#preview .entry')
   if(entry){
     const preview=$('#preview')
     preview.style.fontSize=''
     let size=parseFloat(getComputedStyle(preview).fontSize)
-    const overflows=()=>[entry,...entry.children].some(el=>el.scrollWidth>el.clientWidth)
+    const label=preview.querySelector(':scope > b')
+    const overflows=()=>preview.scrollHeight>footer.clientHeight-6 ||
+      [entry,...entry.children].some(el=>el.clientWidth && el.scrollWidth>el.clientWidth)
     while(overflows() && size>14)preview.style.fontSize=--size+'px'
-    const line=entry.querySelector('.line')
-    if(line && overflows()){
-      line.style.whiteSpace='normal'
-      const label=preview.querySelector(':scope > b')
-      if(label && preview.scrollHeight>footer.clientHeight-8)label.hidden=true
-      if(preview.scrollHeight>footer.clientHeight-8 || overflows()){
-        line.style.whiteSpace=''
-        if(label)label.hidden=false
+    if(overflows()){
+      entry.classList.add('wrap')
+      if(overflows() && label)label.hidden=true
+      // Limite só a cópia no rodapé a palavras ou acordes inteiros.
+      // Cada passo remove um elemento e a página seguinte permanece intacta.
+      while(overflows()){
+        const row=entry.lastElementChild
+        if(row.matches('.note,.exception,.cue') && row.textContent.includes(' ')){
+          row.textContent=row.textContent.slice(0,row.textContent.lastIndexOf(' '))
+        }else if(row.childElementCount<=1){
+          if(entry.childElementCount===1)break
+          row.remove()
+        }else{
+          row.lastElementChild.remove()
+          if(row.lastElementChild.matches('i'))row.lastElementChild.remove()
+        }
       }
     }
   }
-  $('output').textContent=(page+1)+' / '+pages.length
-  $('#back').disabled=!listening && page===0
-  const last=page===pages.length-1
-  $('#next').disabled=last && isolated===null && !browse.peek()
   if(last && isolated!==null)$('#preview').textContent='Repetir · '+song.sections[isolated].title
   upcoming()
 }
@@ -412,7 +434,8 @@ $('#file').onchange=async e=>{
   const file=e.target.files[0]
   if(!file)return
   try{
-    input.value=await file.text()
+    input.value=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+    $('#error').textContent=''
     if(!$('#name').value)$('#name').value=file.name.replace(/\.txt$/i,'')
   } catch {$('#error').textContent='Não foi possível ler o arquivo. Cole o texto.'}
 }
@@ -443,6 +466,19 @@ $('#save').onsubmit=e=>{
   browse.record(item)
   importer.close()
   select()
+  const issues=problems(source(base))
+  // A importação privada fica neste navegador. Confira cada página aqui,
+  // sem escrever o texto no catálogo compartilhado.
+  for(const frame of pages){
+    main.style.setProperty('--cols',frame.columns.length)
+    main.replaceChildren(...frame.columns)
+    if(frame.columns.some(c=>!c.childElementCount || c.scrollHeight>c.clientHeight+1 || c.scrollWidth>c.clientWidth+2)){
+      issues.push('Confira o enquadramento da página '+(pages.indexOf(frame)+1))
+      break
+    }
+  }
+  show()
+  if(issues.length)toast('Importada para revisão. '+issues[0])
 }
 let frame
 onresize=()=>{
