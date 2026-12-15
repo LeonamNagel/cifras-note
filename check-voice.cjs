@@ -1,66 +1,304 @@
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
+const {execFileSync}=require('node:child_process')
+const {join}=require('node:path')
 
-// O navegador recebe resultados de fala sintéticos, sem acesso ao microfone.
+// --baseline usa os módulos da versão anterior sem mudar o checkout.
+// Falhas das regressões nessa versão são intencionais e devem aparecer.
+const baseline=process.argv.includes('--baseline')
+const oldFiles=['app.js','layout.js','voice.js','match.js']
+const originals=baseline?oldFiles.map(file=>[file,execFileSync('git',
+  ['show','c11a17a:'+file],{cwd:__dirname,encoding:'utf8'})]):[]
+
+// Chrome real em contexto descartável. Só o serviço de fala é simulado.
+// Os resultados finais são cumulativos, as parciais ocupam o mesmo índice.
+function setup(){
+  window.engines=[]
+  window.SpeechRecognition=class {
+    start(){
+      window.engines.push(this)
+      this.finals=[]
+      this.onstart()
+    }
+    send(transcript,final=true){
+      const result=Object.assign([{transcript,confidence:1}],{isFinal:final})
+      const resultIndex=this.finals.length
+      if(final)this.finals.push(result)
+      this.onresult({resultIndex,results:final?[...this.finals]:[...this.finals,result]})
+    }
+    abort(){
+      this.aborted=true
+      queueMicrotask(()=>this.onend?.())
+    }
+  }
+  window.sing=(...args)=>engines.at(-1).send(...args)
+  window.lyric=el=>{
+    const copy=el.cloneNode(true)
+    copy.querySelectorAll('[data-chord],b').forEach(chord=>chord.remove())
+    return copy.textContent.trim()
+  }
+  const nouns='praia canoa estrela casa areia garoa cidade estrada janela varanda montanha madeira'.split(' ')
+  const verbs='encontrei desenhei guardei procurei visitei pintei abracei imaginei'.split(' ')
+  const raw=nouns.map(n=>'[Verso]\n'+verbs.map(v=>'[G]Eu '+v+' a '+n).join('\n')).join('\n\n')
+  const id='ensaio'
+  // Mesma letra, título diferente. Um resultado atrasado da primeira
+  // música também seria uma evidência convincente para a segunda.
+  localStorage.setItem('cifras:library',JSON.stringify([{id,name:'Ensaio',raw},
+    {id:'outra',name:'Outra gravação',raw}]))
+  localStorage.setItem('cifras:session',JSON.stringify({id,position:'0-0'}))
+}
+
+const desktop={width:1440,height:708}
+const portrait={width:390,height:844}
+const landscape={width:844,height:390}
+const column='main .column:not(.outgoing)'
+const rows=(p,col)=>p.locator(column).nth(col).locator('.line')
+const first=p=>rows(p,0).first()
+const anchor=line=>line.getAttribute('data-anchor')
+const verse=line=>line.evaluate(el=>lyric(el))
+const number=p=>p.locator('output').evaluate(el=>parseInt(el.textContent))
+const sing=(p,text,final=true)=>p.evaluate(([s,f])=>sing(s,f),[text,final])
+const highlighted=p=>p.locator(column+' .singing, footer.carry .singing')
+async function expectLine(p,line,col){
+  assert.equal(await highlighted(p).count(),1,'Um único destaque')
+  assert.equal(await anchor(highlighted(p)),line,'Verso em acompanhamento')
+  if(col!==undefined)assert.equal(await rows(p,col).evaluateAll(a=>a.some(el=>el.matches('.singing'))),
+    true,'Esperava destaque na coluna '+(col+1))
+}
+
+async function open(browser,viewport,motion,errors){
+  const p=await browser.newPage({viewport,reducedMotion:motion,hasTouch:viewport!==desktop,serviceWorkers:'block'})
+  p.setDefaultTimeout(5000)
+  p.on('pageerror',e=>errors.push(e.message))
+  // Carregue os módulos reais diretamente do checkout. Assim a validação
+  // não depende da disponibilidade do servidor compartilhado.
+  await p.route('http://127.0.0.1:4183/**',route=>{
+    const file=new URL(route.request().url()).pathname.slice(1)||'index.html'
+    if(!/^[\w.-]+\.(?:html|css|js|svg|png|webmanifest)$/.test(file))
+      return route.fulfill({status:404,body:''})
+    return route.fulfill({path:join(__dirname,file)})
+  })
+  for(const [file,body] of originals)await p.route('**/'+file,r=>r.fulfill({body,contentType:'application/javascript'}))
+  // Os cenários usam só as duas importações. Evite centenas de downloads
+  // concorrentes e mantenha este teste reproduzível sem o catálogo privado.
+  await p.route('**/cifras/*.txt',r=>r.fulfill({status:404,body:''}))
+  await p.addInitScript(setup)
+  await p.goto('http://127.0.0.1:4183/')
+  await p.waitForSelector('body[data-loaded=true]',{timeout:20000})
+  await p.click('#voice')
+  assert.equal(await p.locator('#voiceOptions details').first().evaluate(el=>el.open),false)
+  await p.click('#startVoice')
+  return p
+}
+
+// Mantém a cobertura da primeira e última colunas e de todas as janelas.
+async function center(p){
+  assert.equal(await p.locator(column).count(),3)
+  await sing(p,await verse(first(p)))
+  await expectLine(p,await anchor(first(p)),0)
+  const middle=rows(p,1)
+  await middle.nth(-2).click()
+  await sing(p,await verse(middle.last()))
+  await expectLine(p,await anchor(middle.last()),1)
+  const next=rows(p,2).first()
+  const id=await anchor(next)
+  await sing(p,await verse(next))
+  await expectLine(p,id,1)
+  const back=rows(p,0).last()
+  const previous=await anchor(back)
+  await back.click()
+  await expectLine(p,previous,1)
+  const pages=Number((await p.locator('output').textContent()).split('/')[1])
+  assert.ok(pages>2)
+  for(let i=1;i<=pages;i++){
+    const target=await anchor(next)
+    await next.click()
+    await expectLine(p,target,i===pages?2:1)
+    assert.equal(await number(p),Math.min(i+1,pages))
+  }
+  console.log('Navegação até o fim em três colunas ·',pages,'janelas')
+}
+
+async function manual(p){
+  await p.keyboard.press('ArrowRight')
+  const start=await anchor(first(p))
+  const prior=await verse(rows(p,1).last())
+  await sing(p,prior,false)
+  await p.keyboard.press('ArrowLeft')
+  assert.equal(await number(p),2)
+  await expectLine(p,start,0)
+  await p.keyboard.press('ArrowLeft')
+  assert.equal(await number(p),1)
+  const reset=await anchor(first(p))
+  await sing(p,prior)
+  await expectLine(p,reset,0)
+  const target=rows(p,0).nth(2)
+  const id=await anchor(target)
+  // A próxima linha também é plausível após o clique. Um bloqueio
+  // genérico de saltos longos não protege esta correção.
+  const pending=await verse(rows(p,0).nth(3))
+  await sing(p,pending,false)
+  await target.click()
+  await expectLine(p,id,0)
+  await sing(p,'agora '+pending)
+  await expectLine(p,id,0)
+  await sing(p,await verse(rows(p,0).nth(4)))
+  await expectLine(p,await anchor(rows(p,0).nth(4)),0)
+}
+
+async function changeSong(p){
+  const pending=await verse(rows(p,0).nth(1))
+  await sing(p,pending,false)
+  await p.keyboard.press('/')
+  await p.fill('#query','Outra gravação')
+  await p.keyboard.press('Enter')
+  assert.match(await p.title(),/^Outra gravação/)
+  assert.equal(await p.getAttribute('#voice','aria-pressed'),'true')
+  await p.evaluate(s=>engines[0].send('agora '+s),pending)
+  assert.equal(await highlighted(p).count(),0,'Final atrasada da música anterior')
+  await p.waitForFunction(()=>!engines.at(-1).aborted)
+  await sing(p,await verse(first(p)))
+  await expectLine(p,await anchor(first(p)),0)
+  await p.evaluate(()=>{window.beforeStop=engines.at(-1)})
+  await p.keyboard.press('Shift')
+  assert.equal(await p.getAttribute('#voice','aria-pressed'),'false')
+  await p.keyboard.press('Shift')
+  await p.evaluate(s=>beforeStop.send(s),pending)
+  assert.equal(await highlighted(p).count(),0,'Evento vindo de uma escuta anterior')
+  assert.equal(await p.getAttribute('#voice','aria-pressed'),'true')
+}
+
+async function resize(p){
+  const line=rows(p,1).nth(2)
+  const id=await anchor(line)
+  await line.click()
+  await p.click('#more')
+  await expectLine(p,id)
+  for(const [size,n] of [[portrait,1],[landscape,2],[desktop,3]]){
+    await p.setViewportSize(size)
+    await p.waitForFunction(([css,n])=>document.querySelectorAll(css).length===n,[column,n])
+    await expectLine(p,id)
+  }
+}
+
+async function resume(p){
+  const line=rows(p,0).nth(3)
+  const id=await anchor(line)
+  await line.click()
+  await p.evaluate(()=>{
+    const engine=engines.at(-1)
+    engine.onerror({error:'no-speech'})
+    engine.onend()
+  })
+  await p.waitForFunction(()=>engines.length>=2)
+  await p.evaluate(s=>engines[0].send(s),await verse(rows(p,1).last()))
+  await expectLine(p,id,0)
+  await sing(p,'cadê a cerveja')
+  await expectLine(p,id,0)
+  const next=rows(p,0).nth(4)
+  await sing(p,await verse(next))
+  await expectLine(p,await anchor(next),0)
+}
+
+// Mede do envio do evento até o primeiro requestAnimationFrame com o novo
+// destaque. Não inclui captação, transcrição nem a pintura física da tela.
+async function turn(p,n,motion,durationMs){
+  // Compare durações no mesmo navegador, sem trocar a animação real.
+  if(durationMs)await p.evaluate(duration=>{
+    const animate=Element.prototype.animate
+    Element.prototype.animate=function(frames,options){
+      return animate.call(this,frames,this.matches('main .column')?{...options,duration}:options)
+    }
+  },durationMs)
+  assert.equal(await p.locator(column).count(),n)
+  const source=rows(p,n===1?0:1)
+  const target=n===3?rows(p,2).first():source.last()
+  await source.nth(-3).click()
+  // Cante até a primeira virada, aceitando a antecipação antes do fim.
+  const path=n===3?[source.nth(-2),source.last(),target]:[source.nth(-2),target]
+  const ids=await Promise.all(path.map(anchor))
+  const next=await p.locator('#preview .line').getAttribute('data-anchor')
+  const stats=await p.evaluate(async({ids,n})=>{
+    const out=document.querySelector('output')
+    const main=document.querySelector('main')
+    let start,active,line,y,heard,duration
+    for(const id of ids){
+      line=main.querySelector('[data-anchor="'+id+'"]')
+      y=line.getBoundingClientRect().top
+      heard=lyric(line)
+      start=performance.now()
+      sing(heard)
+      if(parseInt(out.textContent)>1)break
+      await new Promise(resolve=>setTimeout(resolve,650))
+    }
+    const updating=performance.now()-start
+    const samples=[]
+    let frame
+    do{
+      await new Promise(requestAnimationFrame)
+      frame=performance.now()
+      active=document.querySelector(n===1?'footer.carry .singing':'main .column:not(.outgoing) .singing')
+      const rect=active?.getBoundingClientRect()
+      const motions=Array.from(main.children,col=>{
+        const animations=col.getAnimations()
+        duration??=animations[0]?.effect.getTiming().duration
+        return animations.length
+      })
+      samples.push({id:active?.dataset.anchor,ms:frame-start,dy:rect?Math.abs(rect.top-y):null,
+        visible:!!rect&&rect.height>0&&rect.top>=0&&rect.bottom<=innerHeight&&rect.left>=0&&rect.right<=innerWidth,
+        motions:Math.max(...motions),same:active===line})
+      if(samples.length===1)for(let i=0;i<8;i++)sing(heard,false)
+    }while((main.getAnimations({subtree:true}).length||samples.length<3)&&frame-start<1500)
+    sing(heard)
+    return {samples,updating,id:line.dataset.anchor,duration}
+  },{ids,n})
+  const frames=stats.samples
+  const duration=Math.round(frames.at(-1).ms)
+  console.log(n,n===1?'coluna ·':'colunas ·',stats.duration?stats.duration+' ms':motion,'· DOM',stats.updating.toFixed(1),'ms · 1º quadro',
+    frames[0].ms.toFixed(1),'ms · janela observada',duration,'ms ·',frames.length,'quadros')
+  assert.equal(await number(p),2,'Deve haver exatamente uma virada')
+  if(durationMs)assert.equal(stats.duration,durationMs)
+  assert(frames.every(f=>f.visible),'Verso visível em todos os quadros')
+  assert.deepEqual([...new Set(frames.map(f=>f.id))],[stats.id],'Destaque constante durante a transição')
+  if(n===1){
+    await expectLine(p,stats.id)
+    assert.equal(await anchor(first(p)),next,'Prévia reaparece na próxima página')
+    await sing(p,await verse(first(p)))
+    await expectLine(p,next,0)
+    assert.equal(await p.locator('footer.carry').count(),0)
+  }else{
+    assert(frames.every(f=>f.same&&f.dy<=1),'Preservar verso e altura durante a virada')
+    await expectLine(p,stats.id,n===3?1:0)
+  }
+  assert(frames.every(f=>f.motions<=1),'Sem animações concorrentes na mesma coluna')
+  if(motion==='reduce'||n===1)assert(frames.every(f=>!f.motions),'Dispensar animações')
+  else assert(frames.some(f=>f.motions),'Animação ausente')
+  assert.equal(await p.locator('.outgoing').count(),0)
+}
+
 ;(async()=>{
   const browser=await chromium.launch({channel:'chrome'})
+  const failures=[]
   try{
-    const p=await browser.newPage({viewport:{width:1440,height:708},reducedMotion:'reduce'})
-    const errors=[]
-    p.on('pageerror',e=>errors.push(e.message))
-    await p.addInitScript(()=>{
-      window.SpeechRecognition=class {
-        start(){
-          const results=[]
-          window.sing=text=>{
-            results.push(Object.assign([{transcript:text,confidence:1}],{isFinal:true}))
-            this.onresult({results})
-          }
-          this.onstart()
-        }
-        abort(){}
-      }
-      const nouns='praia canoa estrela casa areia garoa cidade estrada janela varanda montanha madeira'.split(' ')
-      const verbs='encontrei desenhei guardei procurei visitei pintei abracei imaginei'.split(' ')
-      const raw=nouns.map(n=>'[Verso]\n'+verbs.map(v=>'[G]Eu '+v+' a '+n).join('\n')).join('\n\n')
-      const id='ensaio'
-      localStorage.setItem('cifras:library',JSON.stringify([{id,name:'Ensaio',raw}]))
-      localStorage.setItem('cifras:session',JSON.stringify({id,position:'0-0'}))
-    })
-    await p.goto('http://127.0.0.1:4183/')
-    await p.waitForSelector('body[data-loaded=true]')
-    await p.click('#voice')
-    assert.equal(await p.locator('#voiceOptions details').evaluate(el=>el.open),false)
-    await p.click('#startVoice')
-    const cols=p.locator('main .column')
-    assert.equal(await cols.count(),3)
-    const active=()=>cols.evaluateAll(list=>list.findIndex(c=>c.querySelector('.singing')))
-    async function sing(line){
-      await line.evaluate(el=>{
-        const copy=el.cloneNode(true)
-        copy.querySelectorAll('b').forEach(b=>b.remove())
-        window.sing(copy.textContent)
-      })
+    for(const [name,fn,size=desktop,motion='reduce'] of [
+      ['centralizar',center],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
+      ['retomada',resume],['rodapé',p=>turn(p,1,'reduce'),portrait],
+      ['duas colunas',p=>turn(p,2,'no-preference'),landscape,'no-preference'],
+      ['três colunas',p=>turn(p,3,'no-preference'),desktop,'no-preference'],
+      ['animação de 160 ms',p=>turn(p,3,'no-preference',160),desktop,'no-preference'],
+      ['animação de 240 ms',p=>turn(p,3,'no-preference',240),desktop,'no-preference'],
+      ['movimento reduzido',p=>turn(p,3,'reduce')]
+    ]){
+      const errors=[]
+      let p
+      try{
+        p=await open(browser,size,motion,errors)
+        await fn(p)
+        assert.deepEqual(errors,[])
+        console.log('OK',name)
+      }catch(error){failures.push(name);console.error(name,error)}
+      finally{await p?.close()}
     }
-    await sing(cols.first().locator('.line').first())
-    assert.equal(await active(),0)
-    const middle=cols.nth(1).locator('.line')
-    await middle.nth(-2).click()
-    await sing(middle.last())
-    assert.equal(await active(),1)
-    assert.equal(await middle.last().evaluate(el=>el.matches('.singing')),true)
-    await sing(cols.last().locator('.line').first())
-    assert.equal(await active(),1)
-    assert.equal(await middle.first().evaluate(el=>el.matches('.singing')),true)
-    await cols.first().locator('.line').last().click()
-    assert.equal(await active(),1)
-    const pages=Number((await p.locator('output').textContent()).split('/')[1])
-    assert.ok(pages>2)
-    for(let i=1;i<=pages;i++){
-      await cols.last().locator('.line').first().click()
-      assert.equal(await active(),i===pages?2:1)
-    }
-    assert.deepEqual(errors,[])
-    console.log('Voz e toque em três colunas, até o fim da música:',pages,'janelas')
   }finally{await browser.close()}
+  assert.deepEqual(failures,[])
 })()

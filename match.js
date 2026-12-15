@@ -3,9 +3,12 @@ const variants=new Map(Object.entries({
   para:'pra', estava:'tava', estou:'to', esta:'ta', voce:'ce', tambem:'tbm',
   porque:'pq', estamos:'tamos', estao:'tao'
 }))
-function words(text) {
-  const tokens=text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
+function tokenize(text){
+  return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
     .replace(/([aeiou])\1+/g,'$1').match(/[a-z0-9]+/g) || []
+}
+function legacyWords(text){
+  const tokens=tokenize(text)
   return tokens.filter((t,i)=>!(t.length===1 && tokens[i-1]?.endsWith(t)))
     .map(token=>variants.get(token) || token)
 }
@@ -48,9 +51,9 @@ function evidence(lines,heard){
 
 // O índice é preparado uma vez por paginação. Não armazena transcrições.
 export function createMatcher(lines){
-  const lyrics=lines.map(words)
+  const lyrics=lines.map(legacyWords)
   return (cursor,transcript,{first=0,last=lines.length-1,sections=[],kinds=[],confidence=0,rapid=false}={})=>{
-    const heard=words(transcript).slice(-14)
+    const heard=legacyWords(transcript).slice(-14)
     if(heard.length<2 || new Set(heard).size<2 || heard.join('').length<7)return null
     const start=cursor<0 ? first : cursor
     const scores=evidence(lyrics,heard)
@@ -88,4 +91,156 @@ export function createMatcher(lines){
 
 export function match(lines,cursor,transcript){
   return createMatcher(lines)(cursor,transcript)?.index ?? -1
+}
+
+// O comparador acima é a linha de base. A busca abaixo separa evidência
+// textual de decisões de movimento e não depende da paginação.
+export function words(text){
+  return tokenize(text).map(token=>token==='vamos'?'vamo':variants.get(token) || token)
+}
+
+const common=new Set('eu ce me te que amor meu minha vida nao gente pra seu sua uma com por mas sem como tao ela ele voce'.split(' '))
+function sound(word){
+  return word.replace(/ch/g,'x').replace(/ss|c(?=[ei])|z/g,'s').replace(/g(?=[ei])/g,'j')
+    .replace(/ou$/,'o').replace(/ndo$/,'no').replace(/([aei])r$/,'$1')
+}
+
+// Frequência por verso e por seção. A mesma frase pode apontar a
+// várias posições, mesmo quando a seção não tem título de refrão.
+function songMap(lines,sections){
+  const groups=new Map(),frequency=new Map(),regions=new Map(),pairs=new Map()
+  const map=lines.map((line,index)=>{
+    const tokens=words(line),key=tokens.join(' '),section=sections[index] ?? index
+    if(!groups.has(key))groups.set(key,[])
+    const repeats=groups.get(key)
+    repeats.push(index)
+    for(const word of new Set(tokens)){
+      frequency.set(word,(frequency.get(word) || 0)+1)
+      if(!regions.has(word))regions.set(word,new Set())
+      regions.get(word).add(section)
+    }
+    const phrases=tokens.map((word,i)=>i?tokens[i-1]+' '+word:'')
+    for(const pair of new Set(phrases))pairs.set(pair,(pairs.get(pair) || 0)+1)
+    return {index,section,words:tokens,repeats,phrases}
+  })
+  for(const row of map){
+    row.tokens=row.words.map((word,i)=>{
+      const count=frequency.get(word)
+      const generic=word.length<=2 || common.has(word)
+      const local=regions.get(word).size===1
+      const weight=generic ? .32 : .72+.55/Math.sqrt(count)+(local ? .13 : 0)
+      return {word,sound:sound(word),weight,unique:!generic && count===1,
+        pair:i && pairs.get(row.phrases[i])===1}
+    })
+    delete row.phrases
+  }
+  return map
+}
+
+// Alinhamento local ponderado. Cada célula indica a melhor forma de
+// chegar àquele par de palavras. A última palavra ouvida precisa casar:
+// não ressuscite uma frase antiga quando a escuta termina em conversa.
+function alignLine(row,heard,phonetic,grid,trace){
+  const width=heard.length+1
+  const {tokens}=row
+  let end=0,best=0
+  for(let i=0;i<tokens.length;i++){
+    const {word,sound,weight,pair}=tokens[i]
+    for(let j=1;j<width;j++){
+      const at=(i+1)*width+j,diag=at-width-1,token=heard[j-1]
+      const exact=word===token
+      const fuzzy=!exact && (similar(word,token) ||
+        (word.length>=4 && token.length>=3 && sound===phonetic[j-1]) ||
+        (j===width-1 && token.length>=4 && word.startsWith(token)))
+      let value=0,step=0
+      if(exact || fuzzy){
+        value=grid[diag]+(exact?weight:weight*.62)
+        if(pair && trace[diag]===1)value+=.2
+        step=exact?1:2
+      }else if(i && token.length>word.length && tokens[i-1].word+word===token){
+        value=grid[diag-width]+(weight+tokens[i-1].weight)*.86
+        step=3
+      }else if(j>1 && word.length>token.length && heard[j-2]+token===word){
+        value=grid[diag-1]+weight*.9
+        step=4
+      }else if(i && j>1 && word===heard[j-2] && tokens[i-1].word===token){
+        value=grid[diag-width-1]+(weight+tokens[i-1].weight)*.78
+        step=5
+      }
+      if(step && j===width-1 && value>best){
+        best=value
+        end=i+1
+      }
+      // Omissão ou improviso. Nenhum deles confirma o fim da frase.
+      if(j<width-1){
+        if(grid[at-width]-.56>value && trace[at-width]!==6){value=grid[at-width]-.56;step=6}
+        if(grid[at-1]-.56>value && trace[at-1]!==7){value=grid[at-1]-.56;step=7}
+      }
+      grid[at]=value
+      trace[at]=step
+    }
+  }
+  if(!end)return null
+  let i=end,j=width-1,hits=0,exact=0,unique=0
+  const seen=new Set()
+  while(i && j){
+    const step=trace[i*width+j]
+    if(!step)break
+    if(step===6){i--;continue}
+    if(step===7){j--;continue}
+    const count=step===3 || step===5?2:1
+    if(step===1)exact++
+    for(let k=0;k<count;k++){
+      const token=tokens[--i]
+      if(step===1 && token.unique && !seen.has(token.word))unique++
+      seen.add(token.word)
+      hits++
+    }
+    j-=step===4 || step===5?2:1
+  }
+  const distinct=seen.size
+  // Escala heurística, não uma probabilidade. Repetir a mesma palavra
+  // não pode dar a força de uma sequência de palavras diferentes.
+  const whole=exact===tokens.length && exact===heard.length-j
+  const floor=whole && !j ? .60+.04*Math.min(3,distinct-2) : 0
+  const score=Math.min(distinct===1 || heard.length-j===1 ? .46 : .97,
+    Math.max(floor,1-Math.exp(-best*.53)))
+  return {index:row.index,score,hits,distinct,exact,unique,progress:end,length:tokens.length,start:j,whole}
+}
+
+export function createSearch(lines,sections=[]){
+  const map=songMap(lines,sections)
+  const cells=21*(map.reduce((max,row)=>Math.max(max,row.words.length),0)+1)
+  const grid=new Float32Array(cells),trace=new Uint8Array(cells)
+  function search(transcript,cursor=-1){
+    const heard=words(transcript).slice(-20)
+    if(!heard.length)return []
+    grid.fill(0)
+    trace.fill(0)
+    const phonetic=heard.map(sound)
+    const candidates=[]
+    for(const row of map){
+      const hit=alignLine(row,heard,phonetic,grid,trace)
+      if(!hit)continue
+      // O contexto separa refrões iguais sem contar o verso anterior
+      // como se fossem mais palavras cantadas no verso atual.
+      let context=0
+      for(let k=row.index-1,j=hit.start-1;k>=0 && j>=0 && context<8;k--){
+        const previous=map[k].words
+        for(let i=previous.length-1;i>=0 && j>=0 && context<8;i--){
+          if(previous[i]!==heard[j]){j=-1;break}
+          context++
+          j--
+        }
+      }
+      const delta=row.index-cursor
+      const nearby=cursor<0 ? 0 : delta===0 ? .05 : delta===1 ? .045 : delta===2 ? .02 : 0
+      const rank=hit.score*.8+nearby+.1*Math.min(context/4,1)+(hit.whole ? .05 : 0)
+      candidates.push({...hit,rank,context})
+    }
+    candidates.sort((a,b)=>b.rank-a.rank || Math.abs(a.index-cursor)-Math.abs(b.index-cursor))
+    return candidates.slice(0,5)
+  }
+  search.map=map
+  return search
 }

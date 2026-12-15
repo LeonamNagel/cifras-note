@@ -106,6 +106,7 @@ function track(el){
 }
 const main=$('main'), footer=$('footer')
 const fontKey=()=> 'cifras:font:'+(song.id || song.slug)
+let motions=[]
 let sliding=false, listening=false, lastBack=-Infinity
 const voice=createVoice({
   toast,onLine:track,jump(i){page=i;show()},
@@ -143,7 +144,8 @@ const voice=createVoice({
     main.append(ghost)
     for(const col of main.children){
       const motion=col.animate([{transform:'translateX('+step+'px)'},{transform:'translateX(0)'}],
-        {duration:240,easing:'ease-out'})
+        {duration:160,easing:'ease-out'})
+      motions.push(motion)
       if(col===ghost)motion.onfinish=()=>ghost.remove()
     }
   },
@@ -232,23 +234,20 @@ function defaultSize(){
   return song.raw ? 24 : 34
 }
 function layout(){
-  const base=defaultSize()
-  const size=Math.min(44,Math.max(16,base+zoom))
+  const sizeDefault=defaultSize()
+  const size=Math.min(44,Math.max(16,sizeDefault+zoom))
   $('#less').disabled=size===16
   $('#more').disabled=size===44
   document.body.style.setProperty('--size',size+'px')
-  const previous=main.querySelector('.singing')?.dataset.anchor
   const chosen=isolated===null?song:{...song,sections:[{...song.sections[isolated],index:isolated}]}
   pages=paginate(chosen,sliding)
   page=pageFor(position)
   show()
-  voice.follow(pages,page)
-  if(listening && previous && previous===position){
-    const line=main.querySelector('.line[data-anchor="'+previous+'"]')
-    if(line)voice.seek(line)
-  }
+  voice.follow(pages,page,[songId(base),song.variant,isolated].join(':'))
 }
 function show(carry=null){
+  for(const motion of motions)motion.cancel()
+  motions=[]
   const current=pages[page]
   main.style.setProperty("--cols",current.columns.length)
   main.replaceChildren(...current.columns)

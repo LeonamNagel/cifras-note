@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createMatcher,match} from './match.js'
+import {createMatcher,createSearch,match,words} from './match.js'
 
 // Frases próprias para testar o alinhamento sem microfone, rede nem acervo.
 const lines=[
@@ -58,4 +58,45 @@ test('termina com palavras longas iguais no contexto de uma repetição',()=>{
   const song=['Cedinho cedinho na praia','Primeiro mergulho bem cedo']
   assert.equal(match(song,0,'cedinho cedinho na praia'),0)
   assert.equal(match(song,0,'cedinho na praia primeiro mergulho'),1)
+})
+
+test('busca global distingue retornos iguais pela frase anterior e pela posição',()=>{
+  const repeated='Passarinhos cantam de manhã'
+  const song=Array.from({length:8},(_,i)=>['Chega o barco número '+i,repeated]).flat()
+  const search=createSearch(song,song.map((_,i)=>Math.floor(i/2)))
+  assert.equal(search.map[1].repeats.length,8)
+  assert.equal(search(repeated,12)[0].index,13)
+  assert.equal(search(song[14]+' '+repeated,0)[0].index,15)
+  assert.equal(search(repeated,12).length,5)
+})
+
+test('dá mais peso a palavras distintivas e distingue variações do refrão',()=>{
+  const search=createSearch(['Meu amor','Meu amor virou saudade','Meu amor virou tempestade'])
+  const [full]=search('meu amor virou tempestade',1)
+  assert.equal(full.index,2)
+  assert.equal(full.unique,1)
+  assert.equal(full.progress,4)
+  assert.ok(search('virou tempestade')[0].score>search('meu amor')[0].score)
+  assert.ok(search('meu amor')[0].score>=.60)
+})
+
+test('acomoda emendas, divisões, inversões, fonética e terminações incompletas',()=>{
+  assert.deepEqual(words('Vamos para você, estou amando'),words('Vamo pra cê, tô amaaando'))
+  const search=createSearch(['Chuva fina molhando caminhos','Passo cedo na esquina'])
+  for(const text of ['chuvafina molhando caminhos','chuva fina molhando cami nhos',
+    'fina chuva molhando caminhos','xuva fina molhano caminhos','chuva fina molhando cami']){
+    const [top]=search(text)
+    assert.equal(top.index,0)
+    assert.equal(top.hits,4)
+    assert.ok(top.score>.7)
+  }
+})
+
+test('não reutiliza o início de uma frase após conversa ou entre chamadas',()=>{
+  const search=createSearch(['Soprando vento forte no mar','Mar mar mar'])
+  for(const phrase of ['soprando vento forte no vai buscar a outra cadeira mar',
+    'mar mar mar','soprando vento forte no mar que horas são','soprando','']){
+    assert.ok(search(phrase).every(hit=>hit.score<.48))
+  }
+  assert.deepEqual(search('vento forte'),createSearch(['Soprando vento forte no mar','Mar mar mar'])('vento forte'))
 })
