@@ -166,6 +166,22 @@ async function noisy(p){
   await expectLine(p,await anchor(next),1)
 }
 
+async function continuous(p){
+  const lines=rows(p,0)
+  await lines.first().click()
+  let text=await verse(lines.first())
+  await sing(p,text,false)
+  await sing(p,text+' barulho ao fundo',false)
+  await expectLine(p,await anchor(lines.first()),0)
+  // Uma única parcial atravessa vários versos, com uma linha omitida.
+  for(const i of [1,3,4]){
+    const line=lines.nth(i)
+    text+=' '+await verse(line)
+    await sing(p,text+' ah',false)
+    await expectLine(p,await anchor(line),0)
+  }
+}
+
 async function manual(p){
   await p.keyboard.press('ArrowRight')
   const start=await anchor(first(p))
@@ -329,7 +345,7 @@ async function turn(p,n,motion,durationMs){
   try{
     for(const [name,fn,size=desktop,motion='reduce'] of [
       ['confirmar a entrada na versão A',forecast],['avanço e retomada por clique',forward],['ruído e versos omitidos',noisy],['centralizar',center],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
-      ['retomada',resume],['rodapé',p=>turn(p,1,'reduce'),portrait],
+      ['parcial contínua com ruído',continuous],['retomada',resume],['rodapé',p=>turn(p,1,'reduce'),portrait],
       ['duas colunas',p=>turn(p,2,'no-preference'),landscape,'no-preference'],
       ['três colunas',p=>turn(p,3,'no-preference'),desktop,'no-preference'],
       ['animação de 160 ms',p=>turn(p,3,'no-preference',160),desktop,'no-preference'],

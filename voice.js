@@ -217,6 +217,19 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     const rapid=interval>0 && elapsed<interval*.3
     const limit=auto && jump && cursor>=0 ? rows.length-1 : last
     let candidate=align(cursor,text,{first,last:limit,kinds,confidence,rapid})
+    // No canto contínuo a parcial pode durar o refrão inteiro. Recupere
+    // versos próximos mesmo com ruído no fim, sem autorizar saltos longos.
+    if(!final && !candidate && cursor>=0 && (!confidence || confidence>=.45)){
+      const lastNear=Math.min(limit,cursor+3)
+      const local=recover(cursor,text,fresh,lastNear)
+      if(local?.certain)candidate=local
+      else{
+        // Preserve o contexto se uma resposta curta repete o fim do verso.
+        const prefix=fresh.trim().split(/\s+/).slice(0,-1)
+        const prior=prefix.length>=2 && align(cursor,prefix.join(' '),{first,last:lastNear,kinds,confidence,rapid})
+        if(prior?.certain && prior.index>cursor)candidate=prior
+      }
+    }
     if(final && (!candidate || candidate.index>cursor+5 || !candidate.certain && candidate.index>cursor)){
       const local=recover(cursor,text,fresh,limit)
       if(local && (!candidate || local.index<=candidate.index))candidate=local
