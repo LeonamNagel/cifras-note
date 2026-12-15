@@ -48,7 +48,15 @@ for(const dialog of document.querySelectorAll('dialog.sheet')){
     if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)dialog.close()
   })
 }
-const session=read('cifras:session',{})
+// Recarregar preserva esta aba. Uma aba nova retoma a última sessão do aparelho.
+function currentSession(){
+  try{
+    const tab=JSON.parse(sessionStorage.getItem('cifras:session'))
+    if(typeof tab?.id==='string')return tab
+  }catch{}
+  return read('cifras:session',{})
+}
+const session=currentSession()
 const {saved,first,initial,loaded}=await startCatalog(session)
 const songs=[loaded,...saved]
 let base=initial || loaded
@@ -90,7 +98,11 @@ function track(el){
   if(!el?.dataset.anchor)return
   position=el.dataset.anchor
   practice.update(Number(el.dataset.section))
-  if(isolated===null)write('session',{id:songId(base),position})
+  if(isolated===null){
+    const cursor={id:songId(base),position}
+    try{sessionStorage.setItem('cifras:session',JSON.stringify(cursor))}catch{}
+    write('session',cursor)
+  }
 }
 const main=$('main'), footer=$('footer')
 const fontKey=()=> 'cifras:font:'+(song.id || song.slug)
