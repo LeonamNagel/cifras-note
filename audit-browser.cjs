@@ -95,7 +95,7 @@ function instrument(){
               range.selectNodeContents(t)
               const boxes=range.getClientRects()
               if(!boxes.length || !t.parentElement.checkVisibility({opacityProperty:true,visibilityProperty:true}))issue('letra-oculta',sec)
-              // ::first-letter produz dois retângulos na mesma linha.
+              // Só conta como quebra quando os retângulos estão em linhas diferentes.
               if(boxes.length>1 && [...boxes].some(r=>Math.abs(r.top-boxes[0].top)>1) &&
                   rect(w).width<box.width-1)issue('palavra-quebrada',sec)
               for(const r of boxes){

@@ -43,7 +43,6 @@ h3:after{content:"";height:1px;background:#303134;flex:1}
 .change b{font-size:.8em;line-height:1.07}
 
 .change span{color:#f7f6f2}
-.change.inside span::first-letter{color:var(--gold)}
 .change.beat{margin-inline-start:.45em}
 .word:has(> .beat:only-child) .beat{margin-inline-start:0;margin-inline-end:.38em}
 .note,.exception{font-size:max(15px,.78em);line-height:1.3;color:#c8c9cf;margin-top:.21em}
