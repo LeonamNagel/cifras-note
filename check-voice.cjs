@@ -12,7 +12,7 @@ const originals=baseline?oldFiles.map(file=>[file,execFileSync('git',
 
 // Chrome real em contexto descartável. Só o serviço de fala é simulado.
 // Os resultados finais são cumulativos, as parciais ocupam o mesmo índice.
-function setup(){
+function setup(early){
   window.engines=[]
   window.SpeechRecognition=class {
     start(){
@@ -39,7 +39,7 @@ function setup(){
   }
   const nouns='praia canoa estrela casa areia garoa cidade estrada janela varanda montanha madeira'.split(' ')
   const verbs='encontrei desenhei guardei procurei visitei pintei abracei imaginei'.split(' ')
-  const raw=nouns.map(n=>'[Verso]\n'+verbs.map(v=>'[G]Eu '+v+' a '+n).join('\n')).join('\n\n')
+  const raw=nouns.map(n=>'[Verso]\n'+verbs.map(v=>early?'[G]'+v+' '+n+' de manhã':'[G]Eu '+v+' a '+n).join('\n')).join('\n\n')
   const id='ensaio'
   // Mesma letra, título diferente. Um resultado atrasado da primeira
   // música também seria uma evidência convincente para a segunda.
@@ -66,7 +66,7 @@ async function expectLine(p,line,col){
     true,'Esperava destaque na coluna '+(col+1))
 }
 
-async function open(browser,viewport,motion,errors){
+async function open(browser,viewport,motion,errors,early){
   const p=await browser.newPage({viewport,reducedMotion:motion,hasTouch:viewport!==desktop,serviceWorkers:'block'})
   p.setDefaultTimeout(5000)
   p.on('pageerror',e=>errors.push(e.message))
@@ -82,13 +82,28 @@ async function open(browser,viewport,motion,errors){
   // Os cenários usam só as duas importações. Evite centenas de downloads
   // concorrentes e mantenha este teste reproduzível sem o catálogo privado.
   await p.route('**/cifras/*.txt',r=>r.fulfill({status:404,body:''}))
-  await p.addInitScript(setup)
+  await p.addInitScript(setup,early)
   await p.goto('http://127.0.0.1:4183/')
   await p.waitForSelector('body[data-loaded=true]',{timeout:20000})
   await p.click('#voice')
   assert.equal(await p.locator('#voiceOptions details').first().evaluate(el=>el.open),false)
   await p.click('#startVoice')
   return p
+}
+
+async function forecast(p){
+  await rows(p,1).last().click()
+  const next=rows(p,2).first()
+  const id=await anchor(next),text=await verse(next)
+  const prefix=text.split(' ').slice(0,2)
+  await sing(p,prefix[0],false)
+  assert.equal(await number(p),1)
+  await sing(p,prefix.join(' '),false)
+  await expectLine(p,id,1)
+  assert.equal(await number(p),2)
+  await sing(p,text)
+  await expectLine(p,id,1)
+  assert.equal(await number(p),2)
 }
 
 // Mantém a cobertura da primeira e última colunas e de todas as janelas.
@@ -281,7 +296,7 @@ async function turn(p,n,motion,durationMs){
   const failures=[]
   try{
     for(const [name,fn,size=desktop,motion='reduce'] of [
-      ['centralizar',center],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
+      ['antecipar na parcial',forecast],['centralizar',center],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
       ['retomada',resume],['rodapé',p=>turn(p,1,'reduce'),portrait],
       ['duas colunas',p=>turn(p,2,'no-preference'),landscape,'no-preference'],
       ['três colunas',p=>turn(p,3,'no-preference'),desktop,'no-preference'],
@@ -292,7 +307,7 @@ async function turn(p,n,motion,durationMs){
       const errors=[]
       let p
       try{
-        p=await open(browser,size,motion,errors)
+        p=await open(browser,size,motion,errors,fn===forecast)
         await fn(p)
         assert.deepEqual(errors,[])
         console.log('OK',name)

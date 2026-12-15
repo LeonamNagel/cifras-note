@@ -13,6 +13,14 @@ export function createFollower(rows,{columns=3,page=0,auto=true,singleFrame=fals
   const search=createSearch(lines,rows.map(r=>r.section))
   const continuous=createMatcher(lines)
   const lengths=search.map.map(r=>r.words.length)
+  // Até qual palavra ouvir para distinguir o início de cada verso.
+  const cues=search.map.map(({tokens})=>tokens.findIndex((t,i)=>
+    i>0 && t.weight>.5 && (t.unique || t.pair || tokens[i-1].weight>.5)))
+  function entry(hit){
+    if(!hit || hit.exact<2 || hit.progress!==hit.exact || hit.distinct<2)return false
+    const cue=cues[hit.index]
+    return cue>=0 && cue<hit.progress && (!hit.start || hit.context>=2)
+  }
   let index=-1,confirmed=-1,phase='procurando',reason='',lastTurn=null
   let lastGood=-Infinity,manual=-Infinity,lastAt=-Infinity,noise=0,pace=0,lag=0
   let segment=null,closed=[],tails=[],recent=[],paths=[],candidates=[],evidence=[]
@@ -127,13 +135,16 @@ export function createFollower(rows,{columns=3,page=0,auto=true,singleFrame=fals
       const prefix=search(tokens.slice(0,-1).join(' '),base)
       if(prefix[0]?.hits>=2 && prefix[0].index>=base && prefix[0].index<=base+2)options=prefix
     }
-    if(tokens.length<4 && tails.length && at-tails.at(-1).at<5500){
+    // Uma entrada clara do próximo verso tem prioridade sobre fragmentos antigos.
+    const predicted=!final && confirmed>=0 && at-lastGood<8500 && phase!=='pausado' &&
+      noise<.5 && edits===0 && direct[0]?.index===base+1 && entry(direct[0])
+    if(!predicted && tokens.length<4 && tails.length && at-tails.at(-1).at<5500){
       const joined=search([...tails.flatMap(t=>t.tokens),...tokens].slice(-12).join(' '),base)
       if(joined[0]?.hits>=(options[0]?.hits || 0)+1)options=joined
     }
     if(final)tails=[...tails.filter(t=>at-t.at<13000).slice(-3),{tokens,at}]
     evidence=tokens
-    const live=paths.filter(p=>at-p.at<8500 && (p.id!==id || extendsPrior))
+    const live=paths.filter(p=>at-p.at<8500 && (p.id!==id || extendsPrior && (!p.partial || tokens.length>=p.partial+2)))
     candidates=options.map(h=>{
       const support=live.find(p=>p.index+1===h.index && p.score>=.49 && (p.index===confirmed || p.at>lastGood))
       const distance=h.index-base
@@ -167,7 +178,11 @@ export function createFollower(rows,{columns=3,page=0,auto=true,singleFrame=fals
     }
     const best=candidates[0]
     const stable=final || (extendsPrior && edits<3 && best?.hits>=3)
+    const clear=edits===0 && best?.exact>=3 && best.distinct>=3 && best.score>=.75 && entry(best)
     if(stable && strong && best?.hits>=2)paths=candidates.map(h=>({...h,at,id}))
+    // Guarde uma hipótese distante sem mover a tela. Só a continuação
+    // pode confirmá-la, inclusive quando o navegador agrupa dois versos.
+    else if(strong && clear)paths=[{...best,at,id,partial:tokens.length}]
     if(!best || !best.chain && (best.hits<2 || best.distinct<2 || best.score<.45)){
       if(final)noise=Math.min(1,noise*.8+.3)
       phase='incerto'
@@ -180,7 +195,8 @@ export function createFollower(rows,{columns=3,page=0,auto=true,singleFrame=fals
     const ambiguous=candidates[1] && best.weight-candidates[1].weight<(best.support ? .012 : .035)
     const sequential=delta===1 && confirmed>=0
     const threshold=.55+noise*.09+Math.min(edits,3)*.025-Math.min(streak,3)*.025
-    const coherent=(best.chain || best.score>=threshold) && strong && (stable || (sequential && best.hits>=4 && edits===0))
+    const early=(sequential && predicted) || (best.support && clear)
+    const coherent=(best.chain || best.score>=threshold) && strong && (stable || early || (sequential && best.hits>=4 && edits===0))
     const guarded=at-manual<1200 || phase==='pausado'
     if(!auto && !row.visible.has(page))return result('viradas desligadas')
     if(distant && !recovering && !singleFrame && (!best.support || guarded && !final || ambiguous)){

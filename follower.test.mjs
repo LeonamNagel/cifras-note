@@ -73,3 +73,36 @@ test('duas frases coerentes de um refrão permitem retorno espontâneo',()=>{
   assert.equal(sing(6).move,false)
   assert.equal(sing(7).confirmed,7)
 })
+
+test('antecipa a sequência com uma parcial característica e não duplica a virada',()=>{
+  const {f,sing}=run()
+  sing(0)
+  assert.equal(sing('Chegou a barca',{final:false}).confirmed,1)
+  assert.equal(sing('A janela',{final:false}).confirmed,2)
+  f.seek(3,0,5000)
+  assert.equal(sing('Bate',{final:false,id:'p'}).page,0)
+  assert.equal(sing('Bate o sino',{final:false,id:'p'}).move,true)
+  assert.equal(sing(4,{id:'p'}).move,false)
+})
+test('muda de caminho durante a fala sem contar revisões como novos versos',()=>{
+  const {sing}=run()
+  sing(0)
+  const partial={id:'p',final:false}
+  assert.equal(sing(8,partial).confirmed,0)
+  assert.equal(sing(8,partial).confirmed,0)
+  assert.equal(sing(text[8]+' Ouço as rodas',partial).confirmed,9)
+})
+test('previsão não basta após pausa ou com confiança baixa',()=>{
+  const {f,sing}=run()
+  f.seek(3,0,0)
+  assert.equal(sing('Bate o sino',{final:false,confidence:.2}).confirmed,3)
+  f.pause()
+  assert.equal(sing('Bate o sino',{final:false}).confirmed,3)
+})
+test('pode abandonar a previsão quando outra sequência fica clara',()=>{
+  const {sing}=run()
+  sing(0)
+  assert.equal(sing('Chegou a barca',{final:false}).confirmed,1)
+  assert.equal(sing(8).confirmed,1)
+  assert.equal(sing('Ouço as rodas',{final:false}).confirmed,9)
+})
