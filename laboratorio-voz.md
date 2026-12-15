@@ -6,6 +6,8 @@ O leitor prepara as colunas antes de escutar. Só um evento de fala ou um comand
 
 O teste com voz e violão favoreceu a versão A. O leitor voltou a usar o comparador `createMatcher` e as decisões de virada de `c11a17a`. Em trechos ambíguos, aguarda mais palavras ou o resultado final. Na última coluna de uma tela dupla, pode virar em um dos dois últimos versos. Na tela simples, vira ao reconhecer o último. Em três colunas, centraliza o verso quando possível.
 
+A voz segue a partir do verso atual. Para voltar, toque na letra ou use a seta esquerda. O leitor dá preferência ao próximo refrão idêntico e aceita que a transcrição omita uma repetição curta do fim da linha anterior. Se já estiver acompanhando e detectar um salto de mais de cinco versos, espera a continuação para evitar que uma voz isolada leve a música direto ao final.
+
 A integração preserva o destaque ao redimensionar, ignora resultados de uma escuta anterior e descarta a parcial que estava pendente antes de um clique. Reenvios idênticos de um resultado final em menos de 400 ms não contam como outra frase.
 
 ## Modelo experimental de contexto

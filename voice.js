@@ -109,7 +109,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   let recognizer,timer,pages,page,rows=[],cursor=-1,auto=true
   let songKey,discard=-1,lastFinal='',finalAt=0
   let recent='',firstResult=0,pending=[],ignored=[]
-  let align,sections,kinds,proposal,lastMove=0,lastWord=0,interval=0
+  let align,kinds,proposal,lastMove=0,lastWord=0,interval=0
   if(window.location?.hash==='#voz')window.diagnosticoVoz=()=>({
     modelo:'A',pagina:page,confirmado:cursor,proposto:proposal?.index,intervaloMs:interval
   })
@@ -140,7 +140,6 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     if(pages!==list){
       pages=list
       rows=indexMusic(pages)
-      sections=rows.map(row=>row.el.dataset.section)
       kinds=rows.map(row=>row.el.dataset.kind)
       align=createMatcher(rows.map(row=>row.text))
     }
@@ -215,19 +214,23 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     const elapsed=now-lastMove
     const rapid=interval>0 && elapsed<interval*.3
     const candidate=align(cursor,text,{first,last:auto && jump && cursor>=0 ? rows.length-1 : last,
-      sections,kinds,confidence,rapid})
+      kinds,confidence,rapid})
     if(!candidate){proposal=null;return}
-    const {index,certain,repeat}=candidate
+    const {index,certain}=candidate
     const row=rows[index]
     const visible=row.visible.has(page)
     if(!visible && (!auto || !jump || index===cursor))return
 
     // Uma revisão parcial não vale como uma segunda frase. Espere mais
     // palavras ou a confirmação do navegador antes de um salto arriscado.
+    // Um refrão distante pode ser só alguém cantando junto. Quando já
+    // estamos acompanhando, use a continuação para confirmar esse salto.
+    const continuation=proposal && index>proposal.index && index<=proposal.index+2 && now-proposal.time<10000
     const confirmed=proposal?.index===index && text!==proposal.text && now-proposal.time>150
-    if(proposal?.index!==index)proposal={index,text,time:now}
-    if((!certain || repeat || !visible || rapid) && !final && !confirmed)return
-    if((!visible || repeat) && !certain)return
+    if(proposal?.index!==index)proposal={index,text,time:now,continuation}
+    if(cursor>=0 && index-cursor>5 && !proposal.continuation)return
+    if((!certain || !visible || rapid) && !final && !confirmed)return
+    if(!visible && !certain)return
     const three=auto && pages[page].columns.length===3
     if(index!==cursor){
       if(index===cursor+1 && lastMove && elapsed>450 && elapsed<9000)
@@ -236,17 +239,17 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       clearCarry()
       if(!visible && !three){
         const destinations=[...row.visible.keys()]
-        page=repeat?destinations.at(-1):destinations[0]
+        page=destinations[0]
         jump(page)
       }
       highlight(index)
     }
     status('Parar')
     if(three){
-      if(certain)center(row)
+      if(certain && row.visible.get(page)!==0)center(row)
       return
     }
-    if(!auto || !pages[page+1] || repeat || !certain || !visible)return
+    if(!auto || !pages[page+1] || !certain || !visible)return
     const single=pages[page].columns.length===1
     const column=row.visible.get(page)
     const ready=single ? index===last : column===1 && rows[index+2]?.visible.get(page)!==1

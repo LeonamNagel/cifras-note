@@ -22,10 +22,13 @@ function similar(a,b){
 
 // As palavras curtas contribuem pouco. O alinhamento local pode começar
 // no meio de uma frase e desconta inserções, trocas e palavras omitidas.
-function evidence(lines,heard){
+function evidence(lines,heard,echo){
   let prev=new Float32Array(heard.length+1), row=prev.slice()
   let prior='',before=''
-  return lines.map(line=>{
+  return lines.map((line,index)=>{
+    // O navegador pode fundir uma resposta curta com o fim do verso anterior.
+    // Preserve os dois caminhos até o próximo verso, sem simular palavras.
+    const withoutEcho=index===echo ? prev.slice() : null
     let best=0
     for(const word of line){
       for(let j=1;j<=heard.length;j++){
@@ -45,6 +48,7 @@ function evidence(lines,heard){
       prev=row
       row=used
     }
+    if(withoutEcho)for(let j=1;j<=heard.length;j++)prev[j]=Math.max(prev[j],withoutEcho[j])
     return best
   })
 }
@@ -52,40 +56,51 @@ function evidence(lines,heard){
 // O índice é preparado uma vez por paginação. Não armazena transcrições.
 export function createMatcher(lines){
   const lyrics=lines.map(legacyWords)
-  return (cursor,transcript,{first=0,last=lines.length-1,sections=[],kinds=[],confidence=0,rapid=false}={})=>{
+  const keys=lyrics.map(line=>line.join(' '))
+  const echoes=lyrics.map((line,i)=>{
+    const previous=lyrics[i-1]
+    return previous && line.length>0 && line.length<=3 && previous.length>line.length &&
+      line.every((word,j)=>word===previous[previous.length-line.length+j])
+  })
+  return (cursor,transcript,{first=0,last=lines.length-1,kinds=[],confidence=0,rapid=false}={})=>{
     const heard=legacyWords(transcript).slice(-14)
     if(heard.length<2 || new Set(heard).size<2 || heard.join('').length<7)return null
     const start=cursor<0 ? first : cursor
-    const scores=evidence(lyrics,heard)
+    // Enquanto o verso anterior ainda puder participar das 14 palavras,
+    // mantenha a alternativa também nas próximas linhas do refrão.
+    let echo=-1
+    for(let i=Math.min(cursor+1,lyrics.length-1),n=0;i>0 && n<heard.length;i--){
+      if(echoes[i]){echo=i;break}
+      n+=lyrics[i].length
+    }
+    const scores=evidence(lyrics,heard,echo)
+    // O clique e as setas redefinem o cursor. A voz só procura dali em diante.
     let best=null, runner=-Infinity
-    for(let i=0;i<=last;i++){
+    for(let i=Math.max(start,first);i<=last;i++){
       const delta=i-start
-      const repeat=delta<0
-      // Só recue para uma seção já cantada com evidência forte.
-      if(repeat && (cursor<0 || sections[i]==null ||
-        (sections[i]!==sections[cursor] && kinds[i]!=='chorus')))continue
-      if(i<first && !repeat)continue
-      const nearby=!repeat && delta<=2
+      const nearby=delta<=2
       const score=scores[i]
-      if(score < (repeat?10:nearby?6:8))continue
-      const rank=score-(repeat?2:0)-Math.min(Math.abs(delta)*.45,4)
+      if(score < (nearby?6:8))continue
+      const rank=score-Math.min(delta*.45,4)
+      // Quando o mesmo refrão cabe em vários pontos, a próxima ocorrência
+      // não deve empatar com a última só porque ambas ficaram distantes.
+      if(best && kinds[i]==='chorus' && kinds[best.index]==='chorus' &&
+          keys[i]===keys[best.index] && score<=best.score)continue
       if(best && rank<=best.rank){
         runner=Math.max(runner,rank)
         continue
       }
       if(best)runner=best.rank
-      best={index:i,rank,score,nearby,repeat}
+      best={index:i,rank,score,nearby}
     }
     if(!best)return null
-    const {index,score,nearby,repeat,rank}=best
-    const margin=rank-runner
-    // Uma ocorrência distante empatada não deve deslocar o leitor.
-    if((!nearby && margin<1) || (repeat && margin<2))return null
+    const {index,score,nearby,rank}=best
+    if(!nearby && rank-runner<1)return null
     const weak=confidence>0 && confidence<.45
     if(weak && score<10)return null
     const certain=!weak && score>=8 && (nearby || score>=10) &&
-      (!rapid || nearby) && (!repeat || score>=10)
-    return {index,certain,repeat}
+      (!rapid || nearby)
+    return {index,certain}
   }
 }
 

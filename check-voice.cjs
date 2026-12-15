@@ -136,6 +136,22 @@ async function center(p){
   console.log('Navegação até o fim em três colunas ·',pages,'janelas')
 }
 
+async function forward(p){
+  const start=rows(p,0).first()
+  await start.click()
+  const far=rows(p,1).nth(2)
+  const next=rows(p,1).nth(3)
+  await sing(p,await verse(far))
+  await expectLine(p,await anchor(start),0)
+  await sing(p,await verse(next),false)
+  await sing(p,await verse(next))
+  await expectLine(p,await anchor(next),1)
+  await sing(p,await verse(start))
+  await expectLine(p,await anchor(next),1)
+  await start.click()
+  await expectLine(p,await anchor(start),0)
+}
+
 async function manual(p){
   await p.keyboard.press('ArrowRight')
   const start=await anchor(first(p))
@@ -298,7 +314,7 @@ async function turn(p,n,motion,durationMs){
   const failures=[]
   try{
     for(const [name,fn,size=desktop,motion='reduce'] of [
-      ['confirmar a entrada na versão A',forecast],['centralizar',center],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
+      ['confirmar a entrada na versão A',forecast],['avanço e retomada por clique',forward],['centralizar',center],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
       ['retomada',resume],['rodapé',p=>turn(p,1,'reduce'),portrait],
       ['duas colunas',p=>turn(p,2,'no-preference'),landscape,'no-preference'],
       ['três colunas',p=>turn(p,3,'no-preference'),desktop,'no-preference'],

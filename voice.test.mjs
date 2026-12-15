@@ -36,11 +36,9 @@ test('não confunde repetição escrita com a próxima ocorrência',()=>{
   assert.equal(match(song,5,lines[0]),6)
   assert.equal(match(song,5,lines[5]+' '+lines[0]+' '+lines[1]),7)
 })
-test('reconhece volta espontânea ao refrão e protege versos antigos',()=>{
-  const repeat=align(5,lines[5]+' '+lines[0],map)
-  assert.equal(repeat.index,0)
-  assert.equal(repeat.repeat,true)
-  assert.equal(repeat.certain,true)
+test('só retoma um refrão anterior quando o cursor é reposicionado',()=>{
+  assert.equal(align(5,lines[5]+' '+lines[0],map),null)
+  assert.equal(align(0,lines[0],map).index,0)
   assert.equal(align(5,lines[2],map),null)
   assert.equal(align(5,'rasga a noite',map),null)
 })
@@ -99,4 +97,29 @@ test('não reutiliza o início de uma frase após conversa ou entre chamadas',()
     assert.ok(search(phrase).every(hit=>hit.score<.48))
   }
   assert.deepEqual(search('vento forte'),createSearch(['Soprando vento forte no mar','Mar mar mar'])('vento forte'))
+})
+
+test('resposta curta fundida com o verso não salta para o refrão final',()=>{
+  const verse='Guardei no bolso meu cristal'
+  const echo='Meu cristal'
+  const chorus=['Uma pedra azul','Um recado desenhado']
+  const song=[verse,echo,...chorus,...lines,verse,...chorus]
+  const follow=createMatcher(song)
+  const kinds=song.map(l=>chorus.includes(l)?'chorus':'verse')
+  for(const skip of [[],[1],[1,2]]){
+    let cursor=0, heard=verse
+    for(let i=1;i<5;i++){
+      if(skip.includes(i))continue
+      heard+=' '+song[i]
+      cursor=follow(cursor,heard,{kinds})?.index
+      assert.equal(cursor,i)
+    }
+  }
+})
+
+test('ao recuperar o canto prefere o próximo refrão idêntico mesmo longe',()=>{
+  const chorus='Volta a roda da varanda'
+  const song=[...lines,...lines,chorus,...lines,chorus]
+  const kinds=song.map(l=>l===chorus?'chorus':'verse')
+  assert.equal(createMatcher(song)(0,chorus,{kinds}).index,12)
 })
