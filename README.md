@@ -96,3 +96,33 @@ Com o microfone ligado, clique ou toque em um verso para acompanhar dali em dian
 O [laboratório de voz](laboratorio-voz.md) explica as decisões e como reproduzir os testes.
 
 O serviço de fala do navegador pode usar a internet e enviar áudio para transcrição. O app mantém apenas algumas palavras recentes em memória durante a escuta. Não grava áudio nem salva as transcrições.
+
+## Controle de qualidade das cifras
+
+Na pasta do projeto, com Node, Playwright e Google Chrome instalados, execute
+
+```sh
+node baixar-repertorio.cjs --audit-all
+```
+
+O lote de downloads chama a mesma auditoria ao terminar. Os atalhos `--validate`, `--visual-test` e `--repair` executam o ciclo inteiro sem rede e sem regravar os originais. Use uma flag por vez. O script avulso de Desenho de Deus valida a extração e salva apenas em Downloads. A auditoria do acervo trabalha com a pasta `cifras/`.
+
+Cada execução produz uma pasta privada em `~/Cifras-Note-auditoria/execucao-…/`. Abra `index.html` para ver os diagnósticos por versão. Consulte `telas.json` para localizar páginas e capturas, `testes.txt` para as regressões e `ultima/relatorio.json` na raiz das auditorias para automação. As imagens podem mostrar cifras. Mantenha-as locais.
+
+- **Saída 0** indica que não há falha técnica nem revisão musical bloqueante. Confira ressalvas e pendências vocais no relatório.
+- **Saída 1** indica falha técnica, arquivo ausente, versão fora do catálogo, quebra de regressão ou falha no download. Um arquivo novo sem metadados precisa ser registrado em `alternatives.js` antes de ser liberado.
+- **Saída 2** sinaliza revisão musical. O relatório identifica quais versões e por quê. A saída do lote mantém precedência de falhas de download.
+
+### Evidências e limites
+
+1. O downloader exige duas leituras iguais do bloco em até três tentativas. Rejeita ciclos, HTML de erro, texto inválido e dados insuficientes para importação automática. Novas extrações do lote gravam `.txt.json` junto ao original em Downloads com endereço, data, indicação de tom, afinação, capo e SHA-256. A igualdade entre cópias antigas não comprova a integridade histórica da página original.
+2. O parser preserva o texto bruto e normaliza a representação para tocar. Interpreta marcações técnicas, separa saídas de repetições e mantém avisos da fonte fora do índice de voz. Um segundo leitor compara palavras, símbolos, posições, títulos e repetições. O teste percorre deslocamentos de −11 a +11, retirada do capo e sugestões de digitação. A recomendação considera esforço e pestanas. Não estima extensão vocal.
+3. O Chrome usa os arquivos reais do projeto em contexto isolado, com a rede interceptada. O auditor percorre as páginas com os controles do app, mede texto e acordes e compara o conteúdo renderizado. A matriz em `audit-browser.cjs` inclui tela cheia, zoom até 44 px, transposição, posição recomendada e ausência de capo. O leitor volta a medir margens até três vezes. A prévia reduz a fonte até 14 px, permite quebra e, se preciso, conserva somente o começo tocável com palavras e acordes inteiros. A página seguinte mantém o conteúdo completo.
+4. O auditor salva a primeira imagem de cada tipo de problema por configuração e versão e registra as demais ocorrências por página. Roda os testes `*.test.mjs` e `*.test.cjs`. Para exercitar a escuta simulada use `node check-voice.cjs` e `node voice-lab.mjs --model=new`. Para testar sessão e importação offline, rode `node check-session.cjs` com o app local na porta 4183.
+5. Cifras particulares importadas pelo formulário ficam no navegador. Ao salvar, o app confere estrutura musical e dimensões das páginas na tela atual. Para ver os alertas musicais, abra o seletor de versão. O processo de terminal não lê o armazenamento privado do Chrome.
+
+A verificação da âncora compara o ponto escrito na fonte com a sílaba exibida. Não identifica uma sílaba errada já presente na fonte nem prova a completude de uma gravação. A ausência da tônica e diferenças entre versões são indícios para revisão, inclusive em relativos maiores e menores. Os guias curtos são verificados separadamente. Os resultados de voz usam texto, sem captura de microfone.
+
+### Afinação registrada
+
+A afinação relativa à padrão usa semitons. `tuning: -1` indica meio tom abaixo, com capo aplicado separadamente. Conferência nas fichas do Cifra Club de [Lugar ao Sol](https://www.cifraclub.com.br/charlie-brown-jr/lugar-ao-sol/) (capo 2), [Zóio de Lula](https://www.cifraclub.com.br/charlie-brown-jr/zoio-de-lula/), [Te Levar Daqui](https://www.cifraclub.com.br/charlie-brown-jr/te-levar/), [Não Deixe o Mar Te Engolir](https://www.cifraclub.com.br/charlie-brown-jr/nao-deixe-mar-te-engolir/), [Não É Sério](https://www.cifraclub.com.br/charlie-brown-jr/nao-serio/) e [Dias de Luta, Dias de Glória](https://www.cifraclub.com.br/charlie-brown-jr/dias-de-luta-dias-de-gloria/). A correção fica em `repertorio.js` e não modifica os TXT nem as preferências pessoais.

@@ -1,5 +1,6 @@
 const {chromium} = require('playwright')
 const {writeFile} = require('node:fs/promises')
+const {lerBloco} = require('./baixar-repertorio.cjs')
 const {homedir} = require('node:os')
 const {join} = require('node:path')
 
@@ -18,9 +19,7 @@ async function baixar() {
 
     // O navegador renderiza só parte das linhas por vez. O texto do <pre>
     // mantém as quebras e recuos originais, sem os saltos extras entre divs.
-    const bloco = pagina.locator('pre')
-    await bloco.waitFor({state: 'visible', timeout: 10000})
-    const texto = (await bloco.textContent()).replace(/[\u200b\ufeff]/g, '')
+    const texto = await lerBloco(pagina,await import('./parser.js'))
     const secoes = texto.match(/^\[[^\]\n]+\]/gm) || []
     if (!texto.startsWith('[Intro]') || !secoes.includes('[Refrão]') ||
         !secoes.includes('[Segunda Parte]') || !secoes.includes('[Final]') ||
