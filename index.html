@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cifras Note</title>
+<link rel="stylesheet" href="style.css">
+<header>
+  <strong><svg viewBox="0 0 40 42"><path fill="currentColor" stroke="none" d="M2 11C4 -2 36 -2 38 11Q40 24 24 39Q20 43 16 39Q0 24 2 11"/><path stroke="#161616" stroke-width="3" d="M11 16v4m6-10v16m6-13v10m6-8v5"/></svg>Cifras<span>Note</span></strong>
+  <button class="picker" id="songs" aria-haspopup="dialog" aria-keyshortcuts="/" title="Buscar música (/)"><img src="praia.svg" alt=""><b id="title"></b><i data-icon="search"></i></button>
+  <span id="key"></span>
+  <button id="about" aria-label="Sobre a cifra"><span></span><i data-icon="info"></i></button>
+  <nav>
+    <button id="less" aria-label="Diminuir fonte">A−</button>
+    <button id="more" aria-label="Aumentar fonte">A+</button>
+  </nav>
+  <button id="voice" aria-keyshortcuts="Shift" title="Acompanhar por voz (Shift)" aria-label="Acompanhar por voz" aria-pressed="false">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></svg>
+    <span aria-live="polite">Voz</span>
+  </button>
+  <button id="add" aria-label="Importar cifra"><i data-icon="plus"></i><span>Importar</span></button>
+  <button id="full" aria-label="Tela cheia" data-icon="full"></button>
+</header>
+<div id="loop" hidden></div>
+<main aria-label="Cifra"></main>
+<footer hidden>
+  <div id="preview"></div>
+  <nav><button id="back" aria-label="Voltar" data-icon="left"></button><output></output><button id="next" aria-label="Avançar" data-icon="right"></button></nav>
+</footer>
+<dialog id="library" aria-labelledby="libraryTitle">
+  <div class="libHead"><h2 id="libraryTitle">Biblioteca</h2><span id="total"></span><button id="closeLib" aria-label="Fechar biblioteca">×</button></div>
+  <div class="searchBox"><i data-icon="search"></i><input id="query" type="search" autofocus autocomplete="off" aria-label="Buscar música, artista ou letra" placeholder="Buscar música, artista ou letra"></div>
+  <nav id="filters" aria-label="Filtrar repertório">
+    <button value="all">Todas</button><button value="stars">Favoritas</button><button value="recent">Recentes</button><button value="artists">Artistas</button>
+  </nav>
+  <div id="results"></div>
+</dialog>
+<dialog id="voiceDialog" aria-labelledby="voiceTitle">
+  <h2 id="voiceTitle">Acompanhar por voz</h2>
+  <p id="voiceError" role="alert"></p>
+  <div id="voiceOptions">
+    <p>Cante ou fale uma frase da página atual. O app destaca a linha que reconhecer. Para ligar ou parar, use o microfone ou pressione Shift sozinho. A voz continua ligada ao trocar de música.</p>
+    <label class="auto"><input id="autoTurn" type="checkbox" checked> Antecipar a próxima coluna</label>
+    <p>Ao chegar ao fim da segunda coluna, ela desliza para a esquerda e revela o próximo trecho. Em uma coluna, a última frase fica no rodapé durante a virada.</p>
+    <p>Experimental · O violão e outras vozes podem confundir o reconhecimento. Toque na letra para retomar dali. Voltar uma vez reinicia a página. Duas vezes rápido volta à anterior.</p>
+    <p>O navegador pode enviar o áudio ao serviço de transcrição. O Cifras Note não salva áudio nem transcrições.</p>
+  </div>
+  <div class="actions"><button id="cancelVoice">Fechar</button><button id="startVoice">Ativar microfone</button></div>
+</dialog>
+<dialog id="info">
+  <h2>Como tocar</h2>
+  <p id="source"></p>
+  <button id="toggle" hidden></button>
+  <p>Leia cada coluna de cima para baixo, começando pela esquerda. A sequência no topo vale até aparecer uma troca. O número de voltas vale para a seção indicada.</p>
+  <p>Use espaço, setas ou toque nas laterais para mudar de página. A prévia reaparece na próxima página. O tamanho da letra fica salvo por música neste navegador.</p>
+  <button id="voiceSettings">Configurar voz · Shift para ligar ou parar</button>
+  <p><a target="_blank" rel="noopener">Consultar cifra no Cifra Club ↗</a></p>
+  <form method="dialog"><button>Fechar</button></form>
+</dialog>
+<dialog id="importer">
+  <h2>Importar cifra</h2>
+  <form id="save">
+    <label>Destino<select id="target"><option>Nova música</option><option id="copy">Versão da música atual</option></select></label>
+    <label>Título<input required maxlength="100" id="name"></label>
+    <div class="pair">
+      <label>Artista<input id="artist" maxlength="80"></label>
+      <label>Tom<input id="tone" maxlength="8"></label>
+    </div>
+    <label>Base opcional para toda a música<input id="base" placeholder="G D Em C"></label>
+    <label>Cifra completa<textarea required id="text" rows="6" placeholder="[Verso 1]&#10;G       D&#10;Luz das ondas&#10;[Em]Sol na [C]areia"></textarea></label>
+    <input aria-label="Abrir arquivo de texto" id="file" type="file" accept=".txt,text/plain">
+    <p>Cole o texto ou abra um .txt. Cada versão fica salva neste navegador. A original permanece no seletor.</p>
+    <div id="error" role="alert"></div>
+    <div class="actions"><button type="button" id="cancel">Cancelar</button><button id="submit">Salvar e abrir</button></div>
+  </form>
+</dialog>
+<script type="module" src="app.js"></script>
+</html>

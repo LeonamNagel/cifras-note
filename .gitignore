@@ -1,0 +1,7 @@
+# Cifras baixadas localmente
+/cifras/*.txt
+
+.DS_Store
+node_modules/
+.env
+.env.*
