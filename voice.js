@@ -56,9 +56,14 @@ function localOptions(){
   hint.role='status'
   const install=document.createElement('button')
   install.type='button'
-  install.textContent='Instalar voz em português'
+  install.textContent='Baixar pacote de português (Brasil)'
   install.hidden=true
-  options.append(label,hint,install)
+  const offline=document.createElement('details')
+  const summary=document.createElement('summary')
+  summary.textContent='Reconhecimento offline · opcional'
+  offline.open=selected
+  offline.append(summary,label,hint,install)
+  options.append(offline)
   async function check(){
     local.checked=selected
     local.disabled=!selected
@@ -72,7 +77,7 @@ function localOptions(){
       install.hidden=state!=='downloadable' || !Recognition.install
       hint.textContent=state==='available'?'Pacote disponível para uso sem internet.':
         state==='downloading'?'Instalando pacote de voz…':
-        !install.hidden?'O navegador pode baixar o pacote para uso offline.':
+        !install.hidden?'Para reconhecer a fala sem internet, baixe o pacote e marque a opção acima. Para usar online, basta ativar o microfone.':
         'Português local indisponível neste dispositivo.'
       local.disabled=state!=='available' && !selected
     }catch{
@@ -139,6 +144,16 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     el.classList.add('singing')
     onLine(el)
   }
+  // A mesma linha pode estar à direita, no meio ou à esquerda de janelas vizinhas.
+  function center(row){
+    const windows=[...row.visible]
+    // Só a primeira e a última coluna não têm uma janela central.
+    const target=(windows.find(([,column])=>column===1) || windows[0])[0]
+    if(target===page)return
+    if(target===page+1)advance(row.el)
+    else jump(target)
+    page=target
+  }
   function seek(el,index=page){
     if(!recognizer)return false
     const target=rows.findIndex(row=>row.visible.has(index) && (!el || row.el===el))
@@ -146,6 +161,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     clearCarry()
     follow(pages,index)
     highlight(target)
+    if(el && auto && pages[page].columns.length===3)center(rows[target])
     return true
   }
   function stop(){
@@ -193,12 +209,13 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     if(proposal?.index!==index)proposal={index,text,time:now}
     if((!certain || repeat || !visible || rapid) && !final && !confirmed)return
     if((!visible || repeat) && !certain)return
+    const three=auto && pages[page].columns.length===3
     if(index!==cursor){
       if(index===cursor+1 && lastMove && elapsed>450 && elapsed<9000)
         interval=interval ? interval*.7+elapsed*.3 : elapsed
       lastMove=now
       clearCarry()
-      if(!visible){
+      if(!visible && !three){
         const destinations=[...row.visible.keys()]
         page=repeat?destinations.at(-1):destinations[0]
         jump(page)
@@ -206,10 +223,14 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       highlight(index)
     }
     status('Parar')
+    if(three){
+      if(certain)center(row)
+      return
+    }
     if(!auto || !pages[page+1] || repeat || !certain || !visible)return
     const single=pages[page].columns.length===1
     const column=row.visible.get(page)
-    const ready=single ? index===last : column>1 || (column===1 && rows[index+2]?.visible.get(page)!==1)
+    const ready=single ? index===last : column===1 && rows[index+2]?.visible.get(page)!==1
     if(ready){
       advance(row.el)
       page++

@@ -201,6 +201,8 @@ footer{height:clamp(64px,10vh,92px)}
 }
 #voice[aria-pressed=true]{color:#ffbaba;background:#492529;border-color:#a64e55}
 #voice[aria-pressed=true] svg{color:#ff8484}
+#voiceDialog summary{cursor:pointer;color:var(--gold);font-size:14px;padding:6px 0}
+#voiceDialog details[open] summary{margin-bottom:8px}
 #voiceDialog .auto{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600}
 #autoTurn,#localVoice{width:19px;height:19px;flex:none;margin:0;accent-color:var(--gold)}
 #voiceOptions p:not(:first-child){color:var(--muted);font-size:14px}
