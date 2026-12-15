@@ -1,9 +1,12 @@
 import {isChord} from './parser.js'
 
 const escape=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-function progression(text){
+function chordAttr(chord){
+  return ' data-chord="'+chord+'" role="button" tabindex="0" aria-label="Ver acorde '+chord+'"'
+}
+export function progression(text){
   if(!text)return ''
-  return '<div class="chords">'+escape(text).split(/\s+/).join(' <i>→</i>')+'</div>'
+  return '<div class="chords">'+text.trim().split(/\s+/).map(c=>isChord(c)?'<span'+chordAttr(c)+'>'+c+'</span>':escape(c)).join(' <i>→</i>')+'</div>'
 }
 function lyric(text){
   if(text.split(/\s+/).every(isChord)) return progression(text)
@@ -16,17 +19,31 @@ function lyric(text){
       if(token.startsWith('[')&&isChord(token.slice(1,-1))){
         const syllable=parts[++i]
         const space=syllable && i===parts.length-1 && tokens[index+2] && !tokens[index+2].includes('[')
-        html+='<span class="change'+(space?' overhang':'')+'"><b>'+escape(token.slice(1,-1))+'</b><span>'+escape(syllable || '\u200b')+'</span></span>'
+        html+='<span class="change'+(space?' overhang':'')+'"><b'+chordAttr(token.slice(1,-1))+'>'+escape(token.slice(1,-1))+'</b><span>'+escape(syllable || '\u200b')+'</span></span>'
       }else html+=escape(token)
     }
     return '<span class="word">'+html+'</span>'
   })
   return '<div class="line">'+words.join('')+'</div>'
 }
+export function sectionKind(title){
+  if(/pré.?refr/i.test(title))return 'pre'
+  if(/refr/i.test(title))return 'chorus'
+  if(/intro/i.test(title))return 'intro'
+  if(/ponte|interl/i.test(title))return 'bridge'
+  if(/solo/i.test(title))return 'solo'
+  if(/final|saída/i.test(title))return 'end'
+  return 'verse'
+}
 function sectionBlock(section,index){
   const {title,chords,times,lines,note,exception}=section
   const el=document.createElement('article')
+  el.dataset.kind=sectionKind(title)
   const repeat=times ? '<b>'+times+'×</b>' : ''
+  if(!lines.length && !chords && !note && !exception){
+    el.innerHTML='<div class="cue">'+escape(title)+repeat+'</div>'
+    return el
+  }
   const anonymous=/^Estrofe \d+$/.test(title) && !times
   el.innerHTML=(anonymous?'':'<h3><span>'+String(index+1).padStart(2,'0')+'</span>'+escape(title)+repeat+'</h3>')+progression(chords)
   for(const line of lines)el.insertAdjacentHTML('beforeend',lyric(line))
@@ -41,58 +58,66 @@ function column(){
   return el
 }
 
-// As estrofes que cabem inteiras são indivisíveis. Nas maiores, cada
-// palavra carrega junto o acorde, inclusive em uma quebra dentro da linha.
+// Cada palavra carrega o acorde, inclusive nas linhas maiores que uma coluna.
 function measure(sections,limit){
   const probe=column()
   const main=document.querySelector('main')
   main.replaceChildren(probe)
-  let number=0
-  const blocks=sections.map(section=>{
-    const block=sectionBlock(section,number)
-    if(block.querySelector('h3'))number++
+  const blocks=sections.map((section,i)=>{
+    const index=section.index ?? i
+    const block=sectionBlock(section,index)
+    for(const [row,el] of Array.from(block.children).entries()){
+      el.dataset.section=index
+      el.dataset.anchor=index+'-'+row
+      el.dataset.kind=block.dataset.kind
+    }
     return block
-  })
+  }).filter(block=>block.childElementCount)
   probe.append(...blocks)
   // Reserve a largura do acorde quando ele ultrapassaria a borda da coluna.
   const right=probe.getBoundingClientRect().right
-  const wide=Array.from(probe.querySelectorAll('.overhang b')).filter(b=>
-    b.getBoundingClientRect().left+b.scrollWidth>right+1)
+  const wide=[]
+  let previous
+  for(const b of probe.querySelectorAll('.change b')){
+    const rect=b.getBoundingClientRect()
+    if(rect.right>right+1)wide.push(b)
+    if(previous && Math.abs(previous.rect.top-rect.top)<3 && previous.rect.right+1>rect.left)
+      wide.push(previous.b)
+    previous={b,rect}
+  }
   for(const b of wide)b.parentElement.classList.remove('overhang')
   const gap=parseFloat(getComputedStyle(probe).rowGap)
   const units=[]
-  let offset=0
-  function keep(el,continued=false){
+
+  function keep(el,continued=false,measuredHeight=height(el)){
     const pickup=el.firstElementChild?.matches('.line:not(:has(.change))')
-    const follow=pickup && el.children.length===1 && units.length>0
-    units.push({el,start:offset,height:height(el),continued:continued||follow,pickup})
-    offset+=el.textContent.length
+    const follow=pickup && el.children.length===1 && units.length>0 && !continued
+    units.push({el,start:el.firstElementChild.dataset.anchor,height:measuredHeight,continued:continued||follow,pickup})
+
   }
-  for(const block of blocks){
-    // Permita uma virada entre pares de frases se o bloco ocupar quase
-    // toda a coluna. As linhas permanecem juntas no mesmo artigo se couberem.
-    const rows=Array.from(block.children).filter(el=>el.matches('.line,.chords'))
-    if(rows.length>=3 && rows.some(row=>row.matches('.line')) &&
-        rows.length===block.children.length-Number(!!block.querySelector('h3')) &&
-        height(block)>limit*.55 && rows.every(row=>height(row)<limit*.3)){
-      const chunks=[block]
-      for(let i=2;i<rows.length;){
-        const part=document.createElement('article')
-        part.append(...rows.slice(i,rows.length-i===3 ? i+3 : i+2))
-        probe.append(part)
-        chunks.push(part)
-        i+=part.childElementCount
-      }
-      if(chunks.every(el=>height(el)<=limit)){
-        for(const el of chunks)keep(el,el!==block)
-        continue
-      }
-      block.append(...rows)
-      chunks.slice(1).forEach(el=>el.remove())
-    }
-    if(height(block)<=limit){keep(block);continue}
+  const measured=blocks.map(block=>{
     const header=block.querySelector('h3')
     const items=Array.from(block.children).slice(header?1:0)
+    return {block,header,items,sizes:items.map(height),total:height(block)}
+  })
+  for(const {block,header,items,sizes,total} of measured){
+    // Meça uma vez e use as linhas como pontos de quebra. O título
+    // e o primeiro verso ocupam sempre a mesma unidade.
+    if(items.length>1){
+      sizes[0]+=total-sizes.reduce((a,b)=>a+b,0)
+      if(sizes.every(size=>size<=limit)){
+        for(const [i,item] of items.entries()){
+          const el=document.createElement('article')
+          if(!i && header)el.append(header)
+          el.append(item)
+          units.push({el,start:el.firstElementChild.dataset.anchor,height:sizes[i],
+            continued:i>0,pickup:item.matches('.line:not(:has(.change))') && !el.querySelector('h3'),
+            single:i===1 || i===items.length-1})
+        }
+        continue
+      }
+    }
+    if(total<=limit){keep(block,false,total);continue}
     block.replaceChildren()
     if(header)block.append(header)
     let fragment=block
@@ -117,7 +142,7 @@ function measure(sections,limit){
         if(height(fragment)<=limit)continue
         token.remove()
         if(!row.childNodes.length)row.remove()
-        next()
+        if(fragment.childElementCount && fragment.lastChild!==header)next()
         row=item.cloneNode(false)
         fragment.append(row)
         row.append(token)
@@ -130,18 +155,20 @@ function measure(sections,limit){
 // Escolha quebras que evitem colunas vazias e respeitem as estrofes.
 // Uma quebra dentro de uma estrofe só compensa se reduzir a sobra de espaço.
 function pack({units,gap},limit){
-  const cost=[0],start=[]
+  const cost=[0],start=[],counts=[0]
   for(let end=1;end<=units.length;end++){
     let used=0
-    cost[end]=Infinity
+    cost[end]=counts[end]=Infinity
     for(let j=end-1;j>=0;j--){
       used+=units[j].height
       if(used>limit && j<end-1)break
       const empty=1-used/limit
       // Prefira entradas com acorde e evite deixar uma frase solta.
       // Evite empurrar o primeiro verso longo para outra coluna e deixar a abertura vazia.
-      const score=cost[j]+1+empty*empty*(j===0 ? 3 : 1)+(units[j].continued ? .12 : 0)+(units[j].pickup ? .18 : 0)
-      if(score<cost[end]){
+      const split=units[j].continued ? (units[j].single ? .28 : .1) : 0
+      const score=cost[j]+empty*empty*(j===0 ? 2 : 1)+split+(units[j].pickup ? .09 : 0)
+      if(counts[j]+1<counts[end] || (counts[j]+1===counts[end] && score<cost[end])){
+        counts[end]=counts[j]+1
         start[end]=j
         cost[end]=score
       }
@@ -154,11 +181,11 @@ function pack({units,gap},limit){
 }
 function preview(el){
   const chords=el.querySelector('h3 + .chords, .chords:first-child')?.outerHTML || ''
-  const first=el.querySelector('.line,.note,.exception')
+  const first=el.querySelector('.line,.cue,.note,.exception')
   const title=el.querySelector('h3')?.childNodes[1]?.textContent || 'Continuação'
   return '<b>A seguir · '+escape(title)+'</b><div class="entry">'+chords+(first?.outerHTML || '')+'</div>'
 }
-export function paginate(song,sliding=false){
+export function paginate(song,sliding=false,reserveFooter=false){
   const main=document.querySelector('main'),footer=document.querySelector('footer')
   const loop=document.querySelector('#loop')
   loop.hidden=!song.loop
@@ -168,7 +195,7 @@ export function paginate(song,sliding=false){
   const choices=maxCols===3?[2,3]:[maxCols]
   if(maxCols===2 && innerWidth<900)choices.push(1)
   let best
-  for(const multiple of [false,true]){
+  for(const multiple of reserveFooter?[true]:[false,true]){
     footer.hidden=!multiple
     const limit=Math.floor(height(main))
     for(const n of choices){
@@ -176,9 +203,10 @@ export function paginate(song,sliding=false){
       const data=measure(song.sections,limit)
       const cols=pack(data,limit)
       const count=Math.ceil(cols.length/n)
+      const split=cols.filter(group=>group[0].continued).length
       if(!multiple && count>1)continue
-      if(!best || count<best.count || (count===best.count && data.units.length<best.data.units.length)){
-        best={data,cols,count,n,limit}
+      if(!best || count<best.count || (count===best.count && split<best.split)){
+        best={cols,count,n,split}
       }
       if(count===1)break
     }
@@ -206,5 +234,5 @@ export function paginate(song,sliding=false){
     })
     if(!next)break
   }
-  return pages
+  return pages.length?pages:[{start:"0-0",columns:[column()]}]
 }

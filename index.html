@@ -3,23 +3,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cifras Note</title>
+<meta name="theme-color" content="#121416">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="library.css">
+<link rel="stylesheet" href="guitar.css">
 <header>
   <strong><svg viewBox="0 0 40 42"><path fill="currentColor" stroke="none" d="M2 11C4 -2 36 -2 38 11Q40 24 24 39Q20 43 16 39Q0 24 2 11"/><path stroke="#161616" stroke-width="3" d="M11 16v4m6-10v16m6-13v10m6-8v5"/></svg>Cifras<span>Note</span></strong>
-  <button class="picker" id="songs" aria-haspopup="dialog" aria-keyshortcuts="/" title="Buscar música (/)"><img src="praia.svg" alt=""><b id="title"></b><i data-icon="search"></i></button>
-  <span id="key"></span>
-  <button id="about" aria-label="Sobre a cifra"><span></span><i data-icon="info"></i></button>
-  <nav>
-    <button id="less" aria-label="Diminuir fonte">A−</button>
-    <button id="more" aria-label="Aumentar fonte">A+</button>
+  <button class="picker" id="songs" aria-haspopup="dialog" aria-keyshortcuts="/" title="Buscar música (/)"><img src="praia.svg" alt=""><b id="title">Abrindo repertório…</b><i data-icon="search"></i></button>
+  <button id="key" title="Tom e capotraste" aria-haspopup="dialog">Tom</button>
+  <button id="about" title="Escolher versão e ver a fonte"><span>Versão</span><i data-icon="down"></i></button>
+  <nav aria-label="Tamanho da letra">
+    <button id="less" aria-label="Diminuir fonte">A−</button><button id="more" aria-label="Aumentar fonte">A+</button>
   </nav>
   <button id="voice" aria-keyshortcuts="Shift" title="Acompanhar por voz (Shift)" aria-label="Acompanhar por voz" aria-pressed="false">
-    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></svg>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v3m-3 0h6"/></svg>
     <span aria-live="polite">Voz</span>
   </button>
-  <button id="add" aria-label="Importar cifra"><i data-icon="plus"></i><span>Importar</span></button>
-  <button id="full" aria-label="Tela cheia" data-icon="full"></button>
+  <button id="luau" title="Modo Luau" aria-label="Modo Luau"><i data-icon="moon"></i><span>Luau</span></button>
+  <button id="full" aria-label="Modo palco" title="Modo palco (F)" data-icon="full"></button>
+  <button id="tools" aria-label="Mais opções" title="Importar, ajustes e backup" data-icon="more"></button>
 </header>
+<div id="rail">
+  <button id="map" aria-label="Navegar pelas seções" title="Ir para seção (S)"><i data-icon="map"></i><span></span></button>
+  <div id="markers"></div>
+  <button id="practice" title="Modo ensaio (E)"><i data-icon="repeat"></i><span>Ensaio</span></button>
+  <button id="stopBeat" hidden></button>
+  <button id="endLoop" hidden>Sair do trecho</button>
+  <button id="upcoming" hidden></button>
+  <button id="stageVoice" hidden aria-label="Desligar microfone" title="Desligar microfone" data-icon="sound"></button>
+  <button id="reveal" hidden data-icon="down" aria-label="Mostrar controles"></button>
+</div>
 <div id="loop" hidden></div>
 <main aria-label="Cifra"></main>
 <footer hidden>
@@ -38,24 +54,46 @@
   <h2 id="voiceTitle">Acompanhar por voz</h2>
   <p id="voiceError" role="alert"></p>
   <div id="voiceOptions">
-    <p>Cante ou fale uma frase da página atual. O app destaca a linha que reconhecer. Para ligar ou parar, use o microfone ou pressione Shift sozinho. A voz continua ligada ao trocar de música.</p>
+    <p>Cante uma frase para destacar o verso. Shift liga ou desliga a escuta, que continua ao trocar de música.</p>
     <label class="auto"><input id="autoTurn" type="checkbox" checked> Antecipar a próxima coluna</label>
-    <p>Ao chegar ao fim da segunda coluna, ela desliza para a esquerda e revela o próximo trecho. Em uma coluna, a última frase fica no rodapé durante a virada.</p>
+    <p>A segunda coluna passa para a esquerda. No celular, o último verso fica visível durante a virada.</p>
     <p>Experimental · O violão e outras vozes podem confundir o reconhecimento. Toque na letra para retomar dali. Voltar uma vez reinicia a página. Duas vezes rápido volta à anterior.</p>
     <p>O navegador pode enviar o áudio ao serviço de transcrição. O Cifras Note não salva áudio nem transcrições.</p>
   </div>
   <div class="actions"><button id="cancelVoice">Fechar</button><button id="startVoice">Ativar microfone</button></div>
 </dialog>
-<dialog id="info">
-  <h2>Como tocar</h2>
+<dialog id="info" class="sheet">
+  <h2>Versão da cifra</h2>
+  <div id="versions"></div>
   <p id="source"></p>
-  <button id="toggle" hidden></button>
-  <p>Leia cada coluna de cima para baixo, começando pela esquerda. A sequência no topo vale até aparecer uma troca. O número de voltas vale para a seção indicada.</p>
-  <p>Use espaço, setas ou toque nas laterais para mudar de página. A prévia reaparece na próxima página. O tamanho da letra fica salvo por música neste navegador.</p>
-  <button id="voiceSettings">Configurar voz · Shift para ligar ou parar</button>
-  <p><a target="_blank" rel="noopener">Consultar cifra no Cifra Club ↗</a></p>
-  <form method="dialog"><button>Fechar</button></form>
+  <a id="origin" target="_blank" rel="noopener">Consultar no Cifra Club ↗</a>
 </dialog>
+<dialog id="options" class="sheet">
+  <h2>Mais opções</h2>
+  <button id="add"><i data-icon="plus"></i>Importar cifra</button>
+  <button id="voiceSettings"><i data-icon="sound"></i>Configurar voz</button>
+  <button id="backup"><i data-icon="save"></i>Exportar meus dados</button>
+  <button id="exportSets"><i data-icon="save"></i>Exportar apenas repertórios e fila</button>
+  <button id="restore"><i data-icon="open"></i>Restaurar backup</button>
+  <input type="file" id="restoreFile" accept=".json" hidden>
+  <p id="offlineStatus" role="status">Preparando biblioteca…</p>
+  <details><summary>Atalhos e controles</summary>
+  <p>/ busca · Shift voz · S seções · E ensaio · F palco · N próxima música.</p>
+  <p>Espaço, setas, Page Up e Page Down viram páginas. Deslize na horizontal ou toque nas laterais. Toque num acorde para ver o desenho.</p>
+  <p>Com a voz ligada, toque na letra para retomar dali. Volte uma vez para recomeçar a página ou duas rapidamente para recuar.</p>
+  <p>O backup inclui preferências, importações, repertórios e notas pessoais. As cifras baixadas ficam na pasta do projeto.</p></details>
+</dialog>
+<dialog id="sections" class="sheet"><h2>Mapa da música</h2><div id="sectionList"></div></dialog>
+<dialog id="rehearsal" class="sheet">
+  <h2>Ensaio</h2>
+  <label>Estou praticando<select id="part"></select></label>
+  <div class="pair"><button id="isolate">Repetir trecho</button><button id="difficult">Marcar difícil</button></div>
+  <label>Nota deste trecho<textarea rows="2" id="memo" maxlength="2000" placeholder="Ex. Entrar depois de duas batidas"></textarea></label>
+  <div id="changes"></div>
+  <div class="pair"><button id="beat">Metrônomo</button><input type="range" id="tempo" aria-label="Andamento" min="40" max="210" value="90"><button id="bpm" title="Toque no ritmo para definir o andamento" aria-label="Marcar andamento com toques"></button></div>
+  <label>Progresso da música<select id="studyState"><option value="">Sem marcação</option><option value="study">Em estudo</option><option value="learned">Aprendida</option></select></label>
+</dialog>
+<div id="toast" role="status" hidden></div>
 <dialog id="importer">
   <h2>Importar cifra</h2>
   <form id="save">

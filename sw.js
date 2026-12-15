@@ -1,0 +1,32 @@
+const shell='cifras-shell-v1'
+const resources=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','praia.svg',
+  'style.css','library.css','guitar.css','app.js','catalog.js','alternatives.js','parser.js','songs.js',
+  'repertorio.js','layout.js','library.js','luau.js','voice.js','match.js','harmony.js','guitar.js','rehearsal.js','storage.js']
+const paths=new Set(resources.map(file=>new URL(file,self.registration.scope).href))
+self.addEventListener('install',event=>event.waitUntil(caches.open(shell).then(c=>c.addAll(resources))))
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+  for(const key of await caches.keys())if(key.startsWith('cifras-shell-')&&key!==shell)await caches.delete(key)
+  await self.clients.claim()
+})()))
+self.addEventListener('fetch',event=>{
+  const req=event.request
+  if(req.method!=='GET')return
+  const asset=paths.has(req.url)
+  const txt=req.url.startsWith(self.registration.scope+'cifras/')&&req.url.endsWith('.txt')
+  if(!asset&&!txt)return
+  event.respondWith((async()=>{
+    const cache=await caches.open(asset?shell:'cifras-txt-v1')
+    if(navigator.onLine===false){
+      const hit=await cache.match(req)
+      if(hit)return hit
+    }
+    try{
+      const response=await fetch(req,{signal:AbortSignal.timeout?.(4000)})
+      if(response.ok){
+        if(asset)await cache.put(req,response.clone()).catch(()=>{})
+        return response
+      }
+      return await cache.match(req) || response
+    }catch{return await cache.match(req) || Response.error()}
+  })())
+})

@@ -4,7 +4,7 @@
 
 Priorizar músicas brasileiras que a roda reconhece e canta junto, com clima de praia, pop rock dos anos 90 e 2000 e rock gaúcho. Evitar escolhas óbvias por padrão. Preferir versões tocáveis sem capotraste, com pestanas e sétimas quando couber. Conferir o tom antes de propor mudanças para a voz.
 
-## Consulta de acordes no app (a implementar)
+## Consulta de acordes no app
 
 - Ao passar o mouse sobre um acorde, mostrar o desenho no braço do violão com casas, dedos, cordas soltas ou abafadas e indicação de pestana. No celular, abrir por toque no acorde sem virar a página.
 - Mostrar primeiro a posição mais simples e comum, inclusive quando levar pestana. Permitir alternar entre outras posições fáceis do mesmo acorde quando existirem, preservando o baixo indicado e as extensões.

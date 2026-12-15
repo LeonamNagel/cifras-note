@@ -1,0 +1,41 @@
+#library .searchBox button,#library #results .luauTools button{
+  min-height:34px;background:#2c2d31;padding:6px 11px;font-size:14px;font-weight:550
+}
+#library .searchBox button{margin-right:-7px;color:var(--muted)}
+#library .searchBox button[aria-expanded=true],#library .addQueue[aria-pressed=true]{color:var(--gold)}
+.libFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px var(--inset);max-height:35%;overflow:auto;flex:none;border-bottom:1px solid var(--edge)}
+.libFilters select,.libFilters button{margin:0;min-width:0;font-size:14px;padding:5px 6px;height:36px}
+.libFilters small{grid-column:1/-1;white-space:normal}
+#library #filters button{min-width:max-content}
+#library #filters{overflow-x:auto;flex:none}
+#library #results{flex:1}
+#library .track>button:not(.trackName){font-size:22px;min-width:38px;padding:5px;color:var(--muted);min-height:42px}
+#library .track>button:not(.trackName):hover,#library .track>button[aria-pressed=true]{color:var(--gold)}
+#library .track .trackName{min-width:0}
+#library .track .trackName small{white-space:nowrap}
+#library .track .trackName b{min-width:0}
+#library .luauTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 10px}
+#library .luauTools :is(select,input,span){flex:1;min-width:120px;width:auto;margin:0;overflow-wrap:anywhere}
+#library .luauTools select{max-width:100%}
+#library #results .luauTools button.primary,.tagEditor .primary{background:var(--gold);color:#191817}
+#library .luauTools button:hover{filter:brightness(1.2)}
+#library #results>small{white-space:normal;margin:8px 10px}
+#library .track.missing{color:var(--muted);overflow-wrap:anywhere}
+#library #results .track .addQueue:not([aria-pressed]){color:var(--gold);font-size:16px}
+#library #results .track .addQueue:not([aria-pressed]):last-child{padding-inline:10px}
+#library .empty{margin:20px 12px}
+#library .trackName .passage{display:flex;flex-wrap:wrap;gap:0 9px;color:var(--gold);white-space:normal}
+#library .trackName .passage span{white-space:nowrap}
+#library .includeCurrent{display:flex;align-items:center;gap:6px;margin:6px 10px;color:var(--muted)}
+#library .includeCurrent input{width:17px;height:17px;margin:0;accent-color:var(--gold)}
+@media(max-width:540px){
+  #library .libFilters{max-height:43%;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #library #filters button{font-size:clamp(11px,3.2vw,14px)}
+  #library .track .trackName{padding-inline:9px 5px}
+  #library .trackName b{white-space:normal;overflow-wrap:anywhere}
+  #library .libFilters select{font-size:16px}
+  #library .track>button:not(.trackName){min-width:42px;min-height:44px}
+  #library #results .luauTools button{font-size:13px;min-height:40px}
+  #library .luauTools{margin-inline:7px}
+  #library .track:has(.passage) small:not(.passage){white-space:normal;overflow-wrap:anywhere}
+}

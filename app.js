@@ -1,14 +1,21 @@
 import {createLibrary} from './library.js'
-import {songs as guias} from './songs.js'
-import {repertorio} from './repertorio.js'
+import {songId,write,startCatalog,loadExtras,fillCatalog} from './catalog.js'
+import {arrange,chordList} from './harmony.js'
+import {setupGuitar} from './guitar.js'
+import {rehearsal} from './rehearsal.js'
+import {setupStorage} from './storage.js'
 import {parse,withoutTabs} from './parser.js'
 import {createVoice} from './voice.js'
-import {paginate} from './layout.js'
+import {paginate,progression} from './layout.js'
 
 const $ = selector => document.querySelector(selector)
 const icons = {
   search:'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0',left:'M20 12H4m7-7-7 7 7 7',right:'M4 12h16m-7-7 7 7-7 7',
-  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.3',
+  down:'M6 9l6 6 6-6',moon:'M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14ZM17 3v5m-2.5-2.5h5',
+  more:'M5 12h.4m6.4 0h.4m6.4 0h.4',map:'M4 5h2v2H4zM4 11h2v2H4zM4 17h2v2H4zM10 6h10m-10 6h10m-10 6h10',
+  repeat:'M17 3l3 3-3 3M4 12v-2a4 4 0 0 1 4-4h12M7 21l-3-3 3-3m13-3v2a4 4 0 0 1-4 4H4',
+  save:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',open:'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',
+  sound:'M4 9v6m4-10v14m4-16v18m4-14v10m4-8v6',
   full:'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5',
   exit:'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
   plus:'M4 12h16M12 4v16',
@@ -19,46 +26,80 @@ function read(key, fallback){
   try {return JSON.parse(localStorage.getItem(key)) ?? fallback}
   catch {return fallback}
 }
-const library = 'cifras:library'
-// Carregue as cifras em lotes pequenos para o servidor local.
-async function carregar(item){
-  try{
-    const resposta=await fetch('./cifras/'+item.slug.replace('/','--')+'.txt')
-    if(!resposta.ok)throw new Error('HTTP '+resposta.status)
-    const raw=await resposta.text()
-    const sections=parse(raw)
-    if(!sections.some(s=>s.chords || s.lines.some(line=>/\[[A-G]/.test(line))))throw new Error('Sem acordes')
-    const completa={...item,raw,sections,loop:''}
-    return item.sections ? {...item,completa} : completa
-  }catch(erro){
-    console.warn('Não foi possível abrir a cifra de '+item.name,erro)
-    return item.sections ? item : null
-  }
+const library='cifras:library'
+let timer
+function toast(message){
+  clearTimeout(timer)
+  const el=$('#toast')
+  el.textContent=message
+  el.hidden=false
+  timer=setTimeout(()=>el.hidden=true,3200)
 }
-const catalogo=[...guias,...repertorio]
-const songs=[]
-for(let i=0;i<catalogo.length;i+=5){
-  const lote=await Promise.all(catalogo.slice(i,i+5).map(carregar))
-  songs.push(...lote.filter(Boolean))
+for(const dialog of document.querySelectorAll('dialog.sheet')){
+  const close=document.createElement('button')
+  close.className='close'
+  close.ariaLabel='Fechar'
+  close.textContent='×'
+  close.onclick=()=>dialog.close()
+  dialog.prepend(close)
+  dialog.addEventListener('click',e=>{
+    if(e.target!==dialog)return
+    const r=dialog.getBoundingClientRect()
+    if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)dialog.close()
+  })
 }
-for(const saved of read(library,[])){
-  const sections=saved.raw ? parse(saved.raw) : saved.sections
-  if(sections.length)songs.push({...saved,sections})
+const session=read('cifras:session',{})
+const {saved,first,initial,loaded}=await startCatalog(session)
+const songs=[loaded,...saved]
+let base=initial || loaded
+const source=item=>item.variants?.find(v=>v.variant===read('cifras:version:'+songId(item))) || item.variants?.[0] || item
+const toneKey=v=>'tone:'+songId(v)+':'+v.variant
+function prepared(item){
+  const version=source(item)
+  return arrange(version,read('cifras:'+toneKey(version),{}))
 }
-const picker = $('#songs')
-let base=songs[0]
+const picker=$('#songs')
+let song=prepared(base),pages=[],page=0,position,zoom,isolated=null
 const browse=createLibrary(songs,read,item=>{
   base=item
   select()
-})
+},{current:()=>song,toast,refresh:upcoming,prepared})
 picker.onclick=browse.open
-let song, pages, page, position, zoom
+const practice=rehearsal({getSong:()=>song,navigate,toast,repeat:i=>{isolated=i;layout()}})
+function upcoming(){
+  const next=browse.peek()
+  const btn=$('#upcoming')
+  const last=pages.length && page===pages.length-1 && isolated===null
+  const inFooter=last && !footer.hidden && !footer.classList.contains('carry')
+  btn.hidden=!next || inFooter
+  const chords=next?chordList(prepared(next)).slice(0,4):[]
+  const title=next?'A seguir · '+next.name:''
+  btn.textContent=btn.title=[title,...chords].join('  ')
+  if(last)$('#next').disabled=!next
+  if(!inFooter)return
+  const preview=$('#preview')
+  preview.style.fontSize=''
+  if(!next){preview.textContent='Fim da cifra';return}
+  const heading=document.createElement('b')
+  heading.textContent=title
+  preview.replaceChildren(heading)
+  preview.insertAdjacentHTML('beforeend',progression(chords.join(' ')))
+}
+$('#upcoming').onclick=()=>browse.next()
+function track(el){
+  if(!el?.dataset.anchor)return
+  position=el.dataset.anchor
+  practice.update(Number(el.dataset.section))
+  if(isolated===null)write('session',{id:songId(base),position})
+}
 const main=$('main'), footer=$('footer')
 const fontKey=()=> 'cifras:font:'+(song.id || song.slug)
 let sliding=false, listening=false, lastBack=-Infinity
 const voice=createVoice({
+  toast,onLine:track,jump(i){page=i;show()},
   onActive(active){
     listening=active
+    $('#stageVoice').hidden=!active
     lastBack=-Infinity
     main.classList.toggle('listening',active)
     const back=$('#back')
@@ -78,7 +119,7 @@ const voice=createVoice({
     const single=current.columns.length===1
     const step=single?0:current.columns[1].offsetLeft-outgoing.offsetLeft
     page++
-    position=pages[page].start
+    position=single?pages[page].start:line.dataset.anchor
     show(single?line:null)
     if(single || matchMedia('(prefers-reduced-motion: reduce)').matches)return
     // Conserve a coluna que está saindo apenas durante a animação.
@@ -98,32 +139,79 @@ const voice=createVoice({
     if(footer.classList.contains('carry'))show()
   }
 })
-function select(){
+function select(anchor,keep=false){
   lastBack=-Infinity
-  song=base.completa && !base.resumo ? base.completa : base
-  $('#toggle').hidden=!base.completa
-  $('#toggle').textContent=base.resumo?'Abrir cifra completa':'Abrir guia curto'
+  if(!keep)isolated=null
+  song=prepared(base)
   picker.blur()
   document.activeElement.blur()
   $('#title').textContent=song.name
   const artist=document.createElement('small')
   artist.textContent=song.artist || 'Minha cifra'
   $('#title').append(artist)
-  $('#key').textContent=song.key ? 'Tom '+song.key : ''
-  $('#about span').textContent=song.id?'Local':song.raw?'Completa':'Trechos'
-  $('#source').textContent=song.id?'Versão importada neste navegador.':song.raw?'Cifra do Cifra Club armazenada neste Mac.':'Guia simplificado com trechos.'
-  if(song.shape)$('#source').textContent+=' Forma de '+song.shape+'.'+(song.capo?' Capotraste na '+song.capo+'ª casa.':' Confira a afinação na cifra original.')
-  $('a').hidden=!song.slug
-  $('a').href='https://www.cifraclub.com.br/'+song.slug+'/'
-  // Duas reduções de 2 px por padrão, sem somar aos ajustes já salvos.
+  const shape=song.capo?' · '+song.shape+' / '+song.capo+'ª':song.tuningOffset?' · '+song.shape:''
+  $('#key').textContent='Tom '+(song.key || '—')+shape
+  $('#key').title='Tom real '+(song.key || 'não informado')+(song.capo?' · forma '+song.shape+' com capo na '+song.capo+'ª casa':'')+' · Ajustar'
+  const label=song.label || 'Local'
+  $('#about span').textContent=label
+  $('#about').dataset.short=label.replace('Simplificada','Simples')
+  $('#about').ariaLabel='Versão · '+label
   zoom=read(fontKey(),-4)
-  position=0
+  position=typeof anchor==='string' && /^\d+-\d+$/.test(anchor)?anchor:null
+  practice.reset(0,keep)
   layout()
+  document.title=song.name+' · Cifras Note'
 }
-$('#toggle').onclick=()=>{
-  base.resumo=!base.resumo
-  $('#info').close()
-  select()
+function versions(){
+  const list=$('#versions')
+  list.replaceChildren()
+  for(const v of base.variants || [base]){
+    const btn=document.createElement('button')
+    btn.textContent=v.label
+    btn.ariaPressed=String(song.variant===v.variant)
+    const detail=document.createElement('small')
+    detail.textContent=[v.key,v.capo?'Capo '+v.capo+'ª':v.shape?'Forma '+v.shape:'',new Set(chordList(v)).size+' acordes'].filter(Boolean).join(' · ')
+    btn.append(detail)
+    btn.onclick=()=>{
+      $('#info').close()
+      if(song.variant===v.variant)return
+      const old=song.sections[practice.index]
+      const occurrence=song.sections.slice(0,practice.index).filter(s=>s.title===old.title).length
+      const match=v.sections.map((s,i)=>s.title===old.title?i:-1).filter(i=>i>=0)[occurrence]
+      write('version:'+songId(base),v.variant)
+      select((match ?? 0)+'-0')
+    }
+    list.append(btn)
+  }
+  $('#source').textContent=song.id?'Importada neste navegador.':song.raw?'Cifra local do Cifra Club.':'Guia harmônico com trechos.'
+  const link=$('#origin')
+  link.hidden=!song.slug
+  link.href=song.url || 'https://www.cifraclub.com.br/'+song.slug+'/'
+}
+$('#about').onclick=()=>{versions();$('#info').showModal()}
+setupGuitar({getSong:()=>song,getSource:()=>source(base),study:practice.study,change:settings=>{
+  write(toneKey(source(base)),settings)
+  select(position,true)
+}})
+function navigate(index){
+  position=index+'-0'
+  const target=pageFor(position)
+  page=target
+  show()
+  voice.follow(pages,page)
+  const el=main.querySelector('[data-section="'+index+'"]')
+  if(!el)return
+  track(el)
+  const verse=main.querySelector('.line[data-section="'+index+'"]')
+  if(listening && verse)voice.seek(verse)
+  else {
+    el.classList.add('landed')
+    setTimeout(()=>el.classList.remove('landed'),1600)
+  }
+}
+function pageFor(anchor){
+  if(!anchor || !/^\d+-\d+$/.test(anchor))return 0
+  return Math.max(0,pages.findLastIndex(p=>p.columns.some(c=>c.querySelector('[data-anchor="'+anchor+'"]'))))
 }
 function defaultSize(){
   if(innerHeight<=500)return innerHeight<350?16:18
@@ -137,15 +225,24 @@ function layout(){
   $('#less').disabled=size===16
   $('#more').disabled=size===44
   document.body.style.setProperty('--size',size+'px')
-  pages=paginate(song,sliding)
-  page=Math.max(0,pages.findLastIndex(p=>p.start<=position))
+  const previous=main.querySelector('.singing')?.dataset.anchor
+  const chosen=isolated===null?song:{...song,sections:[{...song.sections[isolated],index:isolated}]}
+  pages=paginate(chosen,sliding)
+  page=pageFor(position)
   show()
   voice.follow(pages,page)
+  if(listening && previous && previous===position){
+    const line=main.querySelector('.line[data-anchor="'+previous+'"]')
+    if(line)voice.seek(line)
+  }
 }
 function show(carry=null){
   const current=pages[page]
   main.style.setProperty("--cols",current.columns.length)
   main.replaceChildren(...current.columns)
+  if(!position)position=current.start
+  track(main.querySelector('[data-anchor="'+position+'"]') || main.querySelector('[data-anchor]'))
+  practice.mark()
   footer.hidden=pages.length===1
   footer.classList.toggle('carry',!!carry)
   $('#preview').innerHTML=current.preview || '<b>Fim da cifra</b>'
@@ -158,12 +255,25 @@ function show(carry=null){
     const preview=$('#preview')
     preview.style.fontSize=''
     let size=parseFloat(getComputedStyle(preview).fontSize)
-    const overflows=()=>[entry,...entry.children].some(el=>el.scrollWidth>el.clientWidth+1)
+    const overflows=()=>[entry,...entry.children].some(el=>el.scrollWidth>el.clientWidth)
     while(overflows() && size>14)preview.style.fontSize=--size+'px'
+    const line=entry.querySelector('.line')
+    if(line && overflows()){
+      line.style.whiteSpace='normal'
+      const label=preview.querySelector(':scope > b')
+      if(label && preview.scrollHeight>footer.clientHeight-8)label.hidden=true
+      if(preview.scrollHeight>footer.clientHeight-8 || overflows()){
+        line.style.whiteSpace=''
+        if(label)label.hidden=false
+      }
+    }
   }
   $('output').textContent=(page+1)+' / '+pages.length
   $('#back').disabled=!listening && page===0
-  $('#next').disabled=page===pages.length-1
+  const last=page===pages.length-1
+  $('#next').disabled=last && isolated===null && !browse.peek()
+  if(last && isolated!==null)$('#preview').textContent='Repetir · '+song.sections[isolated].title
+  upcoming()
 }
 function move(by){
   if(listening && by<0){
@@ -177,15 +287,20 @@ function move(by){
     return
   }
   lastBack=-Infinity
-  if(!pages[page+by]) return
+  if(!pages[page+by]){
+    if(by>0 && isolated!==null)navigate(isolated)
+    else if(by>0 && browse.peek())browse.next()
+    return
+  }
   page+=by
   position=pages[page].start
   show()
   voice.follow(pages,page)
 }
 $('#back').onclick=()=>move(-1)
-$('#next').onclick=$('#preview').onclick=()=>move(1)
+$('#next').onclick=$('#preview').onclick=e=>{if(!e.target.closest('[data-chord]'))move(1)}
 main.onclick=e=>{
+  if(e.target.closest('[data-chord]') || e.defaultPrevented)return
   const line=e.target.closest('.line')
   if(listening && line){
     lastBack=-Infinity
@@ -196,11 +311,15 @@ main.onclick=e=>{
 }
 onkeydown=e=>{
   if($('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey) return
+  if(e.defaultPrevented || e.target.closest('input,textarea,select,[contenteditable]'))return
+  if(e.key==='Escape' && document.body.classList.contains('stage')){full.click();return}
+  const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming'}[e.key.toLowerCase()]
+  if(hot && !e.repeat){e.preventDefault();$(hot).click();return}
   if(e.key==='/'){e.preventDefault();browse.open();return}
   if(e.key===' ' && e.target.matches('button:focus-visible')) return
-  if([' ','ArrowRight','ArrowLeft'].includes(e.key)){
+  if([' ','ArrowRight','ArrowLeft','PageUp','PageDown'].includes(e.key)){
     e.preventDefault()
-    if(!e.repeat) move(e.key==='ArrowLeft'?-1:1)
+    if(!e.repeat) move(['ArrowLeft','PageUp'].includes(e.key)?-1:1)
   }
 }
 function resizeFont(step){
@@ -211,27 +330,51 @@ function resizeFont(step){
 }
 $('#less').onclick=()=>resizeFont(-2)
 $('#more').onclick=()=>resizeFont(2)
-$('#about').onclick=()=>{voice.stop();$('#info').showModal()}
 const full=$('#full')
-function updateFull(){
+let lock
+async function wake(){
+  if(!navigator.wakeLock || document.hidden || !document.body.classList.contains('stage'))return
+  try{lock=await navigator.wakeLock.request('screen')}catch{toast('O sistema não permitiu manter a tela ligada.')}
+}
+function stage(active){
   full.blur()
-  const active=document.fullscreenElement || document.body.classList.contains('focus')
+  document.body.classList.toggle('stage',active)
+  document.body.classList.toggle('compact',active)
+  $('#reveal').hidden=!active
   full.innerHTML=icon(active?'exit':'full')
-  full.ariaLabel=active?'Sair da tela cheia':'Tela cheia'
+  full.ariaLabel=full.title=active?'Sair do palco (F)':'Modo palco (F)'
+  if(active)wake()
+  else lock?.release()
   layout()
 }
 full.onclick=async()=>{
-  if(document.fullscreenElement) return document.exitFullscreen()
-  if(!document.body.classList.contains('focus')){
-    try { await document.documentElement.requestFullscreen(); return } catch {}
+  if(document.body.classList.contains('stage')){
+    if(document.fullscreenElement)await document.exitFullscreen()
+    else stage(false)
+    return
   }
-  document.body.classList.toggle('focus')
-  updateFull()
+  stage(true)
+  try{await document.documentElement.requestFullscreen()}catch{}
 }
-document.onfullscreenchange=updateFull
-
+$('#stageVoice').onclick=voice.stop
+$('#reveal').onclick=()=>{document.body.classList.toggle('compact');layout()}
+document.onfullscreenchange=()=>{if(!document.fullscreenElement)stage(false)}
+document.addEventListener('visibilitychange',wake)
+let touch
+main.addEventListener('touchstart',e=>touch=e.touches.length===1?e.touches[0]:null,{passive:true})
+main.addEventListener('touchend',e=>{
+  if(!touch || e.target.closest('[data-chord]'))return
+  const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY
+  if(Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)*2){
+    e.preventDefault()
+    move(dx<0?1:-1)
+  }
+  touch=null
+},{passive:false})
+$('#tools').onclick=()=>$('#options').showModal()
 const importer=$('#importer'), target=$('#target'), input=$('#text')
 $('#add').onclick=()=>{
+  $('#options').close()
   voice.stop()
   $('#save').reset()
   $('#copy').textContent='Nova versão de '+song.name
@@ -249,10 +392,10 @@ target.onchange=()=>{
   const copy=target.selectedIndex===1
   $('#name').value=copy?song.name:''
   $('#artist').value=copy?song.artist:''
-  $('#tone').value=copy?song.key:''
-  $('#base').value=copy?song.loop || '':''
-  if(!input.value && copy)input.value=editable(song)
-  else if(!copy && input.value===editable(song))input.value=''
+  $('#tone').value=copy?source(base).key || '':''
+  $('#base').value=copy?source(base).loop || '':''
+  if(!input.value && copy)input.value=editable(source(base))
+  else if(!copy && input.value===editable(source(base)))input.value=''
 }
 $('#file').onchange=async e=>{
   const file=e.target.files[0]
@@ -281,6 +424,9 @@ $('#save').onsubmit=e=>{
     loop:loopInput,version:'Local '+(saved.length+1),raw,sections,slug:copy?song.slug:null}
   try{localStorage.setItem(library,JSON.stringify([...saved,item]))}
   catch{$('#error').textContent='Não foi possível salvar. Confira o espaço e as permissões do navegador.';return}
+  item.variant='local'
+  item.label='Importada'
+  item.variants=[{...item}]
   songs.push(item)
   base=item
   browse.record(item)
@@ -292,4 +438,14 @@ onresize=()=>{
   cancelAnimationFrame(frame)
   frame=requestAnimationFrame(layout)
 }
-select()
+if(read('cifras:version:'+songId(loaded),'').startsWith('simplificada'))await loadExtras(loaded)
+select(session.id===songId(base)?session.position:null)
+const storage=setupStorage(toast)
+if(!loaded.variants.some(v=>v.variant.startsWith('simplificada')))await loadExtras(loaded)
+await fillCatalog(songs,first,()=>{
+  browse.refresh()
+  if($('#info').open)versions()
+})
+upcoming()
+document.body.dataset.loaded='true'
+storage.prepare(songs)

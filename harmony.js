@@ -1,0 +1,229 @@
+import {isChord} from './parser.js'
+
+const sharp='C C# D D# E F F# G G# A A# B'.split(' ')
+const flat='C Db D Eb E F Gb G Ab A Bb B'.split(' ')
+const mod=n=>((n%12)+12)%12
+function pitch(note){
+  return mod(sharp.indexOf(note[0]) + (/[#♯]/.test(note[1])?1:/[b♭]/.test(note[1])?-1:0))
+}
+
+export function transpose(chord,semitones,flats=false){
+  if(!chord || !mod(semitones) || !isChord(chord))return chord
+  const names=flats?flat:sharp
+  return chord.replace(/(^|\/)([A-G][#b♯♭]?)/g,(_,prefix,note)=>prefix+names[mod(pitch(note)+semitones)])
+}
+
+const inline=/\[([^\]]+)\]/g
+const sequence=line=>line.trim().split(/\s+/).every(isChord)
+const tokens=line=>line?.trim().split(/\s+/).filter(isChord) || []
+
+export function chordList(song){
+  const all=[]
+  for(const section of song.sections || []){
+    const part=tokens(section.chords || song.loop)
+    for(const line of section.lines){
+      if(sequence(line))part.push(...tokens(line))
+      else for(const [,chord] of line.matchAll(inline))if(isChord(chord))part.push(chord)
+    }
+    const count=Math.min(100,Number(section.times)||1)
+    for(let i=0;i<count;i++)for(const name of part)all.push(name)
+  }
+  return all
+}
+
+const bounded=(n,min,max,fallback)=>Number.isInteger(n)&&n>=min&&n<=max?n:fallback
+const preferFlat=key=>/^(?:F|Dm|Gm|Cm|Fm|[A-G][b♭]m?)$/.test(key)
+function transposeKey(key,shift){
+  const target=transpose(key,shift)
+  return /^(?:A#|D#|G#|A#m)$/.test(target)?transpose(key,shift,true):target
+}
+
+export function arrange(song,options={}){
+  const shift=bounded(options?.shift,-11,11,0)
+  const original=bounded(song.capo,0,9,0)
+  const capo=bounded(options?.capo,0,9,original)
+  const key=transposeKey(song.key,shift)
+  const distance=shift+original-capo
+  const base=song.shape || transpose(song.key,-original,preferFlat(song.key))
+  const shape=transposeKey(base,distance)
+  // Quando a fonte especifica uma forma diferente, preserve a diferença
+  // entre afinação, capotraste e tonalidade da gravação.
+  const tuningOffset=base&&song.key?mod(pitch(song.key)-pitch(base)-original+6)-6:0
+  const move=c=>transpose(c,distance,preferFlat(shape))
+  const progression=s=>s?.replace(/\S+/g,move)
+  const note=s=>s?.replace(/[^\s,.;:]+/g,move)
+  const sections=!mod(distance)?song.sections:song.sections.map(s=>({
+    ...s,chords:progression(s.chords),note:note(s.note),exception:note(s.exception),
+    lines:s.lines.map(l=>sequence(l)?progression(l):l.replace(inline,(_,c)=>'['+move(c)+']'))
+  }))
+  return {...song,sections,loop:progression(song.loop),shift,key,shape,capo,tuningOffset}
+}
+
+// Convenção de cifra popular brasileira. 9 isolado adiciona a nona,
+// enquanto 7(9) inclui também a sétima menor. Cada fórmula especifica
+// todas as classes de altura, inclusive a quinta (exceto quando alterada).
+const formulas=new Map()
+function define(symbols,...steps){
+  for(const symbol of symbols.split(' '))formulas.set(symbol,[0,...steps])
+}
+define('',4,7)
+define('m min',3,7)
+define('5',7)
+define('5+ aug',4,8)
+define('2 sus2',2,7)
+define('4 sus sus4',5,7)
+define('6',4,7,9)
+define('m6 m13',3,7,9)
+define('m6-',3,7,8)
+define('7',4,7,10)
+define('m7',3,7,10)
+define('7M 7+ maj7 Δ',4,7,11)
+define('m7M m(7M) m7+ mMaj7',3,7,11)
+define('4/7 4(7) 7(4) 7/4 7sus4',5,7,10)
+define('7(4/9)',2,5,7,10)
+define('7(9+) 7(#9)',3,4,7,10)
+define('5(7)',7,10)
+define('5(7M)',7,11)
+define('5(7M/9) 5(7M/9',2,7,11)
+define('5(9)',2,7)
+define('9 add9',2,4,7)
+define('m9 madd9',2,3,7)
+define('7(9) 7/9',2,4,7,10)
+define('m7(9) m7/9',2,3,7,10)
+define('7M(9) maj9',2,4,7,11)
+define('6(9) 6/9',2,4,7,9)
+define('11 add11',4,5,7)
+define('m11 madd11',3,5,7)
+define('m7(11)',3,5,7,10)
+define('9(11)',2,4,5,7)
+define('9(11+) 4+(9)',2,4,6,7)
+define('11+',4,6,7)
+define('7M(11+)',4,6,7,11)
+define('7M(6)',4,7,9,11)
+define('° º dim dim7',3,6,9)
+define('ø m7(5-) m7(b5) m7b5',3,6,10)
+
+export function tones(chord){
+  const parts=chord.match(/^([A-G][b#♭♯]?)(.*?)(?:\/([A-G][b#♭♯]?))?$/)
+  if(!parts)return null
+  const [,root,quality,low]=parts
+  const steps=formulas.get(quality)
+  if(!steps)return null
+  const notes=new Set(steps.map(n=>mod(pitch(root)+n)))
+  const bass=pitch(low||root)
+  notes.add(bass)
+  return {notes,bass,root:pitch(root)}
+}
+
+// Cordas da 6ª à 1ª. Os números das casas são relativos ao capotraste.
+const strings=[40,45,50,55,59,64]
+const known=new Map()
+const basic={
+  C:'x32010',D:'xx0232',E:'022100',G:'320003',A:'x02220',B:'x24442',F:'133211',
+  Am:'x02210',Dm:'xx0231',Em:'022000',Bm:'x24432',A7:'x02020',D7:'xx0212',
+  G7:'320001',E7:'020100',B7:'x21202',C7:'x32310',Am7:'x02010',Em7:'020000',
+  Dm7:'xx0211',A7M:'x02120',D7M:'xx0222',C7M:'x32000',F7M:'xx3210',
+  'D/F#':'2x0232','C/E':'032010','G/B':'x20003',G9:'320203',C9:'x32033'
+}
+
+function fingersFor(frets){
+  const fingers=Array(6).fill(0)
+  const pressed=frets.filter(f=>f>0).sort((a,b)=>a-b)
+  const first=pressed[0]||0
+  const last=pressed.at(-1)||0
+  const from=frets.indexOf(first),to=frets.lastIndexOf(first)
+  // Uma pestana não pode atravessar uma corda aberta ou abafada.
+  const canBar=first>0&&to>from&&frets.slice(from,to+1).every(f=>f>=first)
+  const barre=canBar&&(pressed.length>4 || to-from>=3 || (pressed.length===4&&first>1))?
+    {from,to,fret:first}:null
+  let finger=0
+  if(barre){
+    finger=1
+    frets.forEach((f,i)=>{if(f===first)fingers[i]=1})
+  }
+  for(let fret=first;fret<=last;fret++){
+    for(let i=0;i<6;i++){
+      if(fret>0&&frets[i]===fret&&!fingers[i])fingers[i]=++finger
+    }
+  }
+  if(finger>4)return null
+  if(frets.join() === '-1,-1,0,2,3,2')fingers.splice(3,3,1,3,2)
+  const inner=frets.slice(frets.findIndex(f=>f>=0),frets.findLastIndex(f=>f>=0)+1)
+  const score=(last-first===4?6:0)+first*.35 + (last-first)*1.2 + finger*.65 + (barre?2.4:0) +
+    inner.filter(f=>f<0).length*3 + frets.filter(f=>f<0).length*.9
+  return {frets:[...frets],fingers,barre,score,first}
+}
+
+// Enumere somente cordas permitidas, com baixo exato e até cinco casas
+// consecutivas. Nunca descarte uma tensão para obter uma forma mais fácil.
+export function positions(chord){
+  if(known.has(chord))return known.get(chord)
+  const spec=tones(chord)
+  if(!spec)return []
+  const {notes,bass}=spec
+  const mask=[...notes].reduce((bits,n)=>bits|(1<<n),0)
+  const frets=[]
+  const choices=strings.map(open=>{
+    const frets=[]
+    for(let fret=0;fret<=15;fret++)if(notes.has(mod(open+fret)))frets.push(fret)
+    return frets
+  })
+  const options=[]
+  function search(i,seen,low,high,lowest){
+    if(i===6){
+      if(seen!==mask || frets.filter(f=>f>=0).length<3)return
+      const shape=fingersFor(frets)
+      if(!shape)return
+      const pattern=frets.map(n=>n<0?'x':n).join('')
+      const movable=frets.map(n=>n<0?'x':n-shape.first).join('')
+      if(movable==='022000'&&shape.barre)shape.fingers.splice(1,2,3,4)
+      if(pattern===basic[chord])shape.score=0
+      else if(shape.first && ['022100','022000','020100','020000','x02220','x02210','x02020','x02010','x02120'].includes(movable))shape.score=3+shape.first*.32
+      options.push(shape)
+      return
+    }
+    frets[i]=-1
+    search(i+1,seen,low,high,lowest)
+    for(const fret of choices[i]){
+      const note=mod(strings[i]+fret)
+      if(!seen&&note!==bass)continue
+      const height=strings[i]+fret
+      if(height<lowest)continue
+      const min=fret?Math.min(low,fret):low
+      const max=Math.max(high,fret)
+      if(max-min>4)continue
+      frets[i]=fret
+      search(i+1,seen|(1<<note),min,max,seen?lowest:height)
+    }
+  }
+  search(0,0,Infinity,0,0)
+  options.sort((a,b)=>a.score-b.score)
+  const result=[]
+  for(const shape of options){
+    if(!result.some(p=>Math.abs(p.first-shape.first)<2))result.push(shape)
+    if(result.length===3)break
+  }
+  for(const shape of options)if(result.length<3&&!result.includes(shape))result.push(shape)
+  known.set(chord,result)
+  return result
+}
+
+// Compare as mesmas mudanças de acorde em cada casa, sem alterar o som.
+// Se faltar um desenho, não afirme que a alternativa é mais fácil.
+export function suggestions(song){
+  const chords=[...new Set(chordList(song))]
+  if(!chords.length)return []
+  const candidates=[]
+  for(let capo=0;capo<=Math.max(7,song.capo);capo++){
+    const delta=song.capo-capo
+    const shapes=chords.map(c=>positions(transpose(c,delta))[0])
+    if(shapes.some(s=>!s))continue
+    const bars=shapes.filter(s=>s.barre).length
+    const effort=shapes.reduce((sum,s)=>sum+s.score,0)+bars*2
+    candidates.push({capo,bars,effort,shape:transposeKey(song.shape,delta)})
+  }
+  const current=candidates.find(s=>s.capo===song.capo)
+  if(!current)return []
+  return candidates.filter(s=>s.effort<current.effort && s.bars<=current.bars)
+    .sort((a,b)=>a.bars-b.bars || a.effort-b.effort || a.capo-b.capo).slice(0,2)
+}

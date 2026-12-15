@@ -1,0 +1,89 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync,readdirSync,existsSync} from 'node:fs'
+import {parse} from './parser.js'
+import {transpose,arrange,chordList,tones,positions,suggestions} from './harmony.js'
+
+test('transposição mantém alterações, baixos, notação e enarmonias',()=>{
+  assert.equal(transpose('G#m7(5-)/B',2,true),'Bbm7(5-)/Db')
+  assert.equal(transpose('C7M(9)/G',-1),'B7M(9)/F#')
+  assert.equal(transpose('F#7(4/9)',3),'A7(4/9)')
+  assert.equal(transpose('A4/7',1,true),'Bb4/7')
+  assert.equal(transpose('E♭m/B♭',2),'Fm/C')
+  assert.equal(transpose('Bb7M/F',12),'Bb7M/F')
+  assert.equal(transpose('Em7/G',-14),'Dm7/F')
+})
+
+test('capotraste troca a digitação sem mudar o tom real, a letra ou a fonte',()=>{
+  const source={key:'F#',shape:'D',capo:4,sections:parse('[Intro] D A (2x)\n\n[D]Sol a [A/C#]pino')}
+  const original=structuredClone(source)
+  assert.deepEqual(chordList(source),['D','A','D','A','D','A/C#'])
+  assert.equal(arrange(source).capo,4)
+  const withCapo=arrange(source,{capo:2})
+  assert.equal(withCapo.shape,'E')
+  assert.equal(withCapo.key,'F#')
+  assert.equal(withCapo.sections[1].lines[0],'[E]Sol a [B/D#]pino')
+  const higher=arrange(source,{shift:1,capo:0})
+  assert.equal(higher.shape,'G')
+  assert.equal(higher.key,'G')
+  assert.deepEqual(chordList(higher),['G','D','G','D','G','D/F#'])
+  assert.deepEqual(source,original)
+})
+
+test('a afinação da fonte não é confundida com capotraste',()=>{
+  const source={key:'Eb',shape:'E',sections:[],loop:'E Am'}
+  const song=arrange(source,{shift:1})
+  assert.equal(song.key,'E')
+  assert.equal(song.shape,'F')
+  assert.equal(song.loop,'F Bbm')
+  assert.equal(song.tuningOffset,-1)
+  assert.equal(song.capo,0)
+})
+
+test('sugestão reduz pestanas preservando o som',()=>{
+  const song=arrange({key:'B',sections:parse('[Intro] B F# G#m E')})
+  const tips=suggestions(song)
+  assert(tips.length)
+  assert(tips[0].bars<3)
+  assert.equal(transpose(tips[0].shape,tips[0].capo),'B')
+})
+
+test('extensões distintas e acordes desconhecidos não recebem substitutos',()=>{
+  assert.deepEqual(tones('C9').notes,new Set([0,2,4,7]))
+  assert.deepEqual(tones('C7(9)').notes,new Set([0,2,4,7,10]))
+  assert.deepEqual(tones('Dm7(5-)').notes,new Set([2,5,8,0]))
+  assert.deepEqual(tones('F7M/C').notes,new Set([5,9,0,4]))
+  assert.deepEqual(tones('C/D').notes,new Set([0,4,7,2]))
+  assert.deepEqual(positions('C123'),[])
+})
+
+test('diagramas soam as notas da cifra com o baixo correto e até quatro dedos',()=>{
+  const path=new URL('./cifras/',import.meta.url)
+  const files=existsSync(path)?readdirSync(path).filter(name=>name.endsWith('.txt')):[]
+  const names=new Set(['Am','F','A7M','Bm7','F#m7(5-)','C9/E','E/G','B9(11+)'])
+  for(const name of files){
+    const sections=parse(readFileSync(new URL(name,path),'utf8'))
+    const chords=chordList({sections})
+    assert(chords.length,name)
+    for(const c of chords)names.add(c)
+  }
+  const tuning=[40,45,50,55,59,64]
+  for(const name of names){
+    const spec=tones(name)
+    assert(spec,name)
+    for(let delta=0;delta<12;delta++){
+      const c=transpose(name,delta)
+      const list=positions(c)
+      assert(list.length>=2,c)
+      for(const {frets,fingers,barre} of list){
+        const pitches=frets.flatMap((f,i)=>f<0?[]:[f+tuning[i]])
+        assert.equal(Math.min(...pitches)%12,(spec.bass+delta)%12,c)
+        assert.deepEqual(new Set(pitches.map(n=>n%12)),new Set([...spec.notes].map(n=>(n+delta)%12)),c)
+        assert(Math.max(...fingers)<=4,c)
+        frets.forEach((f,i)=>assert.equal(f>0,!!fingers[i],c))
+        if(barre)assert(frets.slice(barre.from,barre.to+1).every(n=>n>=barre.fret),c)
+      }
+    }
+  }
+  console.log(files.length+' arquivos, '+names.size+' acordes, 12 tonalidades')
+})

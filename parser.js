@@ -42,7 +42,10 @@ export function withoutTabs(text) {
   const kept = []
   const stringLine = /^(?:[a-g][#b]?\s*\||\||[a-g][#b]?(?=--))\s*[-–—\d.x/\\~(][^|]*[-–—]/i
   const tabLabel = /^(?:\[(?:tab(?:latura)?\b[^\]]*|solo(?: final)?)\]|parte \d+ de \d+|solo:?)$/i
+  const hasTabs = rows.some(row => stringLine.test(row.trim()))
   for (let row of rows) {
+    // As legendas da digitação e setas de batida não são versos.
+    if (hasTabs && /^(?:\[(?:tab(?:latura)?\b[^\]]*|parte \d+ de \d+)\]|parte \d+ de \d+|[↓↑\s]+|(?:P\.M\.|H\.N\.)[.\s]*)$/i.test(row.trim()) && row.trim()) continue
     // Preserve as colunas dos acordes à direita, mesmo em "[Riff 1  Bm".
     if (/\briff\b/i.test(row)) {
       if (/^(?:riff(?:\s+\d+)?|note:.*\briff\b.*|\(.*\briff\b.*\))$/i.test(row.trim())) row = ''
@@ -134,5 +137,5 @@ export function parse(text) {
       else section.lines.push(chords)
     }
   }
-  return sections
+  return sections.filter(s => s.chords || s.lines.length || s.times || /refrão|volta|repita/i.test(s.title))
 }
