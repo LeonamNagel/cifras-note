@@ -45,36 +45,52 @@ function sourceLedger(raw){
       title=null
       continue
     }
-    line=line.replace(/(?:P\.M|H\.N)[.\s]*$/i,'').replace(/^.*riff.*(?:notas|acordes)\s+(.+)\)$/i,'[Base] $1')
+    // As legendas das cordas não são frases. Conte repetições de bases,
+    // mas descarte legendas que descrevem apenas a digitação do riff.
+    if(/^\s*(?:\[dedilhados?\b.*\]|tab:.*|\(pausa\)|(?:[pima]\s+){3,}[pima]|parte \d+(?: de \d+)? \(com variação\)|segundo solo\.|\(solo - toca .*\)|\(dedilhando\)|".*(?:\(1\/2\)|tem-se o riff:).*|\*?\s*riff\d+\)?|\*riff.*|repete tudo|\*\(bate .*|a base do solo é.*|a base da música .*é tocada em .+,.*riff|abaixo:)\s*$/i.test(line))continue
+    if(/^\s*[Rr]iff\s+\d+\s+[A-G]/.test(line))line=line.replace(/riff\s+\d+/i,m=>' '.repeat(m.length))
+    if(/^\s*(?:(?:bend)?\([\d+/]+\)|pm)(?:\s|$)/i.test(line))line=line.replace(/(?:bend)?\([\d+/]+\)|\bpm\b/gi,' ')
+    line=line.replace(/^\[Violão\]\s*(\d+)\](\d+x)?$/i,'[Violão $1 $2]')
+      .replace(/\s+(?:<=\s*guitarra base|harm\.|conforme a tablatura abaixo:|\(\d+ª parte do solo da intro\))\s*$/i,'')
+      .replace(/^(refrão:)\s*guitarra \d+ - riff da intro$/i,'$1')
+      .replace(/^\s*(intro|refrão)\]\s*$/i,'[$1]')
+      .replace(/^\s*\((intro|refrão|solo|variação|parte \d+[a-z]?|vocalização|repete (?:primeira parte|tudo))(\s*\d+x)?\)/i,'[$1$2]')
+      .replace(/^Com (\S+) e (\S+) \(com palm mute\)\.?$/i,'[Base] $1 $2')
+      .replace(/^(refrão\s+\d+x)\s+vezes\s*$/i,'[$1]')
+      .replace(/^final\s+(?=\()/i,'[Final] ')
+      .replace(/(?:P\.M|H\.N)[.\s]*$/i,'').replace(/^.*riff.*(?:notas|acordes)\s+(.+)\)$/i,'[Base] $1')
       .replace(/^obs:.*\(([^()]+)\)$/i,'($1)')
-    if(/^\s*(?:\d+\s*$|pré chorus \(|solo de baixo|repete (?:a |o )?(?:primeira parte|intro)|\[?(?:tab\b|parte \d+ de |guitarra\b|guitarra\d|violão \d|riif|P\.M\.|H\.N\.)|riff\b|note:|obs:|afinação:|na hora de trocar varie|vai ficar mais com mais harmonia|\((?:guitarra|assovio|metais|passagem|capo|enquanto uma guitarra|riff|revisão|tabs?|tablatura|final do verso|com muita distorção)\b|[↓↑\s]+$)/i.test(line))continue
-    line=line.replace(/\[riff\b[^\]]*\]|\[riff\s+\d+[º°]?/gi,m=>' '.repeat(m.length))
+    if(/^\s*(?:\d+\s*$|pré chorus \(|solo de baixo|repete (?:a |o )?(?:(?:primeira|segunda|terceira) parte|intro)|\[?(?:tab\b|parte \d+ de |guitarra\b|guitarra\d|violão \d\]?(\s*$)|riif|P\.M\.|H\.N\.)|riff\b|note:|obs:|afinação:|na hora de trocar varie|vai ficar mais com mais harmonia|\((?:guitarra|assovio|metais|passagem|capo|enquanto uma guitarra|riff|revisão|tabs?|tablatura|final do verso|com muita distorção)\b|[↓↑\s]+$)/i.test(line))continue
+    line=line.replace(/\[riff\b[^\]]*\]|\[riff\s+\d+[º°]?|\(riff\)\d+\)|\briff\s+\d+(?:\(abafado\))?/gi,m=>' '.repeat(m.length))
     if(!line.trim())continue
     for(const m of line.matchAll(/\b(\d+)[x×](?!\p{L})/giu))out.times.push(+m[1])
     const header=line.match(/^\s*\[([^\]]+)\]\s*:?\s*/)
     if(header && !symbol.test(header[1])){
-      if(title)out.headers.push(title)
+      if(title && !/^Parte \d+$/i.test(header[1]))out.headers.push(title)
       title=/^\d+[x×]$/i.test(header[1])?null:header[1].replace(/\s*\(?\d+[x×]\)?$/i,'').trim()
       line=line.slice(header[0].length)
       if(!line.trim())continue
     }
     if(title)out.headers.push(title)
     title=null
-    const label=/^\s*(?:(?:intro(?:dução)?(?: solo)?|(?:primeira|segunda|terceira) parte|refrão(?: final)?|(?:pré )?chorus|interlúdio|últimos \d+ acordes|final|solo|verso|(?:repete )?base solo(?: intro)?|(?:repete )?variação \d+ do refrão|repete o refrão)(?:\s*\d+x?)?\s*(?::|$)|\((?:base do solo|solo|final)\))\s*/i
-    const standalone=label.test(line) || /^\s*\(/.test(line) || (header && !symbol.test(header[1]))
+    const label=/^\s*(?:(?:intro(?:dução)?(?: solo)?|(?:primeira|segunda|terceira) parte|(?:pré[- ])?refrão(?: final)?|(?:pré )?chorus|interlúdio|últimos \d+ acordes|final|solo|verso|(?:repete )?base solo(?: intro)?|(?:repete )?variação \d+ do refrão|repete o refrão)(?:\s*\d+x?)?\s*(?::|$)|\((?:base do solo|solo|final)\))\s*/i
+    const standalone=label.test(line) || /^\s*\((?!pausa\))/.test(line) || (header && !symbol.test(header[1]))
     line=line.replace(label,'').replace(/^\s*\(solo sobre\s+(.+?)\s*\)$/i,'$1')
     if(!line.trim())continue
-    const body=line.replace(/\(?\d+[x×]\)?:?|mais solo\s*\d*\.?|\((?:solo|final)\)/gi,m=>' '.repeat(m.length))
+    const body=line.replace(/\(?\d+[x×]\)?:?|mais solo\s*\d*\.?|termina com|\((?:solo|final|passagem|pausa)\)/gi,m=>' '.repeat(m.length))
       .replace(/^\s*\(((?:[^()]|\([^()]*\))*)\)(?=\s|$)/,(_,inner)=>' '+inner+' ')
-    const parts=[...body.matchAll(/\S+/g)].filter(m=>!/^[-–—|:()]+$/.test(m[0]))
-    for(const part of parts)part[0]=part[0].replace(/^\[([^\]]+)\]$/,'$1')
+    const parts=[...body.matchAll(/[^\s,]+/g)].filter(m=>!/^([-–—|:()*]+|riff)$/i.test(m[0]))
+    for(const part of parts){
+      part[0]=part[0].replace(/^\[([^\]]+)\]$/,'$1').replace(/[*.]$/,'').replace(/^\(/,'')
+      if(part[0].split(')').length>part[0].split('(').length)part[0]=part[0].replace(/\)$/,'')
+    }
     if(parts.length && parts.every(m=>symbol.test(m[0]))){
       out.chords.push(...parts.map(m=>m[0]))
-      if(!standalone)pending=parts
+      if(!standalone && !/\d+[x×]\)?\s*$/i.test(line))pending=parts
     }else{
       if(!header && !standalone)for(const m of above)
         out.anchors.push(out.lyrics.length+':'+compact(line.slice(0,m.index)).length+':'+m[0])
-      out.lyric(line)
+      out.lyric(line.replace(/\s*\(\d+[x×]\)\.?$/i,''))
     }
   }
   if(title)out.headers.push(title)
@@ -153,7 +169,7 @@ export function inspectSong(song,raw=song.raw){
   if(!Number.isInteger(capo)||capo<0||capo>9 || annotation && +annotation[1]!==capo)
     flag('capo','Capotraste fora da faixa ou divergente da indicação textual')
   if(!song.key || !/^[A-G][#b♭♯]?m?$/.test(song.key))flag('key','Tom não informado ou não reconhecido')
-  if(song.key && !moved(base.shape,song.key,capo+(song.tuning||0)) || /afinação:/i.test(raw))
+  if(song.specialTuning || song.key && !moved(base.shape,song.key,capo+(song.tuning||0)) || /afinação:/i.test(raw))
     flag('capo','Conferir tom, forma e afinação da fonte')
   if(base.shape && ![...data.chords,...loop].some(c=>tones(c)?.root===pitch(base.shape)))
     flag('key','Tônica da forma ausente entre as fundamentais. Conferir relativo ou modulação')

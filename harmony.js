@@ -71,8 +71,14 @@ define('m min',3,7)
 define('5',7)
 define('5+ aug',4,8)
 define('2 sus2',2,7)
+define('2(7)',2,7,10)
+define('2(7M) 7M(2)',2,7,11)
 define('4 sus sus4',5,7)
-define('6',4,7,9)
+define('4(9)',2,5,7)
+define('4(6)',5,7,9)
+define('6 13',4,7,9)
+define('(b13)',4,7,8)
+define('6(11+)',4,6,7,9)
 define('m6 m13',3,7,9)
 define('m6-',3,7,8)
 define('7',4,7,10)
@@ -80,8 +86,16 @@ define('m7',3,7,10)
 define('7M 7+ maj7 Δ',4,7,11)
 define('m7M m(7M) m7+ mMaj7',3,7,11)
 define('4/7 4(7) 7(4) 7/4 7sus4',5,7,10)
-define('7(4/9)',2,5,7,10)
+define('7(4/9) 4(7/9)',2,5,7,10)
+define('7(5+)',4,8,10)
 define('7(9+) 7(#9)',3,4,7,10)
+define('7(9-) 7(b9)',1,4,7,10)
+define('7(11)',4,5,7,10)
+define('7(9/11)',2,4,5,7,10)
+define('7(13)',4,7,9,10)
+define('7(13-) 7(b13)',4,7,8,10)
+define('m7(6) m7(13)',3,7,9,10)
+define('5(6/9)',2,7,9)
 define('5(7)',7,10)
 define('5(7M)',7,11)
 define('5(7M/9) 5(7M/9',2,7,11)
@@ -90,7 +104,7 @@ define('9 add9',2,4,7)
 define('m9 madd9',2,3,7)
 define('7(9) 7/9',2,4,7,10)
 define('m7(9) m7/9',2,3,7,10)
-define('7M(9) maj9',2,4,7,11)
+define('7M(9) 7+/9 maj9',2,4,7,11)
 define('6(9) 6/9',2,4,7,9)
 define('11 add11',4,5,7)
 define('m11 madd11',3,5,7)
@@ -98,8 +112,8 @@ define('m7(11)',3,5,7,10)
 define('9(11)',2,4,5,7)
 define('9(11+) 4+(9)',2,4,6,7)
 define('11+',4,6,7)
-define('7M(11+)',4,6,7,11)
-define('7M(6)',4,7,9,11)
+define('7M(11+) 4+(7M)',4,6,7,11)
+define('7M(6) 7M(13)',4,7,9,11)
 define('° º dim dim7',3,6,9)
 define('ø m7(5-) m7(b5) m7b5',3,6,10)
 
@@ -163,13 +177,17 @@ export function positions(chord){
   const {notes,bass}=spec
   const mask=[...notes].reduce((bits,n)=>bits|(1<<n),0)
   const frets=[]
+  // Com seis classes de altura, todas as cordas são obrigatórias. Algumas
+  // transposições só têm uma segunda digitação acima da 15ª casa.
+  const limit=notes.size===6 ? 18 : 15
   const choices=strings.map(open=>{
     const frets=[]
-    for(let fret=0;fret<=15;fret++)if(notes.has(mod(open+fret)))frets.push(fret)
+    for(let fret=0;fret<=limit;fret++)if(notes.has(mod(open+fret)))frets.push(fret)
     return frets
   })
   const options=[]
-  function search(i,seen,low,high,lowest){
+  function search(i,seen,low,high,lowest,missing){
+    if(missing>6-i)return
     if(i===6){
       if(seen!==mask || frets.filter(f=>f>=0).length<3)return
       const shape=fingersFor(frets)
@@ -183,7 +201,7 @@ export function positions(chord){
       return
     }
     frets[i]=-1
-    search(i+1,seen,low,high,lowest)
+    search(i+1,seen,low,high,lowest,missing)
     for(const fret of choices[i]){
       const note=mod(strings[i]+fret)
       if(!seen&&note!==bass)continue
@@ -193,10 +211,11 @@ export function positions(chord){
       const max=Math.max(high,fret)
       if(max-min>4)continue
       frets[i]=fret
-      search(i+1,seen|(1<<note),min,max,seen?lowest:height)
+      const bit=1<<note
+      search(i+1,seen|bit,min,max,seen?lowest:height,(seen&bit)?missing:missing-1)
     }
   }
-  search(0,0,Infinity,0,0)
+  search(0,0,Infinity,0,0,notes.size)
   options.sort((a,b)=>a.score-b.score)
   const result=[]
   for(const shape of options){

@@ -253,7 +253,7 @@ main.listening,#back{touch-action:manipulation}
   #filters{margin-top:4px}
 }
 .cue{color:var(--muted);font-size:.86em;font-weight:600}
-.change:not(.overhang) b{padding-right:.09em}
+.change:not(.overhang) b{padding-right:.22em}
 #voiceDialog p{font-size:14px;margin:10px 0}
 #voiceDialog .actions{margin-top:14px}
 @media(max-width:390px){
@@ -278,7 +278,7 @@ body:not(.compact) #stageVoice{display:none}
 }
 #preview .entry.wrap,#preview .wrap :is(.line,.chords,.note,.exception){white-space:normal}
 #preview .wrap .chords{display:block}
-#preview .chords [data-chord]{white-space:nowrap}
+.chords [data-chord]{white-space:nowrap}
 h3 span{white-space:nowrap}
 main .change b{line-height:max(1.07em,calc(1.2em - 2.5px))}
 @media(max-width:540px){

@@ -12,6 +12,7 @@ test('transposição mantém alterações, baixos, notação e enarmonias',()=>{
   assert.equal(transpose('E♭m/B♭',2),'Fm/C')
   assert.equal(transpose('Bb7M/F',12),'Bb7M/F')
   assert.equal(transpose('Em7/G',-14),'Dm7/F')
+  assert.equal(transpose('C7(b13)/E',2),'D7(b13)/F#')
 })
 
 test('capotraste troca a digitação sem mudar o tom real, a letra ou a fonte',()=>{
@@ -57,10 +58,27 @@ test('extensões distintas e acordes desconhecidos não recebem substitutos',()=
   assert.deepEqual(positions('C123'),[])
 })
 
+const extensions={
+  'C4(6)':[0,5,7,9], 'C13':[0,4,7,9], 'C(b13)':[0,4,7,8], 'C7(b13)':[0,4,7,8,10],
+  'C2(7)':[0,2,7,10], 'C2(7M)':[0,2,7,11], 'C7M(2)':[0,2,7,11],
+  'C6(11+)':[0,4,6,7,9], 'C7+/9':[0,2,4,7,11],
+  'C7(5+)':[0,4,8,10], 'C4(7/9)':[0,2,5,7,10],
+  'C4(9)':[0,2,5,7], 'C5(6/9)':[0,2,7,9], 'C4+(7M)':[0,4,6,7,11],
+  'C7(9-)':[0,1,4,7,10], 'C7(11)':[0,4,5,7,10], 'C7(9/11)':[0,2,4,5,7,10],
+  'C7(13)':[0,4,7,9,10], 'C7(13-)':[0,4,7,8,10], 'C7M(13)':[0,4,7,9,11],
+  'Cm7(6)':[0,3,7,9,10], 'Cm7(13)':[0,3,7,9,10]
+}
+test('tensões, suspensões e alterações do luau mantêm seus intervalos',()=>{
+  for(const [chord,notes] of Object.entries(extensions)){
+    assert.deepEqual(tones(chord).notes,new Set(notes),chord)
+    assert.equal(transpose(chord,2),'D'+chord.slice(1))
+  }
+})
+
 test('diagramas soam as notas da cifra com o baixo correto e até quatro dedos',()=>{
   const path=new URL('./cifras/',import.meta.url)
   const files=existsSync(path)?readdirSync(path).filter(name=>name.endsWith('.txt')):[]
-  const names=new Set(['Am','F','A7M','Bm7','F#m7(5-)','C9/E','E/G','B9(11+)'])
+  const names=new Set(['Am','F','A7M','Bm7','F#m7(5-)','C9/E','E/G','B9(11+)',...Object.keys(extensions)])
   for(const name of files){
     const sections=parse(readFileSync(new URL(name,path),'utf8'))
     const chords=chordList({sections})

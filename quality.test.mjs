@@ -56,3 +56,15 @@ test('preserva os limites das palavras enquanto remove o espaço de alinhamento'
   song.sections[1].lines[0]='[G]Roda[C7M(9)]devagar'
   assert(codes(song).includes('lyrics'))
 })
+test('afinação especial declarada nos metadados pede revisão e desativa sugestões',()=>{
+  const report=inspectSong({...make(),specialTuning:'D A D G A D'})
+  assert.equal(report.checks.capo,'REVISÃO')
+  assert.equal(report.recommendation,null)
+})
+test('verifica as posições após o riff e a contagem das saídas instrumentais',()=>{
+  const song=make('(intro 2x) G C\n\nG  Riff   C*\nVento que vem\n\nSolo: (G,C)2x D7(9) G')
+  assert.deepEqual(codes(song),[])
+  song.sections[1].lines[0]='[G]Vento [C]que vem'
+  song.sections[2].times=3
+  assert.deepEqual(codes(song),['anchors','repeats'])
+})

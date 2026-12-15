@@ -37,3 +37,12 @@ test('afinação e capo são notas da fonte e apenas a progressão muda de tom',
   assert.equal(result.sections[2].chords,'B G#')
   assert.deepEqual(result.sections.flatMap(s=>s.lines),['[D]Amanhã'])
 })
+test('preserva a sílaba depois de marcações e extrai a base das tablaturas',()=>{
+  const sections=parse('[Dedilhado - Intro]\nE|--0-1--|\n p i m a\nG  Riff   C*\nVento que vem\n\n(Pausa)  D7\nPerto de mim')
+  assert.deepEqual(sections.flatMap(s=>s.lines),['[G]Vento que [C]vem','Perto de [D7]mim'])
+})
+test('repetição de verso, grupo instrumental e saída mantêm escopos distintos',()=>{
+  const sections=parse('Solo: (G,C)2x D7(9) G\n\nC\nChove\nG   C\nSol vem (3x).\nPassa o vento\n\nFinal ( G,C,G) 2×')
+  assert.deepEqual(sections.map(s=>[s.chords,s.times]),[['G C',2],['D7(9) G',undefined],[undefined,undefined],[undefined,3],[undefined,undefined],['G C G',2]])
+  assert.deepEqual(sections.flatMap(s=>s.lines),['[C]Chove','[G]Sol [C]vem','Passa o vento'])
+})
