@@ -6,7 +6,7 @@ const {homedir} = require('node:os')
 const {join} = require('node:path')
 
 const downloads = join(homedir(), 'Downloads')
-const pasta = join(downloads, 'cifras-note')
+const pasta = join(downloads, 'cifras-note', 'originais')
 
 const acervo = join(__dirname, 'cifras')
 

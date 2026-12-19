@@ -62,7 +62,7 @@ cd "/Users/leonamnagel/Documents/Cifras Note"
 node baixar-repertorio.cjs
 ```
 
-A rotina usa a lista de músicas e versões de `songs.js` e `repertorio.js`. Ela grava um TXT por música em `~/Downloads/cifras-note/`, com o nome `artista--musica.txt`. Reaproveita o download anterior de Desenho de Deus quando reconhecido. Os demais arquivos ausentes são baixados em sequência pelo Chrome.
+A rotina usa a lista de músicas e versões de `songs.js` e `repertorio.js`. Ela grava um TXT por música em `~/Downloads/cifras-note/originais/`, com o nome `artista--musica.txt`. Reaproveita o download anterior de Desenho de Deus quando reconhecido. Os demais arquivos ausentes são baixados em sequência pelo Chrome.
 
 Execute o comando novamente para completar downloads pendentes. Arquivos existentes são preservados. Se houver falhas, a rotina informa os títulos afetados, continua com os demais e termina com código de erro. A validação confere a página de origem nos downloads e verifica se o texto contém acordes reconhecidos pelo importador. A rotina também salva cópias em `cifras/` dentro do app. Se uma cópia já existir e for diferente, ela é preservada e a divergência é informada.
 
@@ -84,7 +84,7 @@ node baixar-repertorio.cjs --simplificadas armandinho/outra-vida nando-reis/all-
 
 O comando preserva a principal e consulta o menu de versões do Cifra Club, inclusive **Mais**. Guarda até três alternativas distintas por música que o site identifica como simplificadas ou fáceis. Se aparecer “Apenas menu principal”, a lista expandida não pôde ser conferida. Repita o comando para a música indicada. Uma versão numerada sem indicação de dificuldade fica fora da seleção.
 
-Os arquivos ficam em `~/Downloads/cifras-note/` e em `cifras/`. Por exemplo, `armandinho--outra-vida.txt` continua sendo a principal. As alternativas usam sufixos como `--simplificada.txt` e `--simplificada-2.txt`. Cada arranjo mantém o tom e os acordes da fonte. Confira o tom e o capotraste no terminal durante o download. Clique em **Principal** ao lado do tom para escolher uma versão cadastrada em `alternatives.js`. O app lembra a escolha. Para alternativas novas ainda fora desse índice, use **… → Importar cifra** e escolha o TXT.
+Os arquivos ficam em `~/Downloads/cifras-note/originais/` e em `cifras/`. Por exemplo, `armandinho--outra-vida.txt` continua sendo a principal. As alternativas usam sufixos como `--simplificada.txt` e `--simplificada-2.txt`. Cada arranjo mantém o tom e os acordes da fonte. Confira o tom e o capotraste no terminal durante o download. Clique em **Principal** ao lado do tom para escolher uma versão cadastrada em `alternatives.js`. O app lembra a escolha. Para alternativas novas ainda fora desse índice, use **… → Importar cifra** e escolha o TXT.
 
 ## Baixar e cadastrar a seleção do luau
 
@@ -101,7 +101,7 @@ node baixar-luau.cjs papas-na-lingua/eu-sei so-pra-contrariar/depois-do-prazer
 node baixar-luau.cjs --indexar
 ```
 
-A rotina busca a principal e até três simplificadas distintas, preserva os TXT existentes e verifica o artista, a URL, a versão e a integridade da cópia. Os originais e registros de origem ficam em `~/Downloads/cifras-note/`. A pasta `cifras/` guarda as cópias do app. O índice `luau-catalogo.js` recebe apenas metadados de novos itens verificados. Ajustes existentes têm precedência. Uma cópia divergente ou sem registro precisa de conferência e não é sobrescrita.
+A rotina busca a principal e até três simplificadas distintas, preserva os TXT existentes e verifica o artista, a URL, a versão e a integridade da cópia. Os originais e registros de origem ficam em `~/Downloads/cifras-note/originais/`. A pasta `cifras/` guarda as cópias do app. O índice `luau-catalogo.js` recebe apenas metadados de novos itens verificados. Ajustes existentes têm precedência. Uma cópia divergente ou sem registro precisa de conferência e não é sobrescrita.
 
 Para as músicas sem simplificada, `node baixar-faceis.cjs` procura no menu do site outra versão da mesma música com menos esforço de pestanas e trocas. Sem uma que seja de fato mais fácil, não baixa nada. O arquivo recebe o sufixo `--simplificada--código.txt`.
 
@@ -129,7 +129,7 @@ Ao fim de um verso, o destaque já passa ao próximo, em outro tom, antes de a v
 
 Com várias pessoas cantando, o leitor prefere os versos próximos. Se alguém canta atrasado, o destaque fica onde está. Depois de um salto, volta ao trecho anterior se dois versos seguidos só fizerem sentido lá.
 
-Para analisar uma roda de verdade, toque no círculo discreto à direita da barra de seções, presente também no Palco. Ele liga a voz e grava o som do microfone, o texto reconhecido, a posição e os seus toques. Se o destaque errar, toque no verso certo ou use as setas. Toque de novo para parar e baixar um único arquivo `roda-….json` em Downloads. Se alguém esquecer ligado, a gravação para e é salva sozinha em 30 minutos. Trocar de música não interrompe: o arquivo registra cada música aberta. Também anota cada palpite, se acertou e com quanto tempo de antecedência, e mostra o placar ao salvar. Enquanto grava, o tempo aparece em vermelho. O arquivo contém a voz de quem está por perto: avise a roda e não o coloque no Git.
+Para analisar uma roda de verdade, toque no círculo discreto à direita da barra de seções, presente também no Palco. Ele liga a voz e grava o som do microfone, o texto reconhecido, a posição e os seus toques. Se o destaque errar, toque no verso certo ou use as setas. Toque de novo para parar. O arquivo `roda-….json` vai direto para `~/Downloads/cifras-note/gravacoes/`. Se o servidor for outro, ele é baixado em Downloads. Se alguém esquecer ligado, a gravação para e é salva sozinha em 30 minutos. Trocar de música não interrompe: o arquivo registra cada música aberta. Também anota cada palpite, se acertou e com quanto tempo de antecedência, e mostra o placar ao salvar. Enquanto grava, o tempo aparece em vermelho. O arquivo contém a voz de quem está por perto: avise a roda e não o coloque no Git.
 
 O leitor usa a versão A, escolhida após o teste de canto com violão. O [laboratório de voz](laboratorio-voz.md) explica as decisões e como reproduzir os testes.
 

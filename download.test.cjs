@@ -70,7 +70,7 @@ test('CLI propaga o código de revisão e não sobrescreve diferenças manuais',
     const out = run(flag)
     assert.equal(out.status,2,out.stderr)
   }
-  const pasta=join(dir,'Downloads','cifras-note'), nome='armandinho--analua.txt'
+  const pasta=join(dir,'Downloads','cifras-note','originais'), nome='armandinho--analua.txt'
   await mkdir(pasta,{recursive:true})
   await writeFile(join(pasta,nome),texto)
   const out = run('armandinho/analua')

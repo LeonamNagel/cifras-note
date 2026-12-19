@@ -3,7 +3,10 @@ const resources=['./','index.html','manifest.webmanifest','icon-192.png','icon-5
   'style.css','library.css','guitar.css','guia.css','distancia.css','theme.js','app.js','catalog.js','alternatives.js','parser.js','songs.js',
   'repertorio.js','luau-catalogo.js','layout.js','library.js','luau.js','voice.js','follower.js','match.js','quality.js','harmony.js','guitar.js','gravador.js','palpite.js','afinador.js','afinacao.js','afinador.css','historico.js','tocadas.js','historico.css','rehearsal.js','storage.js']
 const paths=new Set(resources.map(file=>new URL(file,self.registration.scope).href))
-self.addEventListener('install',event=>event.waitUntil(caches.open(shell).then(c=>c.addAll(resources))))
+self.addEventListener('install',event=>{
+  self.skipWaiting()
+  event.waitUntil(caches.open(shell).then(c=>c.addAll(resources.map(file=>new Request(file,{cache:'reload'})))))
+})
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   for(const key of await caches.keys())if(key.startsWith('cifras-shell-')&&key!==shell)await caches.delete(key)
   await self.clients.claim()
@@ -21,7 +24,8 @@ self.addEventListener('fetch',event=>{
       if(hit)return hit
     }
     try{
-      const response=await fetch(req,{signal:AbortSignal.timeout?.(4000)})
+      // Confira sempre com o servidor: módulos antigos e novos não combinam.
+      const response=await fetch(req,{cache:'no-cache',signal:AbortSignal.timeout?.(4000)})
       if(response.ok){
         if(asset)await cache.put(req,response.clone()).catch(()=>{})
         return response

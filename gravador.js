@@ -1,7 +1,8 @@
 import {tally} from './palpite.js'
 
 // Diário da roda. Só grava depois do toque no botão e tudo fica em memória
-// até parar, quando um único arquivo é baixado. Nada é enviado.
+// até parar. O arquivo vai para a pasta de gravações deste computador, pelo
+// servidor local. Sem ele, é baixado. Nada sai do aparelho.
 const icon='<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9"/></svg>'
 
 function dataUrl(blob){
@@ -11,6 +12,12 @@ function dataUrl(blob){
     reader.onerror=reject
     reader.readAsDataURL(blob)
   })
+}
+
+async function keep(name,file){
+  if(!['127.0.0.1','localhost'].includes(location.hostname))return false
+  try{return (await fetch('/gravacoes/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:file})).status===201}
+  catch{return false}
 }
 
 // Se alguém esquecer ligado, a gravação para e salva sozinha.
@@ -72,15 +79,21 @@ export function createRecorder({rail,toast,begin}){
     stream?.getTracks().forEach(track=>track.stop())
     const blob=chunks.length?new Blob(chunks,{type:media?.mimeType || 'audio/webm'}):null
     const data={formato:'cifras-roda-1',entradas:saved,som:blob && await dataUrl(blob)}
-    const link=document.createElement('a')
-    link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
-    link.download='roda-'+saved[0].data.slice(0,19).replaceAll(':','-')+'.json'
-    link.click()
-    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+    const file=new Blob([JSON.stringify(data)],{type:'application/json'})
+    const name='roda-'+saved[0].data.slice(0,19).replaceAll(':','-')+'.json'
+    const stored=await keep(name,file)
+    if(!stored){
+      const link=document.createElement('a')
+      link.href=URL.createObjectURL(file)
+      link.download=name
+      link.click()
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+    }
     media=stream=null
     chunks=[]
     const total=score.certos+score.errados
-    toast((full?'30 minutos gravados. A gravação parou e foi salva em Downloads.':'Gravação salva em Downloads.')+
+    const place=stored?'na pasta de gravações.':'em Downloads.'
+    toast((full?'30 minutos gravados. A gravação parou e foi salva ':'Gravação salva ')+place+
       (total?' Palpites certos: '+score.certos+' de '+total+'.':''))
   }
   async function press(){
