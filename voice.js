@@ -110,7 +110,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   let songKey,discard=-1,lastFinal='',finalAt=0
   let recent='',firstResult=0,pending=[],ignored=[]
   let seekAt=-Infinity,held=new Map(),consumed=null
-  let shadow=null,advanced=null
+  let shadow=null,advanced=null,tapped=-1
   let align,recover,foreign,crowd,kinds,proposal,lastMove=0,lastWord=0,interval=0
   function status(text){
     button.querySelector('span').textContent=text
@@ -192,6 +192,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     clearCarry()
     follow(pages,index)
     highlight(target)
+    if(el)tapped=target
     log(el?'toque':'voltar',{verso:target,pagina:index})
     if(el && auto && pages[page].columns.length===3)center(rows[target])
     return true
@@ -324,6 +325,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       // Saltos seguidos guardam a primeira origem, que ainda é a última certa.
       if(cursor>=0 && index-cursor>2 && auto && jump && !shadow)shadow={index:cursor,votes:0,since:now}
       if(candidate===pronounced)consumed={origin,count:spoken.length}
+      tapped=-1
       clearCarry()
       if(!visible && !three){
         const destinations=[...row.visible.keys()]
@@ -334,7 +336,13 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     }
     status('Parar')
     if(three){
-      if(certain && row.visible.get(page)!==0)center(row)
+      const column=row.visible.get(page)
+      // Nos dois últimos versos do meio, mostre já o próximo trecho no lugar.
+      // O verso tocado fica onde está, para a tela não andar duas vezes.
+      if(certain && column===1 && index!==tapped && pages[page+1] && rows[index+2]?.visible.get(page)!==1){
+        advance(row.el)
+        page++
+      }else if(certain && column!==0)center(row)
       return
     }
     if(!auto || !pages[page+1] || !certain || !visible)return

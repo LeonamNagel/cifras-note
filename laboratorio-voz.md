@@ -4,7 +4,7 @@ O leitor prepara as colunas antes de escutar. Só um evento de fala ou um comand
 
 ## Padrão do leitor · versão A
 
-O teste com voz e violão favoreceu a versão A. O leitor voltou a usar o comparador `createMatcher` e as decisões de virada de `c11a17a`. Em trechos ambíguos, aguarda mais palavras ou o resultado final. Na última coluna de uma tela dupla, pode virar em um dos dois últimos versos. Na tela simples, vira ao reconhecer o último. Em três colunas, centraliza o verso quando possível.
+O teste com voz e violão favoreceu a versão A. O leitor voltou a usar o comparador `createMatcher` e as decisões de virada de `c11a17a`. Em trechos ambíguos, aguarda mais palavras ou o resultado final. Na última coluna de uma tela dupla, pode virar em um dos dois últimos versos. Na tela simples, vira ao reconhecer o último. Em três colunas, centraliza o verso quando possível e, em um dos dois últimos versos do meio, já traz o próximo trecho.
 
 A voz segue a partir do verso atual. Para voltar, toque na letra ou use a seta esquerda. O leitor dá preferência ao próximo refrão idêntico e aceita que a transcrição omita uma repetição curta do fim da linha anterior. Se já estiver acompanhando e detectar um salto de mais de cinco versos, espera a continuação para evitar que uma voz isolada leve a música direto ao final.
 

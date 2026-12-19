@@ -122,12 +122,20 @@ async function center(p){
   await expectLine(p,await anchor(first(p)),0)
   const middle=rows(p,1)
   await middle.nth(-2).click()
+  // O verso tocado não move a tela. O seguinte, já no fim, traz o próximo trecho.
+  const penultimate=await anchor(middle.nth(-2)),last=await anchor(middle.last())
+  await sing(p,await verse(middle.nth(-2)))
+  await expectLine(p,penultimate,1)
+  assert.equal(await number(p),1)
   await sing(p,await verse(middle.last()))
-  await expectLine(p,await anchor(middle.last()),1)
-  const next=rows(p,2).first()
-  const id=await anchor(next)
-  await sing(p,await verse(next))
+  await expectLine(p,last,0)
+  assert.equal(await number(p),2)
+  const entry=rows(p,1).first()
+  const id=await anchor(entry)
+  await sing(p,await verse(entry))
   await expectLine(p,id,1)
+  assert.equal(await number(p),2,'A entrada do trecho não move de novo')
+  const next=rows(p,2).first()
   const back=rows(p,0).last()
   const previous=await anchor(back)
   await back.click()
@@ -141,6 +149,33 @@ async function center(p){
     assert.equal(await number(p),Math.min(i+1,pages))
   }
   console.log('Navegação até o fim em três colunas ·',pages,'janelas')
+}
+
+// Cantando tudo em ordem, cada coluna do meio sai uma única vez.
+async function anticipate(p){
+  const pages=Number((await p.locator('output').textContent()).split('/')[1])
+  for(const text of await rows(p,0).evaluateAll(a=>a.map(el=>lyric(el))))await sing(p,text)
+  assert.equal(await number(p),1)
+  for(let window=1;window<pages;window++){
+    const middle=await rows(p,1).evaluateAll(a=>a.map(el=>[el.dataset.anchor,lyric(el)]))
+    for(const [i,[id,text]] of middle.entries()){
+      await sing(p,text)
+      const early=i>=middle.length-2
+      await expectLine(p,id,early?0:1)
+      assert.equal(await number(p),window+(early?1:0))
+    }
+  }
+  // A última coluna da música continua na direita.
+  for(const line of await rows(p,1).evaluateAll(a=>a.map(el=>[el.dataset.anchor,lyric(el)]))){
+    await sing(p,line[1])
+    await expectLine(p,line[0],1)
+  }
+  const end=await rows(p,2).evaluateAll(a=>a.map(el=>[el.dataset.anchor,lyric(el)]))
+  for(const [id,text] of end){
+    await sing(p,text)
+    await expectLine(p,id,2)
+    assert.equal(await number(p),pages)
+  }
 }
 
 async function forward(p){
@@ -379,7 +414,7 @@ async function turn(p,n,motion,durationMs){
     assert.equal(await p.locator('footer.carry').count(),0)
   }else{
     assert(frames.every(f=>f.same&&f.dy<=1),'Preservar verso e altura durante a virada')
-    await expectLine(p,stats.id,n===3?1:0)
+    await expectLine(p,stats.id,0)
   }
   assert(frames.every(f=>f.motions<=1),'Sem animações concorrentes na mesma coluna')
   if(motion==='reduce'||n===1)assert(frames.every(f=>!f.motions),'Dispensar animações')
@@ -392,7 +427,7 @@ async function turn(p,n,motion,durationMs){
   const failures=[]
   try{
     for(const [name,fn,size=desktop,motion='reduce'] of [
-      ['confirmar a entrada na versão A',forecast],['avanço e retomada por clique',forward],['ruído e versos omitidos',noisy],['centralizar',center],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
+      ['confirmar a entrada na versão A',forecast],['avanço e retomada por clique',forward],['ruído e versos omitidos',noisy],['centralizar',center],['antecipar em três colunas',anticipate],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
       ['parcial contínua com ruído',continuous],['clique durante parcial aberta',openPartial],['volta após salto errado',choir],['voz atrasada no coro',lateSinger],['retomada',resume],['rodapé',p=>turn(p,1,'reduce'),portrait],
       ['duas colunas',p=>turn(p,2,'no-preference'),landscape,'no-preference'],
       ['três colunas',p=>turn(p,3,'no-preference'),desktop,'no-preference'],
