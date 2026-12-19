@@ -133,19 +133,27 @@ function glide(el,smooth){
   col.style.transform='translateY('+-top+'px)'
   if(isolated===null)plays.view(trail.indexOf(el),trail.length)
 }
-// Com voz, as setas corrigem um verso por vez. Sem voz, andam quase uma tela.
+// Sem voz, o toque no verso põe o marcador nele. Outro toque no mesmo verso
+// tira o marcador. A voz começa dali e assume o destaque no primeiro verso.
+let marker=null
+function point(el){
+  marker=el?.dataset.anchor || null
+  for(const row of trail)row.classList.toggle('marked',row===el)
+  mark(el)
+}
+// Com voz ou marcador, as setas andam um verso. Sem eles, quase uma tela.
 function stride(by){
   const end=()=>{
     if(by>0 && isolated!==null)navigate(isolated)
     else if(by>0 && browse.peek())browse.next()
   }
-  if(listening){
+  if(listening || marker){
     const lines=trail.filter(el=>el.matches('.line'))
     const now=main.querySelector('[data-anchor="'+position+'"]')
     const at=lines.indexOf(now)
     const target=at>=0?lines[at+by]:by>0?lines.find(el=>el.offsetTop>now?.offsetTop):lines.findLast(el=>el.offsetTop<now?.offsetTop)
     if(!target)return end()
-    if(!voice.seek(target)){track(target);glide(target,true)}
+    if(!voice.seek(target)){point(target);track(target);glide(target,true)}
     return
   }
   if(by>0 && top>=room()-1)return end()
@@ -185,10 +193,10 @@ const voice=createVoice({
     slide(back?-1:1)
     requestAnimationFrame(()=>arrive(main.querySelector('.singing')))
   },
-  onLine(el){track(el);mark(el);glide(el,true)},
+  onLine(el){if(marker)point();track(el);mark(el);glide(el,true)},
   onActive(active){
     listening=active
-    if(!active)mark()
+    if(!active && !marker)mark()
     const mic=$('#stageVoice')
     mic.ariaPressed=String(active)
     mic.ariaLabel=mic.title=active?'Desligar microfone (Shift)':'Ligar microfone (Shift)'
@@ -243,6 +251,7 @@ function slide(direction,outgoing){
 }
 function select(anchor,keep=false){
   lastBack=-Infinity
+  marker=null
   if(!keep)isolated=null
   song=prepared(base)
   picker.blur()
@@ -351,6 +360,7 @@ function layout(){
   trail=[...new Set(pages.flatMap(p=>p.columns))].flatMap(c=>[...c.querySelectorAll('[data-anchor]')])
   page=pageFor(position)
   show()
+  if(marker)point(trail.find(el=>el.dataset.anchor===marker))
   voice.follow(pages,page,[songId(base),song.variant,isolated].join(':'))
 }
 function show(carry=null){
@@ -445,6 +455,13 @@ main.onclick=e=>{
     voice.seek(line)
     return
   }
+  if(distance && line?.dataset.anchor){
+    if(line.dataset.anchor===marker)return point()
+    point(line)
+    track(line)
+    glide(line,true)
+    return
+  }
   move(e.clientX<innerWidth/2?-1:1)
 }
 onkeydown=e=>{
@@ -453,6 +470,9 @@ onkeydown=e=>{
   if(e.key==='Escape' && document.body.classList.contains('stage')){full.click();return}
   const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming',d:'#distance'}[e.key.toLowerCase()]
   if(hot && !e.repeat){e.preventDefault();$(hot).click();return}
+  // O botão desabilitado no limite também segura o atalho.
+  const zoomKey={'-':'#less','_':'#less','=':'#more','+':'#more'}[e.key]
+  if(zoomKey){e.preventDefault();$(zoomKey).click();return}
   if(e.key==='/'){e.preventDefault();browse.open();return}
   if(e.key===' ' && e.target.matches('button:focus-visible')) return
   if([' ','ArrowRight','ArrowLeft','PageUp','PageDown'].includes(e.key)){
@@ -501,6 +521,7 @@ full.onclick=async()=>{
   try{await document.documentElement.requestFullscreen()}catch{}
 }
 function far(active){
+  marker=null
   distance=active
   document.body.classList.toggle('distance',active)
   $('#distance').ariaPressed=String(active)

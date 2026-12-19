@@ -231,7 +231,7 @@ footer{height:clamp(64px,10vh,92px)}
 #voiceError{color:var(--alert)}
 #startVoice{background:var(--gold);color:var(--on-gold);font-weight:600}
 /* Só cresce para os lados: acima e abaixo cobriria o acorde vizinho. */
-.line.singing{background:var(--mark);box-shadow:4px 0 var(--mark),-4px 0 var(--mark),-10px 0 var(--gold)}
+.line:is(.singing,.marked){background:var(--mark);box-shadow:4px 0 var(--mark),-4px 0 var(--mark),-10px 0 var(--gold)}
 .line.singing [data-chord]:is(:hover,:focus-visible){background:none}
 main{position:relative;overflow:clip;overflow-clip-margin:10px}
 .column.outgoing{position:absolute;top:0;pointer-events:none}
