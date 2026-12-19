@@ -75,6 +75,15 @@ test('tensões, suspensões e alterações do luau mantêm seus intervalos',()=>
   }
 })
 
+test('acordes grandes oferecem primeiro a forma fácil e avisam a nota omitida',()=>{
+  const [easy]=positions('D7M(9)')
+  assert.deepEqual(easy.frets,[-1,-1,0,2,2,0])
+  assert.equal(easy.omitted,'3ª')
+  // Tríades, tétrades e a sétima menor não perdem a terça.
+  for(const chord of ['D','D7M','Dm7','D9'])assert.deepEqual(tones(chord).optional,[],chord)
+  assert.deepEqual(tones('D7(9)').optional.map(o=>o.label),['5ª'])
+})
+
 test('diagramas soam as notas da cifra com o baixo correto e até quatro dedos',()=>{
   const path=new URL('./cifras/',import.meta.url)
   const files=existsSync(path)?readdirSync(path).filter(name=>name.endsWith('.txt')):[]
@@ -93,10 +102,14 @@ test('diagramas soam as notas da cifra com o baixo correto e até quatro dedos',
       const c=transpose(name,delta)
       const list=positions(c)
       assert(list.length>=2,c)
-      for(const {frets,fingers,barre} of list){
+      assert(list.some(s=>!s.omitted),c)
+      for(const {frets,fingers,barre,omitted} of list){
         const pitches=frets.flatMap((f,i)=>f<0?[]:[f+tuning[i]])
         assert.equal(Math.min(...pitches)%12,(spec.bass+delta)%12,c)
-        assert.deepEqual(new Set(pitches.map(n=>n%12)),new Set([...spec.notes].map(n=>(n+delta)%12)),c)
+        const missing=tones(c).optional.find(o=>o.label===omitted)?.note
+        assert.equal(missing!==undefined,!!omitted,c)
+        assert.deepEqual(new Set(pitches.map(n=>n%12)),
+          new Set([...spec.notes].map(n=>(n+delta)%12).filter(n=>n!==missing)),c)
         assert(Math.max(...fingers)<=4,c)
         frets.forEach((f,i)=>assert.equal(f>0,!!fingers[i],c))
         if(barre)assert(frets.slice(barre.from,barre.to+1).every(n=>n>=barre.fret),c)

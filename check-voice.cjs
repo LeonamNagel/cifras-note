@@ -40,11 +40,15 @@ function setup(early){
   const nouns='praia canoa estrela casa areia garoa cidade estrada janela varanda montanha madeira'.split(' ')
   const verbs='encontrei desenhei guardei procurei visitei pintei abracei imaginei'.split(' ')
   const raw=nouns.map(n=>'[Verso]\n'+verbs.map(v=>early?'[G]'+v+' '+n+' de manhã':'[G]Eu '+v+' a '+n).join('\n')).join('\n\n')
+  const chorus='[Refrão]\n'+['A lua clareou o quintal','Meu cavalo correu pela serra','Ninguém escutou o trovão',
+    'Deixei a lanterna acesa','Voltei cantando sozinho','O rio levou minha pressa'].map(v=>'[G]'+v).join('\n')
   const id='ensaio'
   // Mesma letra, título diferente. Um resultado atrasado da primeira
   // música também seria uma evidência convincente para a segunda.
   localStorage.setItem('cifras:library',JSON.stringify([{id,name:'Ensaio',raw},
-    {id:'outra',name:'Outra gravação',raw}]))
+    {id:'outra',name:'Outra gravação',raw},
+    // O primeiro trecho volta igual no fim, como um refrão.
+    {id:'coro',name:'Coro repetido',raw:chorus+'\n\n'+raw+'\n\n'+chorus}]))
   localStorage.setItem('cifras:session',JSON.stringify({id,position:'0-0'}))
 }
 
@@ -182,6 +186,50 @@ async function continuous(p){
   }
 }
 
+async function choir(p){
+  // Um salto errado se desfaz quando dois versos seguidos só cabem na origem.
+  await first(p).click()
+  const far=[rows(p,1).nth(0),rows(p,1).nth(2)]
+  for(const line of far)await sing(p,await verse(line))
+  await expectLine(p,await anchor(far[1]),1)
+  for(const i of [1,2])await sing(p,await verse(rows(p,0).nth(i)))
+  await expectLine(p,await anchor(rows(p,0).nth(2)),0)
+}
+
+async function lateSinger(p){
+  // Uma voz atrasada repete versos que já passaram. A cópia deles no fim
+  // da música não pode puxar o destaque.
+  await p.keyboard.press('/')
+  await p.fill('#query','Coro repetido')
+  await p.keyboard.press('Enter')
+  assert.match(await p.title(),/^Coro repetido/)
+  await p.waitForFunction(()=>!engines.at(-1).aborted)
+  await rows(p,0).nth(3).click()
+  const spot=await anchor(rows(p,0).nth(3))
+  for(const i of [1,2,1,2])await sing(p,await verse(rows(p,0).nth(i)))
+  await expectLine(p,spot,0)
+  await sing(p,await verse(rows(p,0).nth(4)))
+  await expectLine(p,await anchor(rows(p,0).nth(4)),0)
+}
+
+// Com violão ao fundo, a parcial aberta antes do clique pode nunca fechar.
+async function openPartial(p){
+  const lines=rows(p,0)
+  let text=await verse(lines.nth(1))
+  await sing(p,text,false)
+  await lines.nth(2).click()
+  const id=await anchor(lines.nth(2))
+  await sing(p,text+' '+await verse(lines.nth(4)),false)
+  await expectLine(p,id,0)
+  text+=' '+await verse(lines.nth(4))
+  await p.waitForTimeout(1600)
+  for(const i of [3,4]){
+    text+=' '+await verse(lines.nth(i))
+    await sing(p,text,false)
+    await expectLine(p,await anchor(lines.nth(i)),0)
+  }
+}
+
 async function manual(p){
   await p.keyboard.press('ArrowRight')
   const start=await anchor(first(p))
@@ -311,7 +359,7 @@ async function turn(p,n,motion,durationMs){
         visible:!!rect&&rect.height>0&&rect.top>=0&&rect.bottom<=innerHeight&&rect.left>=0&&rect.right<=innerWidth,
         motions:Math.max(...motions),same:active===line})
       if(samples.length===1)for(let i=0;i<8;i++)sing(heard,false)
-    }while((main.getAnimations({subtree:true}).length||samples.length<3)&&frame-start<1500)
+    }while(([...main.children].some(col=>col.getAnimations().length)||samples.length<3)&&frame-start<1500)
     sing(heard)
     return {samples,updating,id:line.dataset.anchor,duration}
   },{ids,n})
@@ -345,7 +393,7 @@ async function turn(p,n,motion,durationMs){
   try{
     for(const [name,fn,size=desktop,motion='reduce'] of [
       ['confirmar a entrada na versão A',forecast],['avanço e retomada por clique',forward],['ruído e versos omitidos',noisy],['centralizar',center],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
-      ['parcial contínua com ruído',continuous],['retomada',resume],['rodapé',p=>turn(p,1,'reduce'),portrait],
+      ['parcial contínua com ruído',continuous],['clique durante parcial aberta',openPartial],['volta após salto errado',choir],['voz atrasada no coro',lateSinger],['retomada',resume],['rodapé',p=>turn(p,1,'reduce'),portrait],
       ['duas colunas',p=>turn(p,2,'no-preference'),landscape,'no-preference'],
       ['três colunas',p=>turn(p,3,'no-preference'),desktop,'no-preference'],
       ['animação de 160 ms',p=>turn(p,3,'no-preference',160),desktop,'no-preference'],

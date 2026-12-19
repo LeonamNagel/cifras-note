@@ -4,9 +4,66 @@ const escape=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAl
 function chordAttr(chord){
   return ' data-chord="'+chord+'" role="button" tabindex="0" aria-label="Ver acorde '+chord+'"'
 }
+// Divida a sequência em ciclos. Cada volta repetida vale um só trecho com a
+// contagem, então "G D C G D C G" vira G D C 2× e G. Nenhum acorde se perde.
+export function cycles(chords){
+  const cost=[0],from=[]
+  for(let end=1;end<=chords.length;end++){
+    cost[end]=cost[end-1]+1
+    from[end]={size:1,times:1}
+    for(let size=1;size*2<=end;size++){
+      let times=1
+      while((times+1)*size<=end && chords.slice(end-size,end)
+        .every((chord,i)=>chord===chords[end-(times+1)*size+i])){
+        times++
+        const total=cost[end-times*size]+size+1
+        // Uma volta curta demais confunde mais do que economiza.
+        if(size*times>=4 && total<cost[end]){cost[end]=total;from[end]={size,times}}
+      }
+    }
+  }
+  const parts=[]
+  for(let end=chords.length;end>0;){
+    const {size,times}=from[end]
+    const part={chords:chords.slice(end-size,end),times}
+    if(times===1 && parts[0]?.times===1)parts[0].chords.unshift(...part.chords)
+    else parts.unshift(part)
+    end-=size*times
+  }
+  return parts
+}
 export function progression(text){
   if(!text)return ''
-  return '<div class="chords">'+text.trim().split(/\s+/).map(c=>isChord(c)?'<span'+chordAttr(c)+'>'+c+'</span>':escape(c)).join(' <i>→</i>')+'</div>'
+  const chords=text.trim().split(/\s+/)
+  const parts=chords.length<6 ? [{chords,times:1}] : cycles(chords)
+  const row=list=>list.map(c=>isChord(c)?'<span'+chordAttr(c)+'>'+c+'</span>':escape(c)).join(' <i>→</i>')
+  return '<div class="chords">'+parts.map(({chords,times})=>{
+    if(times===1)return row(chords)
+    const group=parts.length>1 && chords.length>1
+    return (group?'<i>(</i>':'')+row(chords)+(group?'<i>)</i>':'')+
+      ' <b class="times" data-size="'+chords.length+'" data-times="'+times+'">'+times+'×</b>'
+  }).join(' <i>→</i>')+'</div>'
+}
+// Linhas seguidas só de acordes contam como uma sequência, para achar as
+// voltas que a fonte espalhou em várias linhas.
+function rowsOf(section){
+  const rows=[]
+  let run=section.chords?[section.chords]:[]
+  const flush=()=>{
+    const all=run.join(' ').trim().split(/\s+/)
+    const short=run.length>1 && cycles(all).some(part=>part.times>1)
+    rows.push(...(short?[all.join(' ')]:run).map(progression))
+    run=[]
+  }
+  for(const line of section.lines){
+    if(line.split(/\s+/).every(isChord))run.push(line)
+    else{
+      flush()
+      rows.push(lyric(line))
+    }
+  }
+  flush()
+  return rows
 }
 function lyric(text){
   if(text.split(/\s+/).every(isChord)) return progression(text)
@@ -46,8 +103,7 @@ function sectionBlock(section,index){
     return el
   }
   const anonymous=/^Estrofe \d+$/.test(title) && !times
-  el.innerHTML=(anonymous?'':'<h3><span>'+String(index+1).padStart(2,'0')+'</span>'+escape(title)+repeat+'</h3>')+progression(chords)
-  for(const line of lines)el.insertAdjacentHTML('beforeend',lyric(line))
+  el.innerHTML=(anonymous?'':'<h3><span>'+String(index+1).padStart(2,'0')+'</span>'+escape(title)+repeat+'</h3>')+rowsOf(section).join('')
   if(note)el.insertAdjacentHTML('beforeend','<div class="note">'+escape(note)+'</div>')
   if(exception)el.insertAdjacentHTML('beforeend','<div class="exception">'+escape(exception)+'</div>')
   return el

@@ -3,7 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cifras Note</title>
-<meta name="theme-color" content="#121416">
+<meta name="theme-color" content="#161719">
+<script src="theme.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
@@ -12,6 +13,7 @@
 <link rel="stylesheet" href="historico.css">
 <link rel="stylesheet" href="library.css">
 <link rel="stylesheet" href="guitar.css">
+<link rel="stylesheet" href="guia.css">
 <header>
   <strong><svg viewBox="0 0 40 42"><path fill="currentColor" stroke="none" d="M2 11C4 -2 36 -2 38 11Q40 24 24 39Q20 43 16 39Q0 24 2 11"/><path stroke="#161616" stroke-width="3" d="M11 16v4m6-10v16m6-13v10m6-8v5"/></svg>Cifras<span>Note</span></strong>
   <button class="picker" id="songs" aria-haspopup="dialog" aria-keyshortcuts="/" title="Buscar música (/)"><img src="praia.svg" alt=""><b id="title">Abrindo repertório…</b><i data-icon="search"></i></button>
@@ -25,6 +27,7 @@
     <span aria-live="polite">Voz</span>
   </button>
   <button id="luau" title="Modo Luau" aria-label="Modo Luau"><i data-icon="moon"></i><span>Luau</span></button>
+  <button id="theme" aria-label="Usar tema claro" title="Usar tema claro"></button>
   <button id="full" aria-label="Modo palco" title="Modo palco (F)" data-icon="full"></button>
   <button id="tools" aria-label="Mais opções" title="Importar, ajustes e backup" data-icon="more"></button>
 </header>
@@ -35,6 +38,7 @@
   <button id="stopBeat" hidden></button>
   <button id="endLoop" hidden>Sair do trecho</button>
   <button id="upcoming" hidden></button>
+  <button id="stageTheme" aria-label="Usar tema claro" title="Usar tema claro"></button>
   <button id="stageVoice" hidden aria-label="Desligar microfone" title="Desligar microfone" data-icon="sound"></button>
   <button id="reveal" hidden data-icon="down" aria-label="Mostrar controles"></button>
 </div>
@@ -60,7 +64,7 @@
     <label class="auto"><input id="autoTurn" type="checkbox" checked> Antecipar a próxima coluna</label>
     <p>Em três colunas, o verso cantado fica no meio sempre que possível. Em uma coluna, a última frase acompanha a virada.</p>
     <p>Experimental · O violão e outras vozes podem confundir o reconhecimento. Toque na letra para retomar dali. Voltar uma vez reinicia a página. Duas vezes rápido volta à anterior.</p>
-    <p>O modo online funciona sem baixar nada. O navegador pode enviar áudio para transcrição. O Cifras Note não salva áudio nem transcrições.</p>
+    <p>O modo online funciona sem baixar nada. O navegador pode enviar áudio para transcrição. O Cifras Note só salva áudio e transcrições se você tocar no botão de gravar.</p>
   </div>
   <div class="actions"><button id="cancelVoice">Fechar</button><button id="startVoice">Ativar microfone</button></div>
 </dialog>

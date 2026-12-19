@@ -128,7 +128,8 @@ export const lote = {
     {"slug":"gabriel-pensador/cachimbo-da-paz","name":"Cachimbo da Paz","artist":"Gabriel O Pensador","key":"C"},
     {"slug":"gabriel-pensador/2345meia78","name":"2345meia78","artist":"Gabriel O Pensador","key":"F"},
     {"slug":"gabriel-pensador/palavras-repetidas","name":"Palavras Repetidas","artist":"Gabriel O Pensador","key":"G"},
-    {"slug":"gabriel-pensador/astronauta","name":"Astronauta","artist":"Gabriel O Pensador","key":"D"}
+    {"slug":"gabriel-pensador/astronauta","name":"Astronauta","artist":"Gabriel O Pensador","key":"D"},
+    {"slug":"ponto-de-equilibrio/mais-amor","name":"Mais Amor","artist":"Ponto De Equilibrio","key":"A"}
   ],
   "alternatives": {
     "dazaranha/vagabundo-confesso/simplificada": {"key":"C"},

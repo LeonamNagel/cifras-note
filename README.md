@@ -3,13 +3,17 @@
 Abra [o leitor local](http://127.0.0.1:4184/). Reutilize a porta 4184 para todas as atualizações. Só inicie o servidor se estiver parado, na pasta do projeto
 
 ```sh
-python3 -m http.server 4184 --bind 127.0.0.1
+python3 servir.py
 ```
+
+No Mac, dois cliques em `abrir.command` ligam o servidor e abrem o Chrome. Deixe a janela do Terminal aberta enquanto usar.
 
 O app usa HTML, CSS e módulos JS. Os TXT ficam fora do Git. Sem eles, a instalação abre os guias com trechos e aceita importações por texto ou arquivo. O endereço local vale apenas no próprio aparelho.
 
 ## Da primeira música à última
 
+- Em local escuro, toque no sol do cabeçalho, ou da barra de seções no Palco, para usar o tema claro. A lua volta ao escuro. A escolha fica salva.
+- Com a voz ligada, os versos já cantados ficam mais apagados. Na virada, a coluna desliza e o ponto de entrada pisca. Acordes que se repetem aparecem uma vez com a contagem, como **Em → G 4×**.
 - Pressione **/** e procure uma música. **Enter** abre, **Shift + Enter** coloca na fila. Marque a estrela para recuperar a música depois.
 - Clique em **Principal** para consultar a fonte ou escolher outro arranjo. **Tom** muda semitons e capotraste por versão. A forma é a posição na mão. O tom real é o resultado que se ouve. Confira avisos de afinação diferente.
 - Passe o mouse ou toque no acorde. Compare as posições, veja a pestana, o baixo e os dedos e marque para estudar. A estimativa de facilidade considera as posições sugeridas. A convenção aqui usa 9 como nona adicionada e 7(9) com a sétima. Confira notações ambíguas com a fonte.
@@ -108,15 +112,19 @@ Clique no nome da música ou pressione `/`. Busque por título, artista, uma com
 
 ## Acompanhar por voz (experimental)
 
-No Chrome, abra a cifra completa e clique em **Voz** ou pressione **Shift**. Se o Chrome pedir, permita o uso do microfone. Cante a partir da página atual. O destaque acompanha as palavras em português do Brasil, sem impor andamento. O reconhecimento pode falhar com notas longas, ruído, violão ou várias pessoas cantando.
+No Chrome, abra a cifra completa e clique em **Voz** ou pressione **Shift**. Se o Chrome pedir, permita o uso do microfone. Cante a partir da página atual. O destaque acompanha as palavras em português do Brasil, sem impor andamento. Versos em inglês também são comparados pelo som, com sotaque brasileiro. Assim, *tu gueda* vale por *together*. O reconhecimento pode falhar com notas longas, ruído, violão ou várias pessoas cantando.
 
 A opção **Antecipar a próxima coluna** vem marcada. Em três colunas, o verso reconhecido ou selecionado fica no meio, com o trecho anterior à esquerda e o próximo à direita. A primeira e a última coluna da música permanecem nas extremidades. Em duas colunas, o leitor antecipa a virada ao reconhecer com segurança um dos dois últimos versos da segunda coluna. O destaque permanece no verso atual. Em uma coluna, a última frase cantada fica no rodapé até o reconhecimento do próximo trecho. A prévia mostra o que vem depois das colunas visíveis.
 
 Com o microfone ligado, clique ou toque em um verso para acompanhar dali em diante, inclusive para repetir um trecho. Use a seta esquerda, o botão de voltar ou um toque à esquerda fora dos versos para recomeçar na primeira linha cantada da tela. Duas vezes em até 450 ms voltam à tela anterior. Um clique na letra cancela a contagem. Com a antecipação ativa, cada tela recua uma coluna. Sem microfone, voltar continua recuando uma página de imediato. Desmarque a opção antes de ativar o microfone para manter as viradas manuais por página. Toque no microfone para parar. Trocar de música mantém a escuta e reinicia o acompanhamento na nova cifra. Shift sozinho liga ou desliga a voz. A preferência de antecipação fica salva no navegador. Para mudá-la, use **… → Configurar voz**. Ocultar a aba, configurar a voz ou abrir a importação encerra a escuta. Recarregar a página deixa o microfone desligado.
 
+Com várias pessoas cantando, o leitor prefere os versos próximos. Se alguém canta atrasado, o destaque fica onde está. Depois de um salto, volta ao trecho anterior se dois versos seguidos só fizerem sentido lá.
+
+Para analisar uma roda de verdade, toque no círculo discreto à direita da barra de seções, presente também no Palco. Ele liga a voz e grava o som do microfone, o texto reconhecido, a posição e os seus toques. Se o destaque errar, toque no verso certo ou use as setas. Toque de novo para parar e baixar um único arquivo `roda-….json` em Downloads. Enquanto grava, o tempo aparece em vermelho. O arquivo contém a voz de quem está por perto: avise a roda e não o coloque no Git.
+
 O leitor usa a versão A, escolhida após o teste de canto com violão. O [laboratório de voz](laboratorio-voz.md) explica as decisões e como reproduzir os testes.
 
-O serviço de fala do navegador pode usar a internet e enviar áudio para transcrição. O app mantém apenas algumas palavras recentes em memória durante a escuta. Não grava áudio nem salva as transcrições.
+O serviço de fala do navegador pode usar a internet e enviar áudio para transcrição. Fora da gravação iniciada por você, o app mantém apenas algumas palavras recentes em memória durante a escuta. Não grava áudio nem salva as transcrições por conta própria.
 
 ## Afinador
 

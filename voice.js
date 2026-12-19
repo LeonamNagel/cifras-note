@@ -1,4 +1,4 @@
-import {createMatcher,createRecovery} from './match.js'
+import {createMatcher,createRecovery,createForeign,createCrowd} from './match.js'
 
 const $=selector=>document.querySelector(selector)
 const Recognition=window.SpeechRecognition || window.webkitSpeechRecognition
@@ -104,15 +104,14 @@ function localOptions(){
   }
 }
 
-export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=>{},toast=()=>{}}){
+export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=>{},toast=()=>{},log=()=>{},recording=()=>false}){
   const button=$('#voice'), dialog=$('#voiceDialog'), local=localOptions()
   let recognizer,timer,pages,page,rows=[],cursor=-1,auto=true
   let songKey,discard=-1,lastFinal='',finalAt=0
   let recent='',firstResult=0,pending=[],ignored=[]
-  let align,recover,kinds,proposal,lastMove=0,lastWord=0,interval=0
-  if(window.location?.hash==='#voz')window.diagnosticoVoz=()=>({
-    modelo:'A',pagina:page,confirmado:cursor,proposto:proposal?.index,intervaloMs:interval
-  })
+  let seekAt=-Infinity,held=new Map(),consumed=null
+  let shadow=null,advanced=null
+  let align,recover,foreign,crowd,kinds,proposal,lastMove=0,lastWord=0,interval=0
   function status(text){
     button.querySelector('span').textContent=text
     button.ariaPressed=String(!!recognizer)
@@ -134,7 +133,12 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     const changed=key!==songKey
     const anchor=!changed && list!==pages && rows[cursor]?.el.dataset.anchor
     songKey=key
-    if(list===pages && pending.length)discard=firstResult+pending.length-1
+    if(list===pages && pending.length){
+      discard=firstResult+pending.length-1
+      seekAt=performance.now()
+      held=new Map(pending.map((tokens,i)=>[firstResult+i,tokens.length]))
+    }
+    consumed=shadow=advanced=null
     clear()
     startPhrase()
     if(pages!==list){
@@ -144,8 +148,11 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       const lines=rows.map(row=>row.text)
       align=createMatcher(lines)
       recover=createRecovery(lines)
+      foreign=createForeign(lines)
+      crowd=createCrowd(lines)
     }
     page=index
+    describe()
     if(recognizer && changed){
       const previous=recognizer
       recognizer=null
@@ -156,6 +163,10 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       const target=rows.findIndex(row=>row.el.dataset.anchor===anchor && row.visible.has(page))
       if(target>=0)highlight(target)
     }
+  }
+  function describe(){
+    log('musica',{chave:songKey,pagina:page,antecipar:auto,confirmado:cursor,
+      versos:rows.map(row=>[row.el.dataset.anchor,row.text,[...row.visible]])})
   }
   function highlight(index){
     clear()
@@ -181,12 +192,14 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     clearCarry()
     follow(pages,index)
     highlight(target)
+    log(el?'toque':'voltar',{verso:target,pagina:index})
     if(el && auto && pages[page].columns.length===3)center(rows[target])
     return true
   }
   function stop(){
     clearTimeout(timer)
     const current=recognizer
+    if(current)log('voz desligada')
     recognizer=null
     pending=[]
     startPhrase()
@@ -209,7 +222,34 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     stop()
     toast(errors[code] || 'Escuta encerrada. Use o toque ou as setas.')
   }
-  function track(text,fresh,final,confidence,now){
+  // Depois de um salto, continue conferindo o trecho de onde saiu. Se os
+  // versos seguintes só fizerem sentido lá, o salto foi engano: volte.
+  function returned(fresh,confidence,now){
+    if(now-shadow.since>40000 || shadow.index>=cursor){shadow=null;return false}
+    const near=align(shadow.index,fresh,{first:0,last:Math.min(shadow.index+4+Math.floor((now-shadow.since)/4000),cursor-1),kinds,confidence})
+    const here=align(cursor,fresh,{first:0,last:Math.min(cursor+3,rows.length-1),kinds,confidence})
+    if(here?.certain && !near){
+      if(here.index>cursor && --shadow.votes<-1)shadow=null
+      return false
+    }
+    if(!near?.certain || near.index===shadow.index)return false
+    shadow.index=near.index
+    if(here)return false
+    shadow.votes=Math.max(shadow.votes,0)+1
+    if(shadow.votes<2)return false
+    shadow=proposal=null
+    lastMove=now
+    clearCarry()
+    const row=rows[near.index]
+    highlight(near.index)
+    if(auto && pages[page].columns.length===3)center(row)
+    else if(!row.visible.has(page)){
+      page=[...row.visible.keys()][0]
+      jump(page)
+    }
+    return true
+  }
+  function track(text,fresh,final,confidence,now,origin){
     const first=rows.findIndex(row=>row.visible.has(page))
     const last=rows.findLastIndex(row=>row.visible.has(page))
     if(first<0)return
@@ -221,7 +261,10 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     // versos próximos mesmo com ruído no fim, sem autorizar saltos longos.
     if(!final && !candidate && cursor>=0 && (!confidence || confidence>=.45)){
       const lastNear=Math.min(limit,cursor+3)
-      const local=recover(cursor,text,fresh,lastNear)
+      // Versos gêmeos adiante empatam no comparador e prendiam a parcial.
+      // A busca escolhe o mais próximo, até o limite dos saltos sem confirmação.
+      const local=recover(cursor,text,fresh,lastNear) ||
+        fresh.trim().split(/\s+/).length>2 && recover(cursor,text,fresh,Math.min(limit,cursor+5))
       if(local?.certain)candidate=local
       else{
         // Preserve o contexto se uma resposta curta repete o fim do verso.
@@ -234,8 +277,29 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       const local=recover(cursor,text,fresh,limit)
       if(local && (!candidate || local.index<=candidate.index))candidate=local
     }
+    // A mesma fala não pode avançar dois versos iguais em inglês.
+    const spoken=fresh.trim().split(/\s+/)
+    const used=consumed?.origin===origin?consumed.count:0
+    const pronounced=foreign(cursor,spoken.slice(used).join(' '),limit)
+    if(pronounced && (!candidate || candidate.index<=cursor || pronounced.index<=candidate.index || !candidate.certain))candidate=pronounced
+    else if(used>=spoken.length && candidate?.index>cursor)return
+    if(!candidate || candidate.index===cursor && !candidate.certain){
+      // Na fala aberta, cada palavra serve para um único avanço.
+      const from=advanced?.origin===origin?advanced.count:0
+      candidate=crowd(cursor,spoken.slice(from).join(' '),limit) || candidate
+    }
+    if(shadow && returned(fresh,confidence,now))return
     // Um ruído entre duas pistas não apaga a primeira.
     if(!candidate)return
+    // Em coro, quem canta atrasado ou adiantado emenda dois versos e o texto
+    // pode lembrar um refrão distante. Se o trecho próximo explica a fala, fique nele.
+    if(cursor>=0 && candidate.index>cursor+3){
+      const local=align(cursor,fresh,{first,last:Math.min(limit,cursor+3),kinds,confidence,rapid})
+      if(local?.certain)candidate=local
+      // Quem canta atrasado repete um verso que já passou, e não a cópia
+      // dele adiante. Nesse caso, mantenha a posição.
+      else if(align(Math.max(0,cursor-4),fresh,{first:0,last:cursor,kinds,confidence})){proposal=null;return}
+    }
     const {index,certain}=candidate
     const row=rows[index]
     const visible=row.visible.has(page)
@@ -256,6 +320,10 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       if(index===cursor+1 && lastMove && elapsed>450 && elapsed<9000)
         interval=interval ? interval*.7+elapsed*.3 : elapsed
       lastMove=now
+      advanced={origin,count:spoken.length}
+      // Saltos seguidos guardam a primeira origem, que ainda é a última certa.
+      if(cursor>=0 && index-cursor>2 && auto && jump && !shadow)shadow={index:cursor,votes:0,since:now}
+      if(candidate===pronounced)consumed={origin,count:spoken.length}
       clearCarry()
       if(!visible && !three){
         const destinations=[...row.visible.keys()]
@@ -282,6 +350,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     let engine
     try{engine=new Recognition()}catch{return fail('audio-capture')}
     recognizer=engine
+    log('escuta',{})
     status('Iniciando…')
     engine.lang='pt-BR'
     if(local.enabled()){
@@ -291,6 +360,8 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     }
     engine.continuous=true
     engine.interimResults=true
+    // As hipóteses alternativas só servem para a gravação.
+    if(recording())engine.maxAlternatives=5
     let started=false
     firstResult=0
     discard=-1
@@ -307,18 +378,26 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       if(lastWord && now-lastWord>10000)startPhrase()
       const results=Array.from(event.results).slice(firstResult)
       if(!results.length)return
+      log('fala',{base:firstResult,antes:cursor,resultados:results.map(r=>({final:r.isFinal,
+        opcoes:Array.from(r,o=>[o.transcript,Number(o.confidence.toFixed(2))])}))})
+      const origin=firstResult
       pending=[]
       const parts=[recent]
       for(const [i,result] of results.entries()){
         const tokens=result[0].transcript.trim().split(/\s+/)
         // Uma parcial iniciada antes da correção pode voltar inteiramente reescrita.
-        if(firstResult+pending.length<=discard){
+        // Depois da demora normal do serviço, aproveite só as palavras novas.
+        // Com ruído contínuo, essa parcial pode durar o resto da música.
+        const position=firstResult+pending.length
+        const stale=position<=discard
+        if(stale && now-seekAt<1500){
+          held.set(position,tokens.length)
           if(result.isFinal)firstResult++
           else pending.push(tokens)
           continue
         }
-        const old=ignored[i] || []
-        let skip=0
+        const old=stale ? [] : ignored[i] || []
+        let skip=stale ? held.get(position) || 0 : 0
         while(skip<old.length && old[skip]===tokens[skip])skip++
         const fresh=tokens.slice(skip).join(' ')
         // O serviço às vezes reenvia o mesmo verso logo após a virada.
@@ -342,10 +421,12 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       if(!parts.slice(1).some(Boolean))return
       lastWord=now
       const last=results.at(-1)
-      track(parts.join(' ').trim(),parts.slice(1).join(' '),last.isFinal,last[0].confidence,now)
+      track(parts.join(' ').trim(),parts.slice(1).join(' '),last.isFinal,last[0].confidence,now,origin)
+      log('posicao',{verso:cursor,pagina:page})
     }
     engine.onerror=event=>{
       if(recognizer!==engine)return
+      log('erro',{codigo:event.error})
       if(event.error==='no-speech'){startPhrase();return}
       fail(local.enabled() && event.error==='service-not-allowed'?'local':event.error)
     }
@@ -402,5 +483,15 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   })
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
   window.addEventListener('pagehide',stop)
-  return {stop,follow,seek}
+  // A gravação começa com a posição atual e uma escuta nova.
+  function begin(){
+    describe()
+    if(!recognizer)return toggle()
+    const previous=recognizer
+    recognizer=null
+    clearTimeout(timer)
+    previous.abort()
+    listen()
+  }
+  return {stop,follow,seek,begin}
 }

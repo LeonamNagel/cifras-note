@@ -1,7 +1,7 @@
-const shell='cifras-shell-v1'
+const shell='cifras-shell-v2'
 const resources=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','praia.svg',
-  'style.css','library.css','guitar.css','app.js','catalog.js','alternatives.js','parser.js','songs.js',
-  'repertorio.js','luau-catalogo.js','layout.js','library.js','luau.js','voice.js','follower.js','match.js','quality.js','harmony.js','guitar.js','afinador.js','afinacao.js','afinador.css','historico.js','tocadas.js','historico.css','rehearsal.js','storage.js']
+  'style.css','library.css','guitar.css','guia.css','theme.js','app.js','catalog.js','alternatives.js','parser.js','songs.js',
+  'repertorio.js','luau-catalogo.js','layout.js','library.js','luau.js','voice.js','follower.js','match.js','quality.js','harmony.js','guitar.js','gravador.js','afinador.js','afinacao.js','afinador.css','historico.js','tocadas.js','historico.css','rehearsal.js','storage.js']
 const paths=new Set(resources.map(file=>new URL(file,self.registration.scope).href))
 self.addEventListener('install',event=>event.waitUntil(caches.open(shell).then(c=>c.addAll(resources))))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

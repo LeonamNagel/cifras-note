@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createMatcher,createSearch,createRecovery,match,words} from './match.js'
+import {createMatcher,createSearch,createRecovery,createForeign,createCrowd,match,words} from './match.js'
 
 // Frases próprias para testar o alinhamento sem microfone, rede nem acervo.
 const lines=[
@@ -133,4 +133,30 @@ test('recupera o verso depois de falhas, sem reaproveitar o que já foi cantado'
   assert.equal(recover(0,'vento azul','vento azul',1),null)
   assert.equal(recover(3,'vento azul','vento azul'),null)
   assert.equal(recover(0,'vento','vento'),null)
+})
+
+test('entre versos gêmeos adiante, recupera o mais próximo',()=>{
+  const twins=['Minha estrada só meu avô sabe contar','Minha estrada só meu avô minha estrada']
+  const recover=createRecovery(['Subi a serra','Yeah','Yeah','Yeah',...twins,'Yeah',...twins])
+  const heard='uéu minha estrada só meu avô'
+  assert.deepEqual(recover(0,heard,heard,5),{index:4,certain:true})
+})
+
+test('reconhece inglês cantado com sotaque brasileiro só nos próximos versos',()=>{
+  const foreign=createForeign(['Subi a serra','Together','Canta a lua pela rua','Highway','Everything is all right','Together'])
+  for(const heard of ['together','tu gueda','tugueder','frio chorei tu gueda'])assert.equal(foreign(0,heard)?.index,1,heard)
+  for(const heard of ['raiuei','rai way','high way'])assert.equal(foreign(2,heard)?.index,3,heard)
+  assert.equal(foreign(3,'evritim is ou rait')?.index,4)
+  for(const heard of ['','canta a lua','cadê a cerveja','vamos afinar agora'])assert.equal(foreign(0,heard),null,heard)
+  assert.equal(foreign(1,'tu gueda'),null)
+  assert.equal(foreign(-1,'together'),null)
+})
+
+test('vozes entrelaçadas avançam só com palavras novas dos próximos versos',()=>{
+  const crowd=createCrowd(lines)
+  assert.equal(crowd(0,'canta rasga pela noite lua rua')?.index,1)
+  assert.equal(crowd(1,'deixo lua silêncio casa pela')?.index,2)
+  for(const heard of ['','rasga a noite sem estrelas','canta','cadê a cerveja','meu caminho passa longe'])
+    assert.equal(crowd(0,heard),null,heard)
+  assert.equal(crowd(-1,lines[1]),null)
 })

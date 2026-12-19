@@ -32,3 +32,16 @@ test('backup inválido não altera os favoritos e a união preserva a ordem loca
   restore(data,storage)
   assert.deepEqual(JSON.parse(store.get('cifras:favorites')),['a','b'])
 })
+
+test('backup feito no meio de um verso dividido restaura a sessão',()=>{
+  const store=new Map()
+  const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}
+  const backup=position=>({format:'cifras-note-1',entries:{'cifras:session':{id:'artista/musica',position},'cifras:favorites':['a']}})
+  for(const position of ['3-2','3-2-1']){
+    store.clear()
+    restore(backup(position),storage)
+    assert.equal(JSON.parse(store.get('cifras:session')).position,position)
+    assert.deepEqual(JSON.parse(store.get('cifras:favorites')),['a'])
+  }
+  for(const position of ['3','3-2-','3-2-1-0'])assert.throws(()=>restore(backup(position),storage))
+})

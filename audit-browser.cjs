@@ -75,9 +75,19 @@ function instrument(){
           const copy=row.cloneNode(true)
           copy.querySelectorAll('b[data-chord]').forEach(e=>e.replaceWith('['+e.textContent+']'))
           copy.querySelectorAll('i').forEach(e=>e.remove())
+          // Uma volta resumida vale todas as suas repetições.
+          for(const e of copy.querySelectorAll('.times')){
+            const lap=[...copy.querySelectorAll('[data-chord]')].filter(c=>c.compareDocumentPosition(e)&4).slice(-e.dataset.size)
+            e.replaceWith((' '+lap.map(c=>c.textContent).join(' ')).repeat(e.dataset.times-1))
+          }
           actual[sec]=spaced((actual[sec]||'')+' '+copy.textContent)
           const chords=[]
-          for(const e of row.querySelectorAll('[data-chord]')){
+          for(const e of row.querySelectorAll('[data-chord],.times')){
+            if(e.matches('.times')){
+              const lap=sequence.slice(-e.dataset.size)
+              for(let i=1;i<e.dataset.times;i++)sequence.push(...lap)
+              continue
+            }
             sequence.push(e.dataset.chord)
             range.selectNodeContents(e)
             const r=range.getBoundingClientRect()

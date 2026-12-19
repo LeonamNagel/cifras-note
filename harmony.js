@@ -126,7 +126,15 @@ export function tones(chord){
   const notes=new Set(steps.map(n=>mod(pitch(root)+n)))
   const bass=pitch(low||root)
   notes.add(bass)
-  return {notes,bass,root:pitch(root)}
+  // Em acordes de cinco notas ou mais, o violonista costuma omitir a quinta
+  // justa. Na nona com sétima maior, a terça também pode sair (xx0220), pois
+  // a sétima maior já sugere o caráter. Baixo, sétima e tensões permanecem.
+  const optional=[]
+  if(steps.length>=5){
+    if(steps.includes(7))optional.push({note:mod(pitch(root)+7),label:'5ª'})
+    if([2,4,11].every(n=>steps.includes(n)))optional.push({note:mod(pitch(root)+4),label:'3ª'})
+  }
+  return {notes,bass,root:pitch(root),optional:optional.filter(o=>o.note!==bass)}
 }
 
 // Cordas da 6ª à 1ª. Os números das casas são relativos ao capotraste.
@@ -170,11 +178,32 @@ function fingersFor(frets){
 
 // Enumere somente cordas permitidas, com baixo exato e até cinco casas
 // consecutivas. Nunca descarte uma tensão para obter uma forma mais fácil.
+// Só as notas opcionais de tones() podem faltar, uma por vez e com aviso.
 export function positions(chord){
   if(known.has(chord))return known.get(chord)
   const spec=tones(chord)
   if(!spec)return []
-  const {notes,bass}=spec
+  const complete=voicings(chord,spec.notes,spec.bass)
+  const reduced=spec.optional.flatMap(({note,label})=>{
+    const notes=new Set([...spec.notes].filter(n=>n!==note))
+    // Entre formas de esforço parecido, prefira a que soa completa.
+    return voicings(chord,notes,spec.bass).map(s=>({...s,omitted:label,score:s.score+1.5}))
+  }).filter(s=>complete.every(c=>s.score<c.score))
+  const options=[...complete,...reduced].sort((a,b)=>a.score-b.score)
+  const result=[]
+  for(const shape of options){
+    if(!result.some(p=>Math.abs(p.first-shape.first)<2))result.push(shape)
+    if(result.length===3)break
+  }
+  for(const shape of options)if(result.length<3&&!result.includes(shape))result.push(shape)
+  // Mantenha sempre ao menos uma posição com todas as notas.
+  if(complete.length && result.every(s=>s.omitted))
+    result[result.length-1]=complete.reduce((a,b)=>b.score<a.score?b:a)
+  known.set(chord,result)
+  return result
+}
+
+function voicings(chord,notes,bass){
   const mask=[...notes].reduce((bits,n)=>bits|(1<<n),0)
   const frets=[]
   // Com seis classes de altura, todas as cordas são obrigatórias. Algumas
@@ -216,15 +245,7 @@ export function positions(chord){
     }
   }
   search(0,0,Infinity,0,0,notes.size)
-  options.sort((a,b)=>a.score-b.score)
-  const result=[]
-  for(const shape of options){
-    if(!result.some(p=>Math.abs(p.first-shape.first)<2))result.push(shape)
-    if(result.length===3)break
-  }
-  for(const shape of options)if(result.length<3&&!result.includes(shape))result.push(shape)
-  known.set(chord,result)
-  return result
+  return options
 }
 
 // Compare as mesmas mudanças de acorde em cada casa, sem alterar o som.
