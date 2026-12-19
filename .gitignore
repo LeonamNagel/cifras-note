@@ -5,3 +5,6 @@
 node_modules/
 .env
 .env.*
+
+# Gravações da roda, com a voz das pessoas
+roda-*.json

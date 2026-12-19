@@ -284,3 +284,95 @@ export function createRecovery(lines){
     return null
   }
 }
+
+// Inglês cantado com sotaque brasileiro. O reconhecedor em português devolve
+// o som com outra grafia, como "tu gueda" para together. Compare pronúncias
+// aproximadas, só nos próximos versos que tenham palavras em inglês.
+const english=new Map(Object.entries({
+  the:'de',you:'iu',your:'ior',and:'end',are:'ar',is:'is',my:'mai',by:'bai',bye:'bai',hi:'rai',
+  one:'uan',all:'ol',every:'evri',everything:'evritin',together:'tugeder',love:'lov',come:'kam',
+  gonna:'gona',wanna:'uana',really:'rili',give:'giv',up:'ap',power:'pauer',music:'miusik',
+  people:'pipou',boy:'boi',yeah:'ie',hello:'relou',good:'gud',say:'sei',high:'rai',her:'rer',
+  gone:'gon',done:'dan',cause:'kos',because:'bikos',tune:'tiun',be:'bi',he:'ri',she:'xi',we:'ui',
+  what:'uat',have:'rev',some:'sam',fun:'fan',now:'nau',with:'uid',that:'det',this:'dis',they:'dei',
+  i:'ai',know:'nou',want:'uant',dont:'dont',baby:'beibi',world:'uord',heart:'rart',girl:'guerl',
+  life:'laif',time:'taim',more:'mor',will:'uil',get:'guet',let:'let',on:'on',hey:'rei',got:'got',
+  of:'of',to:'tu',in:'in',it:'it',for:'for',fire:'faier',whoa:'uou',wow:'uau',reggae:'regue',legalize:'ligalais'
+}))
+// Estas grafias também existem em português e não identificam o idioma.
+const shared=new Set('i of in it on to for come some fire done gone tune dont'.split(' '))
+const foreignWord=word=>english.has(word) && !shared.has(word) ||
+  /w|th|sh|ck|ght|(?<!o)oo(?![ou])|ee(?!n)|[^aeiou]y|ay|ey/.test(word)
+const raw=text=>text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/['’]/g,'').match(/[a-z0-9]+/g) || []
+function pronounce(word){
+  if(english.has(word))return english.get(word)
+  if(!foreignWord(word))return word.replace(/^h/,'')
+  return word.replace(/ight/g,'ait').replace(/igh/g,'ai').replace(/th/g,'d').replace(/ck/g,'k')
+    .replace(/sh/g,'x').replace(/^wh|w/g,'u').replace(/ee|ea/g,'i').replace(/oo/g,'u').replace(/[ae]y/g,'ei')
+    .replace(/^h/,'r').replace(/y/g,'i').replace(/a([^aeiou])e$/,'ei$1').replace(/i([^aeiou])e$/,'ai$1')
+}
+// Junte pares que o sotaque e o reconhecedor confundem, como t e d.
+function phonemes(tokens){
+  return tokens.map(pronounce).join('').replace(/ch|sh/g,'x').replace(/lh/g,'li').replace(/nh/g,'ni').replace(/ph/g,'f')
+    .replace(/qu/g,'k').replace(/gu(?=[ei])/g,'k').replace(/c(?=[ei])/g,'s').replace(/[cgq]/g,'k').replace(/z|ss/g,'s')
+    .replace(/rr/g,'r').replace(/h/g,'').replace(/d/g,'t').replace(/b/g,'p').replace(/v/g,'f').replace(/j/g,'x')
+    .replace(/m/g,'n').replace(/w/g,'u').replace(/y/g,'i').replace(/(.)\1+/g,'$1')
+}
+const vowel=c=>/[aeiou]/.test(c)
+const cost=c=>vowel(c)?.4:c==='r'?.5:1
+const weigh=text=>[...text].reduce((sum,c)=>sum+cost(c),0)
+function resemblance(a,b){
+  let row=[0]
+  for(const c of b)row.push(row.at(-1)+cost(c))
+  for(const x of a){
+    const next=[row[0]+cost(x)]
+    for(let j=1;j<=b.length;j++){
+      const y=b[j-1]
+      const change=x===y?0:vowel(x) && vowel(y)?.2:Math.max(cost(x),cost(y))+.2
+      next.push(Math.min(row[j-1]+change,row[j]+cost(x),next[j-1]+cost(y)))
+    }
+    row=next
+  }
+  return 1-row.at(-1)/Math.max(weigh(a),weigh(b),1)
+}
+export function createForeign(lines){
+  const rows=lines.map(line=>{
+    const tokens=raw(line)
+    if(tokens.filter(foreignWord).length<tokens.length/3)return null
+    const sound=phonemes(tokens)
+    return weigh(sound)>=2.4?{sound,size:tokens.length}:null
+  })
+  return (cursor,text,last=lines.length-1)=>{
+    const heard=raw(text)
+    let best=null
+    for(let index=cursor+1;cursor>=0 && index<=Math.min(cursor+2,last);index++){
+      const row=rows[index]
+      if(!row)continue
+      for(let n=1;n<=Math.min(heard.length,row.size+4);n++){
+        const score=resemblance(row.sound,phonemes(heard.slice(-n)))
+        if(score>=.7 && (!best || score>best.score+.05))best={index,score,certain:score>=.78}
+      }
+    }
+    return best
+  }
+}
+
+// Em coro, as palavras de duas vozes chegam entrelaçadas e o alinhamento em
+// ordem falha. Conte quantas palavras de cada um dos próximos versos foram
+// ouvidas, exigindo ao menos uma que não exista no verso atual.
+export function createCrowd(lines){
+  const rows=lines.map(line=>[...new Set(words(line))].filter(word=>word.length>2))
+  return (cursor,text,last=lines.length-1)=>{
+    if(cursor<0)return null
+    const heard=words(text).slice(-10)
+    let best=null
+    for(let index=cursor+1;index<=Math.min(cursor+3,last);index++){
+      const row=rows[index]
+      const hits=row.filter(word=>heard.some(token=>token===word || similar(word,token)))
+      const coverage=hits.length/Math.max(row.length,1)
+      if(hits.length<2 || coverage<.6 || hits.every(word=>rows[cursor].includes(word)))continue
+      if(!best || coverage>best.coverage+.1)best={index,coverage,certain:coverage>=.75}
+    }
+    return best
+  }
+}

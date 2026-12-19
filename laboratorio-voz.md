@@ -78,7 +78,7 @@ Na execução de referência em Node, a linha de base consumiu 3,12 s de CPU e a
 
 ## Diagnóstico e teste acústico
 
-Abra [o leitor com diagnóstico](http://127.0.0.1:4184/#voz). No console do navegador, chame `diagnosticoVoz()` durante a escuta. O objeto informa modelo, página, índice confirmado, índice proposto e intervalo entre versos em milissegundos. A função só existe nessa abertura. A aplicação não grava áudio nem persiste a transcrição. O console pode reter o que você decidir imprimir. Prefira inspecionar só os índices quando houver outras pessoas.
+Para observar uma roda real, use o botão de gravar na barra de seções do leitor. O arquivo `roda-….json` reúne o som do microfone, as hipóteses do reconhecedor, a posição confirmada, as viradas e os toques de correção, todos na mesma linha do tempo. A aplicação só grava depois desse toque, não envia o arquivo e não guarda cópia no navegador.
 
 Para um ensaio real, escolha as mesmas passagens em cada condição. Anote separadamente início esperado da virada, virada observada, intervenção manual, repetição e recuperação. Compare fala, canto, canto com violão e coro com interrupções. Inclua uma pausa de 15 segundos, uma antecipação do refrão e um retorno manual durante uma parcial. Repita no modo local quando instalado. Não misture essas medidas com as simulações. O teste pessoal foi qualitativo, sem medição acústica.
 

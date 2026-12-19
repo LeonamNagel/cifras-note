@@ -45,7 +45,13 @@ const assert=require('node:assert/strict')
               if(c===page.columns[0] && page.columns.length>1 && (c.lastChild.offsetTop+c.lastChild.offsetHeight)<c.clientHeight*.45)gaps.push(id)
               if(c.lastChild.lastChild.matches('h3'))headers.push(id)
               let prev
-              for(const el of c.querySelectorAll('[data-chord]')){
+              for(const el of c.querySelectorAll('[data-chord],.times')){
+                // Uma volta resumida vale todas as suas repetições.
+                if(el.matches('.times')){
+                  const lap=chords.slice(-el.dataset.size)
+                  for(let i=1;i<el.dataset.times;i++)chords.push(...lap)
+                  continue
+                }
                 const rect=el.getBoundingClientRect()
                 if(prev && rect.left<prev.right-.5 && Math.abs(prev.top-rect.top)<3)overlap.push(id)
                 prev=rect

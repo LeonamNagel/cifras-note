@@ -7,6 +7,7 @@ import {setupStorage} from './storage.js'
 import {parse,withoutTabs} from './parser.js'
 import {inspectSong,compareVersions} from './quality.js'
 import {createVoice} from './voice.js'
+import {createRecorder} from './gravador.js'
 import {paginate,progression} from './layout.js'
 
 const $ = selector => document.querySelector(selector)
@@ -95,6 +96,29 @@ function upcoming(){
   preview.insertAdjacentHTML('beforeend',progression(chords.join(' ')))
 }
 $('#upcoming').onclick=()=>browse.next()
+// Apague o que já foi cantado. A fronteira entre claro e apagado mostra
+// onde a roda está, mesmo para quem tirou os olhos da tela.
+let trail=[]
+function mark(el){
+  let past=!!el
+  for(const row of trail){
+    if(row===el)past=false
+    row.classList.toggle('sung',past)
+  }
+}
+// Na virada, pisque o ponto de entrada da página nova.
+function arrive(el){
+  if(!el)return
+  el.classList.remove('arrive')
+  void el.offsetWidth
+  el.classList.add('arrive')
+  el.onanimationend=()=>el.classList.remove('arrive')
+}
+const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
+function refollow(){
+  mark()
+  voice.follow(pages,page)
+}
 function track(el){
   if(!el?.dataset.anchor)return
   position=el.dataset.anchor
@@ -109,10 +133,19 @@ const main=$('main'), footer=$('footer')
 const fontKey=()=> 'cifras:font:'+(song.id || song.slug)
 let motions=[]
 let sliding=false, listening=false, lastBack=-Infinity
+const recorder=createRecorder({rail:$('#rail'),toast,begin:()=>voice.begin()})
 const voice=createVoice({
-  toast,onLine:track,jump(i){page=i;show()},
+  toast,log:recorder.log,recording:recorder.active,jump(i){
+    const back=i<page
+    page=i
+    show()
+    slide(back?-1:1)
+    requestAnimationFrame(()=>arrive(main.querySelector('.singing')))
+  },
+  onLine(el){track(el);mark(el)},
   onActive(active){
     listening=active
+    if(!active)mark()
     $('#stageVoice').hidden=!active
     lastBack=-Infinity
     main.classList.toggle('listening',active)
@@ -131,29 +164,38 @@ const voice=createVoice({
     if(!pages[page+1])return
     const outgoing=current.columns[0]
     const single=current.columns.length===1
-    const step=single?0:current.columns[1].offsetLeft-outgoing.offsetLeft
     page++
     position=single?pages[page].start:line.dataset.anchor
     show(single?line:null)
-    if(single || matchMedia('(prefers-reduced-motion: reduce)').matches)return
-    // Conserve a coluna que está saindo apenas durante a animação.
-    const ghost=outgoing.cloneNode(true)
-    ghost.classList.add('outgoing')
-    ghost.setAttribute('aria-hidden','true')
-    ghost.style.width=main.firstChild.offsetWidth+'px'
-    ghost.style.left=-step+'px'
-    main.append(ghost)
-    for(const col of main.children){
-      const motion=col.animate([{transform:'translateX('+step+'px)'},{transform:'translateX(0)'}],
-        {duration:160,easing:'ease-out'})
-      motions.push(motion)
-      if(col===ghost)motion.onfinish=()=>ghost.remove()
-    }
+    if(single)return
+    slide(1,outgoing)
+    arrive(line)
   },
   clearCarry(){
     if(footer.classList.contains('carry'))show()
   }
 })
+// O movimento mostra para que lado a música andou. Com janelas vizinhas, a
+// coluna que sai é conservada apenas durante a animação.
+function slide(direction,outgoing){
+  if(calm())return
+  const columns=[...main.children]
+  const step=sliding && columns[1]?columns[1].offsetLeft-columns[0].offsetLeft:main.clientWidth*.12
+  if(outgoing){
+    const ghost=outgoing.cloneNode(true)
+    ghost.classList.add('outgoing')
+    ghost.setAttribute('aria-hidden','true')
+    ghost.style.width=columns[0].offsetWidth+'px'
+    ghost.style.left=direction>0?-step+'px':columns.length*step+'px'
+    main.append(ghost)
+  }
+  for(const col of main.children){
+    const motion=col.animate([{transform:'translateX('+direction*step+'px)'},{transform:'translateX(0)'}],
+      {duration:280,easing:'ease-out'})
+    motions.push(motion)
+    if(col.matches('.outgoing'))motion.onfinish=()=>col.remove()
+  }
+}
 function select(anchor,keep=false){
   lastBack=-Infinity
   if(!keep)isolated=null
@@ -222,7 +264,7 @@ function navigate(index){
   const target=pageFor(position)
   page=target
   show()
-  voice.follow(pages,page)
+  refollow()
   const el=main.querySelector('[data-section="'+index+'"]')
   if(!el)return
   track(el)
@@ -253,6 +295,7 @@ function layout(){
   document.body.style.setProperty('--size',size+'px')
   const chosen=isolated===null?song:{...song,sections:[{...song.sections[isolated],index:isolated}]}
   pages=paginate(chosen,sliding)
+  trail=[...new Set(pages.flatMap(p=>p.columns))].flatMap(c=>[...c.querySelectorAll('[data-anchor]')])
   page=pageFor(position)
   show()
   voice.follow(pages,page,[songId(base),song.variant,isolated].join(':'))
@@ -309,6 +352,7 @@ function show(carry=null){
   upcoming()
 }
 function move(by){
+  recorder.log('seta',{sentido:by,pagina:page})
   if(listening && by<0){
     const now=performance.now()
     const twice=now-lastBack<=450
@@ -325,10 +369,14 @@ function move(by){
     else if(by>0 && browse.peek())browse.next()
     return
   }
+  const outgoing=sliding && (by>0?pages[page].columns[0]:pages[page].columns.at(-1))
   page+=by
   position=pages[page].start
   show()
-  voice.follow(pages,page)
+  slide(by,pages[page].columns.length>1 && outgoing)
+  arrive(main.querySelector('[data-anchor="'+position+'"]'))
+  refollow()
+  recorder.log('virada',{pagina:page,inicio:position})
 }
 $('#back').onclick=()=>move(-1)
 $('#next').onclick=$('#preview').onclick=e=>{if(!e.target.closest('[data-chord]'))move(1)}

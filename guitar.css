@@ -1,32 +1,32 @@
 [data-chord]{cursor:pointer}
 [data-chord]:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:.15em}
-#tuning,#fretboard{background:#212226;color:#faf8f4;border:1px solid #44454a;box-shadow:0 12px 40px #0006}
+#tuning,#fretboard{background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:0 12px 40px var(--shadow)}
 #tuning{width:min(94vw,400px);padding:20px}
-#tuning button,#fretboard button{background:#303136;min-width:36px;padding:0 10px;line-height:1.1}
-#tuning button:hover,#fretboard button:hover{background:#404147}
+#tuning button,#fretboard button{background:var(--raised);min-width:36px;padding:0 10px;line-height:1.1}
+#tuning button:hover,#fretboard button:hover{background:var(--hover)}
 .tune-head,.tune-foot,.tune-step,.tune-row,.grip-nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .tune-head h2{font-size:20px;margin:0}
 .tune-head button,#fretboard .tune-head button{height:34px;font-size:22px;background:none;border:none}
 .tune-step{text-align:center;padding:10px 0 22px}
 .tune-step b{color:var(--gold);font-size:40px;line-height:1.25}
 #tuning .tune-step button{font-size:24px;width:50px;height:48px}
-.tune-row{border-top:1px solid #393a40;padding:12px 0}
+.tune-row{border-top:1px solid var(--edge);padding:12px 0}
 .tune-row b{color:var(--gold);font-size:19px}
 #tuning label{margin:0;font-size:16px}
 #tuning select{width:auto;min-width:130px;margin:0}
 .tune-suggest,.tune-offset{font-size:14px;color:var(--muted)}
-.tune-suggest button{margin-top:7px;width:100%;color:#fff;white-space:normal}
+.tune-suggest button{margin-top:7px;width:100%;color:var(--text);white-space:normal}
 .tune-foot{margin-top:18px}
-#tuning .tune-foot button:last-child{color:#151619;background:var(--gold);font-weight:650;min-width:92px}
+#tuning .tune-foot button:last-child{color:var(--on-gold);background:var(--gold);font-weight:650;min-width:92px}
 #fretboard{position:fixed;z-index:1000;width:min(228px,94vw);max-height:calc(100dvh - 12px);overflow:auto;padding:10px 14px 12px;border-radius:16px;font-size:14px;text-align:center}
 #grip-title{font-size:21px;color:var(--gold);letter-spacing:-.02em}
 #fretboard .tune-head small{margin-right:auto}
-#fretboard svg{width:100%;height:min(155px,38dvh);display:block;margin:5px auto;stroke:#a3a4ad;fill:none}
-#fretboard text{font:12px system-ui;stroke:none;fill:#c7c8cf;text-anchor:middle;dominant-baseline:central}
+#fretboard svg{width:100%;height:min(155px,38dvh);display:block;margin:5px auto;stroke:var(--muted);fill:none}
+#fretboard text{font:12px system-ui;stroke:none;fill:var(--heading);text-anchor:middle;dominant-baseline:central}
 #fretboard .ring{font-size:17px}
 #fretboard circle{fill:var(--gold);stroke:none}
 #fretboard .bar{stroke:var(--gold);stroke-width:20;stroke-linecap:round}
-#fretboard .digit{fill:#151515;font-weight:700;font-size:14px}
+#fretboard .digit{fill:var(--on-gold);font-weight:700;font-size:14px}
 #fretboard .grip-nav button{font-size:24px;height:34px}
 .grip-hint{color:var(--muted);font-size:12px;margin:8px auto}
 #fretboard .grip-study{width:100%;font-size:13px;height:34px}

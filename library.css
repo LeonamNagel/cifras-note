@@ -1,5 +1,5 @@
 #library .searchBox button,#library #results .luauTools button{
-  min-height:34px;background:#2c2d31;padding:6px 11px;font-size:14px;font-weight:550
+  min-height:34px;background:var(--raised);padding:6px 11px;font-size:14px;font-weight:550
 }
 #library .searchBox button{margin-right:-7px;color:var(--muted)}
 #library .searchBox button[aria-expanded=true],#library .addQueue[aria-pressed=true]{color:var(--gold)}
@@ -17,8 +17,9 @@
 #library .luauTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 10px}
 #library .luauTools :is(select,input,span){flex:1;min-width:120px;width:auto;margin:0;overflow-wrap:anywhere}
 #library .luauTools select{max-width:100%}
-#library #results .luauTools button.primary,.tagEditor .primary{background:var(--gold);color:#191817}
+#library #results .luauTools button.primary,.tagEditor .primary{background:var(--gold);color:var(--on-gold)}
 #library .luauTools button:hover{filter:brightness(1.2)}
+:root[data-theme=light] #library .luauTools button:hover{filter:brightness(.92)}
 #library #results>small{white-space:normal;margin:8px 10px}
 #library .track.missing{color:var(--muted);overflow-wrap:anywhere}
 #library #results .track .addQueue:not([aria-pressed]){color:var(--gold);font-size:16px}
