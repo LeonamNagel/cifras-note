@@ -14,6 +14,7 @@ import {paginate,scroll,progression} from './layout.js'
 
 const $ = selector => document.querySelector(selector)
 const icons = {
+  mic:'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v3m-3 0h6',
   search:'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0',left:'M20 12H4m7-7-7 7 7 7',right:'M4 12h16m-7-7 7 7-7 7',
   down:'M6 9l6 6 6-6',moon:'M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14ZM17 3v5m-2.5-2.5h5',
   more:'M5 12h.4m6.4 0h.4m6.4 0h.4',map:'M4 5h2v2H4zM4 11h2v2H4zM4 17h2v2H4zM10 6h10m-10 6h10m-10 6h10',
@@ -188,7 +189,9 @@ const voice=createVoice({
   onActive(active){
     listening=active
     if(!active)mark()
-    $('#stageVoice').hidden=!active
+    const mic=$('#stageVoice')
+    mic.ariaPressed=String(active)
+    mic.ariaLabel=mic.title=active?'Desligar microfone (Shift)':'Ligar microfone (Shift)'
     lastBack=-Infinity
     main.classList.toggle('listening',active)
     const back=$('#back')
@@ -509,7 +512,10 @@ $('#distance').onclick=()=>{
   if(distance && !document.body.classList.contains('stage'))full.click()
   else layout()
 }
-$('#stageVoice').onclick=voice.stop
+$('#stageVoice').onclick=()=>{
+  $('#stageVoice').blur()
+  $('#voice').click()
+}
 $('#reveal').onclick=()=>{document.body.classList.toggle('compact');layout()}
 document.onfullscreenchange=()=>{if(!document.fullscreenElement)stage(false)}
 document.addEventListener('visibilitychange',wake)

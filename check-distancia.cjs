@@ -63,7 +63,9 @@ const url='http://127.0.0.1:4184/'
       assert.ok(s.seen>=5 && s.seen<=8,'versos na tela '+s.seen)
       assert.ok(!s.wide)
 
-      await p.keyboard.press('Shift')
+      // O microfone liga pelo menu compacto, sem abrir os controles.
+      await p.click('#stageVoice')
+      await p.waitForSelector('#stageVoice[aria-pressed=true]')
       const list=await verses()
       let quarter=0
       for(const [i,text] of list.entries()){

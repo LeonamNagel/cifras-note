@@ -288,7 +288,8 @@ main.listening,#back{touch-action:manipulation}
 body:not(.compact) :is(#stageVoice,#stageTheme){display:none}
 #rail #stageTheme{min-width:28px}
 #rail :is(#record,#endLoop,#stopBeat,#stageTheme,#stageVoice){flex:none}
-#rail #stageVoice{color:var(--hard);min-width:28px}
+#rail #stageVoice{min-width:28px}
+#rail #stageVoice[aria-pressed=true]{color:var(--hard)}
 @media(max-width:420px){
   #about span{display:none}
   #about::before{content:attr(data-short)}
