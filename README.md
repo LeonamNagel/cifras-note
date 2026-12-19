@@ -103,6 +103,8 @@ node baixar-luau.cjs --indexar
 
 A rotina busca a principal e até três simplificadas distintas, preserva os TXT existentes e verifica o artista, a URL, a versão e a integridade da cópia. Os originais e registros de origem ficam em `~/Downloads/cifras-note/`. A pasta `cifras/` guarda as cópias do app. O índice `luau-catalogo.js` recebe apenas metadados de novos itens verificados. Ajustes existentes têm precedência. Uma cópia divergente ou sem registro precisa de conferência e não é sobrescrita.
 
+Para as músicas sem simplificada, `node baixar-faceis.cjs` procura no menu do site outra versão da mesma música com menos esforço de pestanas e trocas. Sem uma que seja de fato mais fácil, não baixa nada. O arquivo recebe o sufixo `--simplificada--código.txt`.
+
 Cada comando termina com a auditoria de todo o catálogo local. O código 0 indica execução sem pendências técnicas ou de revisão musical, 1 indica erro e 2 indica revisão musical. A adequação à voz de quem canta depende de ensaio. Após atualizar o catálogo, recarregue o app online e confira a contagem em **Disponível offline** antes de desconectar.
 
 A forma e o tom vêm da versão selecionada. Em *Tempos Modernos*, a principal indica todas as cordas um tom abaixo (`tuning: -2`). Em *Depois da Curva*, a afinação DADGAD não corresponde a um deslocamento uniforme. O app sinaliza a afinação, identifica os desenhos como padrão e evita recomendar capotraste ou transições de medley com outra afinação.

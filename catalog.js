@@ -64,7 +64,7 @@ export async function loadExtras(item){
   const entries=Object.entries(alternatives).filter(([path])=>path.startsWith(item.slug+'/'))
   const extra=await Promise.all(entries.map(([path,meta],i)=>load(item,path,{
     shape:null,capo:0,tuning:0,specialTuning:null,...meta,variant:path.split('/').pop(),label:'Simplificada'+(entries.length>1?' '+(i+1):''),
-    url:'https://www.cifraclub.com.br/'+path+'.html'
+    url:'https://www.cifraclub.com.br/'+path.replace('/simplificada--','/')+'.html'
   })))
   for(const version of extra)if(version){
     delete version.variants

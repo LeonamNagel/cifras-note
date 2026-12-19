@@ -77,8 +77,10 @@ function instrument(){
           copy.querySelectorAll('i').forEach(e=>e.remove())
           // Uma volta resumida vale todas as suas repetições.
           for(const e of copy.querySelectorAll('.times')){
-            const lap=[...copy.querySelectorAll('[data-chord]')].filter(c=>c.compareDocumentPosition(e)&4).slice(-e.dataset.size)
-            e.replaceWith((' '+lap.map(c=>c.textContent).join(' ')).repeat(e.dataset.times-1))
+            // A volta pode ter começado na página anterior.
+            const before=[...copy.querySelectorAll('[data-chord]')].filter(c=>c.compareDocumentPosition(e)&4).map(c=>c.textContent)
+            const lap=[...(actual[sec]||'').replace(/→/g,' ').split(/\s+/),...before].slice(-e.dataset.size)
+            e.replaceWith((' '+lap.join(' ')).repeat(e.dataset.times-1))
           }
           actual[sec]=spaced((actual[sec]||'')+' '+copy.textContent)
           const chords=[]

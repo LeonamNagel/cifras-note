@@ -9,7 +9,7 @@ function chordRow(line) {
   const tokens = []
   for (const match of line.matchAll(/[^\s,]+/g)) {
     if (/^(?:[|:]+|[-–—()*]|\((?:solo|final|pausa|passagem)\))$/i.test(match[0])) continue
-    let chord = match[0].replace(/^\[([^\]]+)\]$/, '$1')
+    let chord = match[0].replace(/^\[|\]$/g, '')
     chord = chord.replace(/[*.]$/, '').replace(/^\(/, '')
     if (!isChord(chord)) chord = chord.replace(/\)$/, '')
     if (!isChord(chord)) return null

@@ -94,7 +94,8 @@ async function conferirOrigem(nome, song, original=pasta, local=acervo) {
       checks.download='OK'
       const key = tom?.match(/^[A-G][b#]?m?(?=\s|$)/)?.[0]
       const shape = tom?.match(/forma de ([A-G][b#]?m?)/i)?.[1]
-      const version = song?.variant
+      // O prefixo marca versões sem o rótulo de simplificada no site.
+      const version = song?.variant?.replace(/^simplificada--/,'')
       const address = song && principal(song)
       const correct = !song || (version && version!=='main'
         ? [address+version+'.html',address+version+'/'].includes(url)

@@ -66,8 +66,15 @@ const extensions={
   'C4(9)':[0,2,5,7], 'C5(6/9)':[0,2,7,9], 'C4+(7M)':[0,4,6,7,11],
   'C7(9-)':[0,1,4,7,10], 'C7(11)':[0,4,5,7,10], 'C7(9/11)':[0,2,4,5,7,10],
   'C7(13)':[0,4,7,9,10], 'C7(13-)':[0,4,7,8,10], 'C7M(13)':[0,4,7,9,11],
-  'Cm7(6)':[0,3,7,9,10], 'Cm7(13)':[0,3,7,9,10]
+  'Cm7(6)':[0,3,7,9,10], 'Cm7(13)':[0,3,7,9,10],
+  'Cm5-/7':[0,3,6,10], 'Cm7/5-':[0,3,6,10], 'Cm7/11':[0,3,5,7,10], 'Cm7(9+)':[0,3,7,10],
+  'C7(#5)':[0,4,8,10], 'C7/5+':[0,4,8,10], 'C7M(5+)':[0,4,8,11], 'Cm5+':[0,3,8],
+  'C7/13':[0,4,7,9,10], 'C7(9/13)':[0,2,4,7,9,10], 'C7(9-/13-)':[0,1,4,7,8,10], 'C7(4/13)':[0,5,7,9,10],
+  'CM7/9':[0,2,4,7,11], 'Cm7M(9)':[0,2,3,7,11], 'Cm7+(9)':[0,2,3,7,11], 'C6(9-)':[0,1,4,7,9], 'C4(6/9)':[0,2,5,7,9], 'C9-':[0,1,4,7],
+  'C5+(9/11)':[0,2,4,5,8], 'Cm6-(11)':[0,3,5,7,8], 'Cm(13-)':[0,3,7,8]
 }
+// Grafias ambíguas na fonte. O app mostra o nome, sem inventar um desenho.
+const ambiguous=new Set(['Gm7/7','Bm7/4m'])
 test('tensões, suspensões e alterações do luau mantêm seus intervalos',()=>{
   for(const [chord,notes] of Object.entries(extensions)){
     assert.deepEqual(tones(chord).notes,new Set(notes),chord)
@@ -92,7 +99,7 @@ test('diagramas soam as notas da cifra com o baixo correto e até quatro dedos',
     const sections=parse(readFileSync(new URL(name,path),'utf8'))
     const chords=chordList({sections})
     assert(chords.length,name)
-    for(const c of chords)names.add(c)
+    for(const c of chords)if(!ambiguous.has(c))names.add(c)
   }
   const tuning=[40,45,50,55,59,64]
   for(const name of names){
