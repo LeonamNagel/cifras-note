@@ -125,7 +125,7 @@ export function setupGuitar({getSong,getSource,change,study}){
     get('.drawing').innerHTML=shape?diagram(shape,song.capo):'Sem posição verificada'
     get('.grip-nav').hidden=list.length<2
     get('.grip-nav span').textContent='Posição '+(index+1)+' de '+list.length
-    get('.grip-hint').textContent=[shape?.barre?'Pestana':'',song.capo?'Capo '+song.capo+'ª':'',
+    get('.grip-hint').textContent=[shape?.omitted?'Sem a '+shape.omitted:'',shape?.barre?'Pestana':'',song.capo?'Capo '+song.capo+'ª':'',
       '○ solta','× abafada'].filter(Boolean).join(' · ')
     place()
   }
