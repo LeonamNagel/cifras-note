@@ -1,7 +1,7 @@
 import {songs as guides} from './songs.js'
 import {repertorio} from './repertorio.js'
 import {alternatives} from './alternatives.js'
-import {parse} from './parser.js'
+import {playable} from './parser.js'
 
 export const songId=s=>s.id || s.slug
 export const fileFor=path=>'./cifras/'+path.replaceAll('/','--')+'.txt'
@@ -16,7 +16,7 @@ export function write(key,value){
 }
 
 export function imported(item){
-  const sections=parse(item.raw)
+  const sections=playable(item.raw)
   if(!sections.some(s=>s.lines.length || s.chords))throw new Error('Cifra vazia')
   const {id,name,artist,key,loop,version,raw,slug}=item
   return {id,name,artist,key,loop,version,raw,slug,sections}
@@ -28,7 +28,7 @@ async function load(item,path,meta){
     if(!response.ok || response.headers.get('content-type')?.includes('html'))return
     const raw=await response.text()
     if(!raw || raw.includes('�'))return
-    const sections=parse(raw)
+    const sections=playable(raw)
     if(!sections.some(s=>s.chords || s.lines.some(l=>/\[[A-G]/.test(l))))return
     return {...item,...meta,raw,sections,loop:'',file:url}
   }catch{return}

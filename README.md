@@ -113,6 +113,10 @@ A forma e o tom vêm da versão selecionada. Em *Tempos Modernos*, a principal i
 
 Clique no nome da música ou pressione `/`. Busque por título, artista, uma combinação dos dois ou trecho da letra. A busca aceita nomes sem acentos e o atalho `cbjr`. Use as setas para cima e para baixo para escolher, Enter para abrir e Esc para sair. A aba Artistas mostra o catálogo por intérprete. As estrelas e as últimas 30 músicas abertas ficam neste navegador.
 
+Deixe o mouse parado quase um segundo sobre uma música para ver um trecho da letra, com o começo e o refrão quando a cifra o indica. As seguintes aparecem mais rápido. `node check-previa.cjs` confere essa prévia.
+
+As cifras aparecem sem tablatura, sem riff e sem os acordes que só serviam de legenda da digitação. Trechos seguidos só de acordes viram um só. Os arquivos em `cifras/` continuam completos.
+
 ## Acompanhar por voz (experimental)
 
 No Chrome, abra a cifra completa e clique em **Voz** ou pressione **Shift**. Se o Chrome pedir, permita o uso do microfone. Cante a partir da página atual. O destaque acompanha as palavras em português do Brasil, sem impor andamento. Versos em inglês também são comparados pelo som, com sotaque brasileiro. Assim, *tu gueda* vale por *together*. O reconhecimento pode falhar com notas longas, ruído, violão ou várias pessoas cantando.

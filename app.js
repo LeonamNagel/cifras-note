@@ -6,7 +6,7 @@ import {setupTuner} from './afinador.js'
 import {setupHistory} from './historico.js'
 import {rehearsal} from './rehearsal.js'
 import {setupStorage} from './storage.js'
-import {parse,withoutTabs} from './parser.js'
+import {playable,withoutTabs} from './parser.js'
 import {inspectSong,compareVersions} from './quality.js'
 import {createVoice} from './voice.js'
 import {createRecorder} from './gravador.js'
@@ -598,7 +598,7 @@ $('#file').onchange=async e=>{
 $('#save').onsubmit=e=>{
   e.preventDefault()
   const name=$('#name').value.trim(),raw=input.value
-  const sections=parse(raw)
+  const sections=playable(raw)
   if(!name || !sections.length){
     $('#error').textContent='Informe o título e o conteúdo da cifra.'
     return

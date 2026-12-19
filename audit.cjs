@@ -43,7 +43,8 @@ async function analyze(){
       try{
         const raw=fs.readFileSync(join(__dirname,file),'utf8')
         validar(raw,parser)
-        const song={...meta,...imported({...meta,raw})}
+        // A auditoria compara o texto inteiro, antes da limpeza para tocar.
+        const song={...meta,...imported({...meta,raw}),sections:parser.parse(raw)}
         const {issues,checks,metrics,recommendation}=inspectSong(song,raw)
         record.issues.push(...issues)
         Object.assign(record.checks,checks)

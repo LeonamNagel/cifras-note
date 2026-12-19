@@ -29,6 +29,10 @@
 #library .trackName .passage span{white-space:nowrap}
 #library .includeCurrent{display:flex;align-items:center;gap:6px;margin:6px 10px;color:var(--muted)}
 #library .includeCurrent input{width:17px;height:17px;margin:0;accent-color:var(--gold)}
+.lyricPeek{position:fixed;inset:auto;margin:0;width:max-content;max-width:min(300px,calc(100vw - 20px));padding:10px 14px 12px;border:1px solid var(--border);border-radius:10px;background:var(--raised);color:inherit;box-shadow:0 8px 24px #0005;pointer-events:none}
+.lyricPeek small{display:block;margin:0 0 3px;color:var(--gold);font-size:12px;font-weight:650}
+.lyricPeek p{margin:0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.lyricPeek p+small{margin-top:9px}
 @media(max-width:540px){
   #library .libFilters{max-height:43%;grid-template-columns:repeat(2,minmax(0,1fr))}
   #library #filters button{font-size:clamp(11px,3.2vw,14px)}

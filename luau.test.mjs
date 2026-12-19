@@ -1,3 +1,4 @@
+import {excerpt} from './library.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {clean,rank,profile,affinity,overlap,sequence} from './luau.js'
@@ -56,4 +57,13 @@ test('Afinação especial impede medley em afinação padrão e estimativas de p
   assert.deepEqual(overlap(special,sample('outra','D G D')),[])
   assert.equal(special.difficulty,'')
   assert.equal(special.barre,'')
+})
+
+test('o trecho da letra traz o começo e o refrão, sem acordes nem anotações',()=>{
+  const part=(title,...lines)=>({title,lines})
+  assert.deepEqual(excerpt({sections:[
+    part('Intro','G D','Riff 1','E|-0~~0~|'),part('Pré-refrão','[G]Um','A [D]dois','Três'),
+    part('Verso','Quatro','Cinco'),part('Refrão','[C]Canta','Bm Cm (2x) Dm7','E canta'),part('Refrão','Outro')
+  ]}),{opening:['Um','A dois','Três','Quatro'],chorus:['Canta','E canta']})
+  assert.deepEqual(excerpt({sections:[part('Intro','G D')]}),{opening:[],chorus:[]})
 })

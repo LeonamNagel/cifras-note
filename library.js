@@ -1,4 +1,5 @@
 import {artist,clean,id,rank,profile,overlap,sequence} from './luau.js'
+import {isChord} from './parser.js'
 
 const $=selector=>document.querySelector(selector)
 const locales=(a,b)=>a.localeCompare(b,'pt-BR')
@@ -27,6 +28,24 @@ const unique=values=>[...new Set(values.filter(Boolean))].sort(locales)
 const reads=(read,key)=>{
   const data=read('cifras:'+key,[])
   return Array.isArray(data)?data:[]
+}
+
+// Anotações de quem escreveu a cifra, que não ajudam a lembrar da letra.
+const remark=/\|-|~|^\W*(?:intr(?:o|odução)?\b|(?:base )?riff?\b|solo\b|dedilhado\b|guitarra \d|violão \d|(?:repete )?parte \d|passagem \d|\dª parte|no acorde|refrão \()/i
+const sung=line=>{
+  const tokens=line.split(' ')
+  return /\p{L}/u.test(line) && !remark.test(line) && tokens.filter(t=>isChord(t.replace(/^\(|[),]+$/g,''))).length<=tokens.length/2 && !tokens.every(isChord)
+}
+// O começo e o refrão bastam para lembrar que música é.
+export function excerpt(song){
+  const parts=(song.completa || song).sections.filter(part=>!part.sourceNote).map(part=>({
+    chorus:/refr[ãa]o|chorus/i.test(part.title) && !/pr[ée]/i.test(part.title),
+    lines:part.lines.map(line=>line.replace(/\[[^\]]+\]/g,'').replace(/\s+/g,' ').trim())
+      .filter(sung)
+  })).filter(part=>part.lines.length)
+  const chorus=parts.find(part=>part.chorus)
+  const opening=parts.filter(part=>!part.chorus).flatMap(part=>part.lines)
+  return {opening:opening.slice(0,chorus?4:8),chorus:chorus?.lines.slice(0,4) || []}
 }
 
 export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}){
@@ -303,6 +322,57 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     if(!queue.length && !sets.length)list.append(node('small','Adicione músicas à fila para salvar um repertório.'))
   }
 
+  // Com o mouse parado sobre uma música, mostre um trecho da letra.
+  const peeked=node('div','','lyricPeek')
+  peeked.popover='manual'
+  dialog.append(peeked)
+  let hovered,waiting,shownAt=-Infinity
+  function unpeek(){
+    clearTimeout(waiting)
+    hovered=null
+    if(!peeked.matches(':popover-open'))return
+    peeked.hidePopover()
+    shownAt=performance.now()
+  }
+  function showLyrics(btn){
+    const s=find(btn.dataset.key)
+    if(!s || !btn.matches(':hover') || !dialog.open)return
+    const {opening,chorus}=excerpt(s)
+    peeked.replaceChildren()
+    for(const [title,lines] of [['Começo',opening],['Refrão',chorus]]){
+      if(!lines.length)continue
+      peeked.append(node('small',title),...lines.map(line=>node('p',line)))
+    }
+    if(!peeked.children.length)peeked.append(node('p','Sem letra nesta cifra.'))
+    peeked.showPopover()
+    // Ao lado da Biblioteca quando couber. Senão, acima ou abaixo da música.
+    const row=btn.parentElement.getBoundingClientRect(),box=dialog.getBoundingClientRect()
+    const {width,height}=peeked.getBoundingClientRect(),gap=10
+    const beside=box.right+gap+width<=innerWidth-gap
+    const below=row.bottom+4+height<=innerHeight-gap
+    const top=beside?row.top:below?row.bottom+4:row.top-height-4
+    peeked.style.left=(beside?box.right+gap:row.left+gap)+'px'
+    peeked.style.top=Math.max(gap,Math.min(top,innerHeight-height-gap))+'px'
+  }
+  function linger(btn){
+    unpeek()
+    if(!btn)return
+    hovered=btn
+    // Depois da primeira, as vizinhas aparecem mais rápido.
+    waiting=setTimeout(showLyrics,performance.now()-shownAt<400?200:800,btn)
+  }
+  list.onpointerover=e=>{
+    if(e.pointerType!=='mouse')return
+    const btn=e.target.closest('.trackName[data-key]')
+    if(btn && btn===hovered)return
+    linger(btn)
+  }
+  list.onpointerleave=unpeek
+  // Ao rolar, espere a lista parar de novo.
+  list.addEventListener('scroll',()=>linger(hovered),{passive:true})
+  dialog.addEventListener('keydown',unpeek)
+  dialog.addEventListener('close',unpeek)
+
   function highlight(i){
     buttons?.[active]?.classList.remove('selected')
     active=i
@@ -311,6 +381,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     else input.removeAttribute('aria-activedescendant')
   }
   function render(preserve=false){
+    unpeek()
     const scroll=preserve?list.scrollTop:0
     const selected=preserve?buttons?.[active]?.dataset.key:null
     const focused=document.activeElement

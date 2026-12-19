@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {parse,isChord} from './parser.js'
+import {parse,playable,isChord} from './parser.js'
 import {arrange} from './harmony.js'
 
 test('parêntese externo incompleto não rouba o fechamento da extensão',()=>{
@@ -51,4 +51,18 @@ test('a entrada antes da voz distingue recuo comum, troca interna e saída',()=>
   const sections=parse('Gm\n   Vento sopra\n  Gm\n  Vento sopra\nC  Dm  C\nVento')
   assert.deepEqual(sections[0].lines,['[Gm] Vento sopra','[Gm]Vento sopra','[C]Ven[Dm]to[C]'])
   assert.equal(arrange({key:'Gm',sections},{shift:2}).sections[0].lines[0],'[Am] Vento sopra')
+})
+
+test('para tocar, saem a tablatura, os riffs e os acordes que eram legenda dela',()=>{
+  const tab='E|--0-1--|\nB|--2----|'
+  const parts=playable('[Intro] G D\n\n[Tab - Intro]\n\nParte 1 de 2\n  G\n'+tab+'\n\nParte 2 de 2\n  D\n'+tab+
+    '\n\n[Primeira Parte]\n\n[Tab - Primeira Parte]\n\n  Em\n'+tab+'\n  ↓ ↓ ↑\n\nG      D\nSol na areia\n\nRiff 1\n\n[Solo]\n\n  C\n'+tab+'\n\n  Am\n'+tab+'\n\n[Final]\n\nG\n\nD  G')
+  assert.deepEqual(parts.map(s=>[s.title,s.chords,s.lines]),[
+    ['Intro','G D',[]],['Primeira Parte',undefined,['[G]Sol na [D]areia']],
+    ['Solo','C Am',[]],['Final','G',['D G']]
+  ])
+})
+test('a limpeza para tocar não mexe em cifra sem tablatura nem em verso',()=>{
+  const raw='[Verso]\nG     D\nAs cordas do violão\n\nEm  C\n\n[Refrão] 2x\n[G]Canta, guitarra'
+  assert.deepEqual(playable(raw),parse(raw))
 })

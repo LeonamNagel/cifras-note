@@ -228,3 +228,87 @@ export function parse(text) {
   }
   return sections.filter(s => s.note || s.chords || s.lines.length || s.times || /refrão|volta|repita|repete/i.test(s.title))
 }
+
+// Limpeza para tocar: sem tablatura, sem riff e sem os acordes que só serviam
+// de legenda da digitação. O arquivo original e parse() não mudam.
+const tabRow = /^\s*(?:[a-g][#b]?\s*)?(?:\|\s*[-\d.x/\\~(]|-{3})/i
+const tabPart = /^\W*(?:(?:repete )?partes? \d+(?: (?:a|e) \d+)* de \d+|(?:outras )?tabs?\b|tablatura|rii?f+s?\b[\s\d,e]*:?\W*$|(?:violão|guitarra|baixo) \d+\W*$|(?:violão|guitarra) \d+ \(|(?:solo|base|intro|dedilhado)(?: e)? riff|dedilhado\b.*:?$|\d+\W*$|abaixo:|guitarra ?\d+\]|pré chorus \(\s*guitarra)/i
+
+function tidyRow(row) {
+  if (/^[\s↓↑xX.|()-]*[↓↑][\s↓↑xX.|()-]*$/.test(row)) return null
+  if (/^\s*\(.*\b(?:guitarra|violão|dedilh|cordas?|casas?)/i.test(row)) return null
+  const named = row.match(/^\s*\[(?:tabs?|tablatura|dedilhados?)\s*(?:[-–:]|d[eoa]\s)?\s*([^\]]+)\]\s*$/i)
+  if (named) return /\b(?:rii?f+|parte \d+ de|padrão|variação)\b/i.test(named[1]) ? null : {title: named[1].trim()}
+  let text = row.replace(/^\s*intr(?:o|\.)?\s*:\s*/i, '[Intro] ')
+    .replace(/\s*\|\s*(\d+)\s*[x×]\s*$/i, ' ($1x)')
+    .replace(/^(.*\S)\s+[a-g]\|[-\d~].*$/i, '$1')
+  if (!/^\s*\|/.test(text)) text = text.replace(/\s*\|\s*$/, '')
+  if (/\brii?f+s?\b/i.test(text)) {
+    // Guarde os acordes da linha e o nome da seção, sem a palavra riff.
+    const label = text.match(/^\s*\[?\s*(intro|(?:base )?solo|base|ponte|refrão|final)\b/i)
+    const rest = text.replace(/\[[^\]]*\brii?f+[^\]]*\]?|\(?\brii?f+s?\b(?:\s*\d+)?(?:\s*(?:e|,|-)\s*\d+)*\)?\s*:?/gi, m => ' '.repeat(m.length))
+    const chords = rest.replace(/^\s*\[?\s*(?:intro|base|solo|ponte|refrão|final)(?:\s*(?:e|-)\s)?\s*(?:solo)?\s*:?/i, m => ' '.repeat(m.length))
+    if (chordRow(chords.replace(/\s*\(?\d+[x×]\)?\s*$/i, ''))) text = label ? '[' + label[1] + '] ' + chords.trim() : chords
+    else if (label && !/\p{L}/u.test(chords.replace(/[[\]]/g, ''))) return {title: label[1]}
+    else return null
+  }
+  return tabPart.test(text) ? null : {text}
+}
+
+export function playable(source) {
+  const rows = []
+  for (const row of source.replace(/\t/g, '    ').split(/\r\n?|\n/)) {
+    if (tabRow.test(row)) rows.push({tab: true})
+    else {
+      const tidy = tidyRow(row)
+      if (tidy) rows.push(tidy)
+    }
+  }
+  const hasTabs = rows.some(row => row.tab)
+  const out = []
+  let title = '', at = 0, captions = [], sounds = false
+  // Sem outros acordes na seção, os da tablatura são a única harmonia dela.
+  function close(next) {
+    // O mesmo título vem de novo com a letra: o da tablatura sobra.
+    if (!sounds && captions.length && title && title === next) out.splice(at - 1)
+    else if (!sounds && captions.length) out.splice(at, 0, captions.join(' '), '')
+    captions = []
+    sounds = false
+  }
+  rows.forEach((row, i) => {
+    if (row.tab) return
+    const head = row.title || heading(row.text)?.title
+    if (head) {
+      const name = head.replace(/\s*\(?\d+[x×]\)?$/i, '').toLowerCase()
+      if (row.title && name === title) return
+      close(name)
+      title = name
+      out.push(row.title ? '[' + row.title + ']' : row.text)
+      at = out.length
+      if (row.text && chordRow(heading(row.text).rest.replace(/\s*\(?\d+[x×]\)?$/i, ''))) sounds = true
+      return
+    }
+    const chords = chordRow(row.text.replace(/\s*\(?\d+[x×]\)?$/i, ''))
+    const next = rows.slice(i + 1).find(r => r.tab || r.title || r.text.trim())
+    if (chords && next?.tab) {
+      captions.push(chords.map(t => t.chord).join(' '))
+      return
+    }
+    if (chords || /\[[A-G][^\]]*\]/.test(row.text)) sounds = true
+    out.push(row.text)
+  })
+  close()
+  return merge(parse(hasTabs ? 'E|---|\n' + out.join('\n') : out.join('\n')))
+}
+
+// Trechos seguidos só de acordes, sem título próprio, viram um só.
+function merge(sections) {
+  const result = []
+  const bare = s => !s.times && !s.note && s.chords && s.lines.every(l => l.split(/\s+/).every(isChord))
+  for (const part of sections) {
+    const last = result.at(-1)
+    if (last && /^Estrofe \d+$/.test(part.title) && bare(part) && bare(last)) last.lines.push(part.chords, ...part.lines)
+    else if (part.chords || part.lines.length || part.note || part.times || !/^(?:intro|solo|base|tab)/i.test(part.title)) result.push(part)
+  }
+  return result.map((s, i) => /^Estrofe \d+$/.test(s.title) ? {...s, title: 'Estrofe ' + (i + 1)} : s)
+}
