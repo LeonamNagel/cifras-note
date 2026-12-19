@@ -125,13 +125,13 @@ function arrive(el){
 // procura sempre na mesma altura. No começo e no fim, a música não sobra.
 let distance=false,top=0
 const room=()=>Math.max(0,main.firstChild.offsetHeight-main.clientHeight)
-function glide(el,smooth){
+function glide(el,smooth,seen=true){
   if(!distance || !el)return
   top=Math.max(0,Math.min(room(),el.offsetTop-main.clientHeight/4))
   const col=main.firstChild
   col.classList.toggle('gliding',smooth && !calm())
   col.style.transform='translateY('+-top+'px)'
-  if(isolated===null)plays.view(trail.indexOf(el),trail.length)
+  if(seen && isolated===null)plays.view(trail.indexOf(el),trail.length)
 }
 // Sem voz, o toque no verso põe o marcador nele. Outro toque no mesmo verso
 // tira o marcador. A voz começa dali e assume o destaque no primeiro verso.
@@ -194,6 +194,8 @@ const voice=createVoice({
     requestAnimationFrame(()=>arrive(main.querySelector('.singing')))
   },
   onLine(el){if(marker)point();track(el);mark(el);glide(el,true)},
+  // De longe, a letra já sobe com o palpite. Ele não conta como verso tocado.
+  onGuess(el){glide(el,true,false)},
   onActive(active){
     listening=active
     if(!active && !marker)mark()

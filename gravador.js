@@ -1,3 +1,5 @@
+import {tally} from './palpite.js'
+
 // Diário da roda. Só grava depois do toque no botão e tudo fica em memória
 // até parar, quando um único arquivo é baixado. Nada é enviado.
 const icon='<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9"/></svg>'
@@ -58,7 +60,8 @@ export function createRecorder({rail,toast,begin}){
   async function finish(){
     clearInterval(clock)
     const full=performance.now()-origin>=LIMIT*1000
-    log('fim',{limite:full})
+    const score=tally(entries)
+    log('fim',{limite:full,palpites:score})
     const saved=entries
     entries=null
     label()
@@ -76,7 +79,9 @@ export function createRecorder({rail,toast,begin}){
     setTimeout(()=>URL.revokeObjectURL(link.href),60000)
     media=stream=null
     chunks=[]
-    toast(full?'30 minutos gravados. A gravação parou e foi salva em Downloads.':'Gravação salva em Downloads.')
+    const total=score.certos+score.errados
+    toast((full?'30 minutos gravados. A gravação parou e foi salva em Downloads.':'Gravação salva em Downloads.')+
+      (total?' Palpites certos: '+score.certos+' de '+total+'.':''))
   }
   async function press(){
     if(busy)return

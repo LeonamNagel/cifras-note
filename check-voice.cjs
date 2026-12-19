@@ -422,12 +422,53 @@ async function turn(p,n,motion,durationMs){
   assert.equal(await p.locator('.outgoing').count(),0)
 }
 
+// O próximo verso acende no fim do atual, sem mudar a posição reconhecida.
+async function prediction(p){
+  const guessed=()=>p.locator(column+' .guess').evaluateAll(a=>a.map(el=>el.dataset.anchor))
+  const lines=rows(p,0)
+  const id=n=>anchor(lines.nth(n)),text=n=>verse(lines.nth(n))
+  await lines.nth(0).click()
+  await sing(p,(await text(0)).split(' ').slice(0,3).join(' '),false)
+  assert.deepEqual(await guessed(),[],'No meio do verso ainda não há palpite')
+  await sing(p,await text(0))
+  await expectLine(p,await id(0),0)
+  assert.deepEqual(await guessed(),[await id(1)])
+  const colors=await p.evaluate(()=>['.singing','.guess'].map(s=>getComputedStyle(document.querySelector('main '+s)).backgroundColor))
+  assert.notEqual(colors[0],colors[1],'Cores provisórias diferentes')
+  // Conversa não confirma nem apaga.
+  await sing(p,'cadê a cerveja gelada')
+  await expectLine(p,await id(0),0)
+  assert.deepEqual(await guessed(),[await id(1)])
+  // A voz confirma, e o palpite seguinte só vem no fim desse verso.
+  await sing(p,await text(1))
+  await expectLine(p,await id(1),0)
+  assert.deepEqual(await guessed(),[await id(2)])
+  // Pular um verso desfaz o palpite errado.
+  await sing(p,await text(3))
+  await expectLine(p,await id(3),0)
+  assert.deepEqual(await guessed(),[await id(4)])
+  // Um toque tem prioridade e limpa o palpite.
+  await lines.nth(1).click()
+  await expectLine(p,await id(1),0)
+  assert.deepEqual(await guessed(),[])
+  // O último verso da tela palpita o próximo sem virar a página.
+  const last=rows(p,2).last()
+  if(await number(p)===1){
+    await last.click()
+    const before=await number(p)
+    await sing(p,await verse(last))
+    assert.ok(await number(p)-before<=1)
+  }
+  await p.keyboard.press('Shift')
+  assert.equal(await p.locator('.guess').count(),0,'Parar a voz limpa o palpite')
+}
+
 ;(async()=>{
   const browser=await chromium.launch({channel:'chrome'})
   const failures=[]
   try{
     for(const [name,fn,size=desktop,motion='reduce'] of [
-      ['confirmar a entrada na versão A',forecast],['avanço e retomada por clique',forward],['ruído e versos omitidos',noisy],['centralizar',center],['antecipar em três colunas',anticipate],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
+      ['confirmar a entrada na versão A',forecast],['palpite do próximo verso',prediction],['avanço e retomada por clique',forward],['ruído e versos omitidos',noisy],['centralizar',center],['antecipar em três colunas',anticipate],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
       ['parcial contínua com ruído',continuous],['clique durante parcial aberta',openPartial],['volta após salto errado',choir],['voz atrasada no coro',lateSinger],['retomada',resume],['rodapé',p=>turn(p,1,'reduce'),portrait],
       ['duas colunas',p=>turn(p,2,'no-preference'),landscape,'no-preference'],
       ['três colunas',p=>turn(p,3,'no-preference'),desktop,'no-preference'],

@@ -1,4 +1,5 @@
 import {createMatcher,createRecovery,createForeign,createCrowd} from './match.js'
+import {createGuess} from './palpite.js'
 
 const $=selector=>document.querySelector(selector)
 const Recognition=window.SpeechRecognition || window.webkitSpeechRecognition
@@ -104,14 +105,14 @@ function localOptions(){
   }
 }
 
-export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=>{},toast=()=>{},log=()=>{},recording=()=>false}){
+export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=>{},onGuess=()=>{},toast=()=>{},log=()=>{},recording=()=>false}){
   const button=$('#voice'), dialog=$('#voiceDialog'), local=localOptions()
   let recognizer,timer,pages,page,rows=[],cursor=-1,auto=true
   let songKey,discard=-1,lastFinal='',finalAt=0
   let recent='',firstResult=0,pending=[],ignored=[]
   let seekAt=-Infinity,held=new Map(),consumed=null
   let shadow=null,advanced=null,tapped=-1
-  let align,recover,foreign,crowd,kinds,proposal,lastMove=0,lastWord=0,interval=0
+  let align,recover,foreign,crowd,kinds,guess,proposal,lastMove=0,lastWord=0,interval=0
   function status(text){
     button.querySelector('span').textContent=text
     button.ariaPressed=String(!!recognizer)
@@ -140,6 +141,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     }
     consumed=shadow=advanced=null
     clear()
+    guess?.reset()
     startPhrase()
     if(pages!==list){
       pages=list
@@ -150,6 +152,18 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       recover=createRecovery(lines)
       foreign=createForeign(lines)
       crowd=createCrowd(lines)
+      const own=rows
+      guess=createGuess(lines,{log,
+        show(index){
+          own[index].el.classList.add('guess')
+          onGuess(own[index].el)
+        },
+        hide(index,result){
+          own[index].el.classList.remove('guess')
+          // O palpite errou e a posição é a mesma: a tela volta a ela.
+          if(result==='repetiu')onGuess(own[cursor]?.el)
+        }
+      })
     }
     page=index
     describe()
@@ -168,7 +182,8 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     log('musica',{chave:songKey,pagina:page,antecipar:auto,confirmado:cursor,
       versos:rows.map(row=>[row.el.dataset.anchor,row.text,[...row.visible]])})
   }
-  function highlight(index){
+  function highlight(index,manual=true){
+    guess.at(index,manual)
     clear()
     cursor=index
     const el=rows[cursor].el
@@ -205,6 +220,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     pending=[]
     startPhrase()
     current?.abort()
+    guess?.reset()
     clear()
     onActive(false)
     status('Voz')
@@ -242,7 +258,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     lastMove=now
     clearCarry()
     const row=rows[near.index]
-    highlight(near.index)
+    highlight(near.index,false)
     if(auto && pages[page].columns.length===3)center(row)
     else if(!row.visible.has(page)){
       page=[...row.visible.keys()][0]
@@ -341,7 +357,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
         page=destinations[0]
         jump(page)
       }
-      highlight(index)
+      highlight(index,false)
     }
     status('Parar')
     if(three){
@@ -439,6 +455,8 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       lastWord=now
       const last=results.at(-1)
       track(parts.join(' ').trim(),parts.slice(1).join(' '),last.isFinal,last[0].confidence,now,origin)
+      const heard=parts.slice(1).join(' ')
+      guess.hear(parts.join(' ').trim(),advanced?.origin===origin?heard.trim().split(/\s+/).slice(advanced.count).join(' '):heard)
       log('posicao',{verso:cursor,pagina:page})
     }
     engine.onerror=event=>{
