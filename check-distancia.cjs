@@ -63,6 +63,8 @@ const url='http://127.0.0.1:4184/'
       assert.equal(await p.locator('main .column').count(),1)
       assert.ok(s.seen>=(height>=900?7:6) && s.seen<=9,'versos na tela '+s.seen)
       assert.ok(!s.wide)
+      const inset=await p.evaluate(()=>parseFloat(getComputedStyle(document.querySelector('main .column')).paddingLeft))
+      assert.ok(inset>width*.05 && inset<width*.2,'letra afastada da borda '+inset)
 
       // O microfone liga pelo menu compacto, sem abrir os controles.
       await p.click('#stageVoice')

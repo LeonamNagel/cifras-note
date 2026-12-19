@@ -350,6 +350,30 @@ function defaultSize(){
   if(innerWidth<1050)return 24
   return song.raw ? 24 : 34
 }
+// De longe, afaste o bloco inteiro da borda: um terço do espaço livre à
+// esquerda e dois à direita, como na margem clássica de página. Os versos continuam alinhados
+// entre si e os acordes, nas sílabas. O verso mais longo limita o recuo,
+// para nenhuma linha quebrar por causa dele.
+function middle(){
+  const col=main.firstChild,range=document.createRange()
+  col.style.paddingInline=''
+  const box=col.getBoundingClientRect()
+  const widths=[...col.querySelectorAll('.line,.chords')].map(el=>{
+    range.selectNodeContents(el)
+    return Math.max(0,...Array.from(range.getClientRects(),r=>r.right-box.left))
+  }).sort((a,b)=>a-b)
+  if(!widths.length)return
+  const free=Math.max(0,Math.floor(box.width-widths.at(-1)-4))
+  const common=widths[Math.floor((widths.length-1)*.8)]
+  const height=col.offsetHeight
+  let left=Math.min(free,Math.round((box.width-common)/3))
+  // Um acorde mais largo que a sílaba ainda pode quebrar a linha. Recue menos.
+  for(;left>0;left=left>8?left>>1:0){
+    col.style.paddingInline=left+'px '+Math.min(left,free-left)+'px'
+    if(col.offsetHeight<=height)return
+  }
+  col.style.paddingInline=''
+}
 function layout(){
   const [min,max]=distance?[28,88]:[16,44]
   const size=Math.min(max,Math.max(min,distance?farSize():defaultSize()+zoom))
@@ -362,6 +386,10 @@ function layout(){
   trail=[...new Set(pages.flatMap(p=>p.columns))].flatMap(c=>[...c.querySelectorAll('[data-anchor]')])
   page=pageFor(position)
   show()
+  if(distance){
+    middle()
+    glide(main.querySelector('[data-anchor="'+position+'"]'),false)
+  }
   if(marker)point(trail.find(el=>el.dataset.anchor===marker))
   voice.follow(pages,page,[songId(base),song.variant,isolated].join(':'))
 }
