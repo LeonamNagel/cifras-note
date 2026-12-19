@@ -2,6 +2,7 @@ import {createLibrary} from './library.js'
 import {songId,write,startCatalog,loadExtras,fillCatalog} from './catalog.js'
 import {arrange,chordList} from './harmony.js'
 import {setupGuitar} from './guitar.js'
+import {setupTuner} from './afinador.js'
 import {rehearsal} from './rehearsal.js'
 import {setupStorage} from './storage.js'
 import {parse,withoutTabs} from './parser.js'
@@ -20,6 +21,7 @@ const icons = {
   full:'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5',
   exit:'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
   plus:'M4 12h16M12 4v16',
+  tuner:'M4 18a8 8 0 0 1 16 0M12 18l4-8M12 5v2',
 }
 const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))
@@ -405,6 +407,15 @@ main.addEventListener('touchend',e=>{
   touch=null
 },{passive:false})
 $('#tools').onclick=()=>$('#options').showModal()
+// O microfone fica só com o afinador. Ao fechar, a escuta volta se estava ligada.
+setupTuner({
+  pause(){
+    const active=listening
+    if(active)voice.stop()
+    return active
+  },
+  resume:()=>$('#voice').click()
+})
 const importer=$('#importer'), target=$('#target'), input=$('#text')
 $('#add').onclick=()=>{
   $('#options').close()

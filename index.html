@@ -8,6 +8,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="afinador.css">
 <link rel="stylesheet" href="library.css">
 <link rel="stylesheet" href="guitar.css">
 <header>
@@ -71,6 +72,7 @@
 <dialog id="options" class="sheet">
   <h2>Mais opções</h2>
   <button id="add"><i data-icon="plus"></i>Importar cifra</button>
+  <button id="openTuner"><i data-icon="tuner"></i>Afinador</button>
   <button id="voiceSettings"><i data-icon="sound"></i>Configurar voz</button>
   <button id="backup"><i data-icon="save"></i>Exportar meus dados</button>
   <button id="exportSets"><i data-icon="save"></i>Exportar apenas repertórios e fila</button>
@@ -84,6 +86,18 @@
   <p>O backup inclui preferências, importações, repertórios e notas pessoais. As cifras baixadas ficam na pasta do projeto.</p></details>
 </dialog>
 <dialog id="sections" class="sheet"><h2>Mapa da música</h2><div id="sectionList"></div></dialog>
+<dialog id="tuner" class="sheet" aria-labelledby="tunerTitle">
+  <h2 id="tunerTitle">Afinador</h2>
+  <div id="tunerKind" role="group" aria-label="Instrumento"></div>
+  <b id="tunerNote"></b>
+  <div id="tunerDetail"></div>
+  <div id="tunerDial" aria-hidden="true"><i></i></div>
+  <div id="tunerScale" aria-hidden="true"><span>Baixa</span><span>Alta</span></div>
+  <p id="tunerHint" role="status"></p>
+  <div class="tunerRetry"><button id="tunerRetry" hidden>Tentar de novo</button></div>
+  <div id="tunerStrings" role="group" aria-label="Escolher corda"></div>
+  <p id="tunerTip">Corda muito frouxa? Toque na letra dela para fixar. O som fica neste aparelho.</p>
+</dialog>
 <dialog id="rehearsal" class="sheet">
   <h2>Ensaio</h2>
   <label>Estou praticando<select id="part"></select></label>

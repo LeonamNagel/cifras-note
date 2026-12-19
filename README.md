@@ -118,6 +118,14 @@ O leitor usa a versão A, escolhida após o teste de canto com violão. O [labor
 
 O serviço de fala do navegador pode usar a internet e enviar áudio para transcrição. O app mantém apenas algumas palavras recentes em memória durante a escuta. Não grava áudio nem salva as transcrições.
 
+## Afinador
+
+Abra **Mais opções** e **Afinador**. Escolha violão (E A D G B E) ou ukulele (G C E A) e toque uma corda de cada vez. O afinador mostra a corda, se está baixa ou alta e quando afinou. Se a corda estiver muito frouxa, toque na letra dela para fixar o alvo.
+
+O som é analisado no próprio aparelho, sem gravar nem enviar. O acompanhamento por voz pausa enquanto o afinador está aberto e volta ao fechar, se estava ligado.
+
+Para testar a tela com cordas simuladas, rode `node check-afinador.cjs` com o app local aberto. Use `CIFRAS_URL` para apontar para outra porta.
+
 ## Controle de qualidade das cifras
 
 Na pasta do projeto, com Node, Playwright e Google Chrome instalados, execute
