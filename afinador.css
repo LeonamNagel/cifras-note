@@ -6,9 +6,10 @@
 #tuner [aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
 #tunerNote{display:block;margin-top:14px;font-size:96px;line-height:1;font-weight:700}
 #tunerDetail{height:1.5em;color:var(--muted)}
-#tunerDial{position:relative;height:56px;margin:12px 0 8px;border-radius:10px;overflow:hidden;background:linear-gradient(90deg,transparent 45%,color-mix(in srgb,var(--good) 28%,transparent) 45% 55%,transparent 55%),var(--field,#141518)}
+#tunerDial{position:relative;height:56px;margin:12px 0 8px;border-radius:10px;overflow:hidden;background:linear-gradient(90deg,transparent 40.7%,color-mix(in srgb,var(--good) 28%,transparent) 40.7% 59.3%,transparent 59.3%),var(--field,#141518)}
 #tunerDial:before{content:"";position:absolute;inset:0 auto 0 calc(50% - 1px);width:2px;background:var(--muted)}
-#tunerDial i{position:absolute;inset:6px auto 6px var(--at,50%);width:6px;margin-left:-3px;border-radius:3px;background:var(--gold);transition:left .09s linear}
+#tuner.fading #tunerDial i{opacity:.45}
+#tunerDial i{position:absolute;inset:6px auto 6px var(--at,50%);width:6px;margin-left:-3px;border-radius:3px;background:var(--gold);transition:left .12s linear,opacity .3s}
 #tuner[data-state=idle] #tunerDial i{visibility:hidden}
 #tuner[data-state=tuned] #tunerDial i{background:var(--good)}
 #tuner[data-state=tuned] :is(#tunerNote,#tunerHint){color:var(--good)}

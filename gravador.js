@@ -11,6 +11,9 @@ function dataUrl(blob){
   })
 }
 
+// Se alguém esquecer ligado, a gravação para e salva sozinha.
+export const LIMIT=30*60
+
 export function createRecorder({rail,toast,begin}){
   let entries=null,origin=0,stream,media,chunks=[],busy=false,clock
   const button=document.createElement('button')
@@ -44,14 +47,18 @@ export function createRecorder({rail,toast,begin}){
     entries=[]
     origin=performance.now()
     log('inicio',{som:audio,data:new Date().toISOString(),navegador:navigator.userAgent,tela:[innerWidth,innerHeight]})
-    clock=setInterval(label,1000)
+    clock=setInterval(()=>{
+      label()
+      if(performance.now()-origin>=LIMIT*1000)press()
+    },1000)
     label()
     begin()
     toast(audio?'Gravando som e acompanhamento. Se o destaque errar, toque no verso certo.':'Sem acesso ao som. Gravando só o acompanhamento.')
   }
   async function finish(){
     clearInterval(clock)
-    log('fim')
+    const full=performance.now()-origin>=LIMIT*1000
+    log('fim',{limite:full})
     const saved=entries
     entries=null
     label()
@@ -69,9 +76,9 @@ export function createRecorder({rail,toast,begin}){
     setTimeout(()=>URL.revokeObjectURL(link.href),60000)
     media=stream=null
     chunks=[]
-    toast('Gravação salva em Downloads.')
+    toast(full?'30 minutos gravados. A gravação parou e foi salva em Downloads.':'Gravação salva em Downloads.')
   }
-  button.onclick=async()=>{
+  async function press(){
     if(busy)return
     busy=true
     button.blur()
@@ -79,6 +86,7 @@ export function createRecorder({rail,toast,begin}){
     catch{toast('Não foi possível salvar a gravação.')}
     finally{busy=false}
   }
+  button.onclick=press
   window.addEventListener('beforeunload',e=>{if(entries)e.preventDefault()})
   label()
   rail.append(button)

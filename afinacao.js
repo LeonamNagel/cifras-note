@@ -10,12 +10,38 @@ export const noteName=freq=>names[((Math.round(midi(freq))%12)+12)%12]
 export const centsBetween=(freq,target)=>1200*Math.log2(freq/target)
 
 const LOWEST=62, HIGHEST=700
+// Janela em amostras. Quase 0,2 s de som deixa a leitura dos bordões firme.
+export const windowFor=rate=>rate>50000?16384:8192
+
+function biquad(input,rate,freq,high){
+  const w=2*Math.PI*freq/rate,cos=Math.cos(w),alpha=Math.sin(w)/Math.SQRT2,a0=1+alpha
+  const edge=(high?1+cos:1-cos)/2/a0,middle=(high?-2:2)*edge,a1=-2*cos/a0,a2=(1-alpha)/a0
+  const out=new Float32Array(input.length)
+  let x1=0,x2=0,y1=0,y2=0
+  for(let i=0;i<input.length;i++){
+    const x=input[i],y=edge*x+middle*x1+edge*x2-a1*y1-a2*y2
+    out[i]=y
+    x2=x1;x1=x;y2=y1;y1=y
+  }
+  return out
+}
+// Tira o zumbido da tomada, o chiado e os harmônicos altos, que nas cordas de
+// aço soam um pouco agudos. Depois reduz as amostras, para calcular rápido.
+function prepare(samples,rate){
+  const clean=biquad(biquad(biquad(samples,rate,72,true),rate,1100),rate,1100)
+  const step=Math.max(1,Math.floor(rate/22000)),skip=Math.floor(samples.length*.06)
+  const result=new Float32Array(Math.floor((clean.length-skip)/step))
+  for(let i=0;i<result.length;i++)result[i]=clean[skip+i*step]
+  return [result,rate/step]
+}
+
 // Compara o som com ele mesmo atrasado. O primeiro atraso em que os dois quase
 // coincidem é o período da corda, mesmo quando o microfone corta o grave.
-export function detectPitch(samples,rate){
+export function detectPitch(input,inputRate){
+  const [samples,rate]=prepare(input,inputRate)
   let power=0
   for(const value of samples)power+=value*value
-  if(Math.sqrt(power/samples.length)<.002)return null
+  if(Math.sqrt(power/samples.length)<.0004)return null
   const longest=Math.ceil(rate/LOWEST), shortest=Math.floor(rate/HIGHEST)
   const size=samples.length-longest-1
   if(size<longest)return null
@@ -38,12 +64,23 @@ export function detectPitch(samples,rate){
   const best=Math.max(0,...peaks.map(i=>match[i]))
   // Palmas, conversa e violões juntos não têm um período claro.
   if(best<.88)return null
-  const chosen=peaks.find(i=>match[i]>=best*.93)
-  const before=match[chosen-1],peak=match[chosen],after=match[chosen+1]
-  const bend=before-2*peak+after
-  return rate/(chosen+(bend?(before-after)/(2*bend):0))
+  const summit=i=>{
+    const before=match[i-1],after=match[i+1],bend=before-2*match[i]+after
+    return i+(bend?(before-after)/(2*bend):0)
+  }
+  // Vários períodos seguidos medem melhor que um só.
+  const first=summit(peaks.find(i=>match[i]>=best*.93))
+  let period=first
+  for(let n=2;n*first<longest;n++){
+    const next=peaks.find(i=>Math.abs(i-n*period)<=1.5)
+    if(!next || match[next]<best*.93)break
+    period=summit(next)/n
+  }
+  return rate/period
 }
 
+// Tempo que a última leitura fica na tela depois que o som acaba.
+const HOLD=3000
 const median=list=>[...list].sort((a,b)=>a-b)[Math.floor(list.length/2)]
 // Transforma leituras soltas em uma indicação estável. Sem corda escolhida,
 // usa a mais próxima do som.
@@ -73,19 +110,27 @@ export function createTracker(strings){
     if(freq){
       heard=now
       note=noteName(freq)
-      recent.push(centsBetween(freq,targets[current]))
-      if(recent.length>5)recent.shift()
-    }else if(current!==null && now-heard>1500)reset()
+      const value=centsBetween(freq,targets[current])
+      // Girar a tarraxa move o ponteiro na hora. Parada, a média segura o tremor.
+      if(recent.length>2 && recent.slice(-2).every(c=>Math.abs(c-value)<8) && Math.abs(median(recent)-value)>6)recent=recent.slice(-2)
+      recent.push(value)
+      if(recent.length>9)recent.shift()
+    }else if(current!==null && now-heard>HOLD)reset()
     if(current===null || !recent.length)return null
-    const cents=median(recent)
+    // Média do miolo: ignora os extremos e não salta entre leituras.
+    const sorted=[...recent].sort((a,b)=>a-b),cut=Math.floor(sorted.length/4)
+    const middle=sorted.slice(cut,sorted.length-cut)
+    const cents=middle.reduce((sum,c)=>sum+c,0)/middle.length
+    // Logo após o toque a corda soa aguda e desce. Espere ela assentar.
+    const settled=recent.length>5 && middle.at(-1)-middle[0]<2
     // Para confirmar, a corda fica um instante no ponto. Depois há uma folga
     // maior, para a palavra "afinada" não piscar.
-    if(Math.abs(cents)>(tuned?9:5)){since=null;tuned=false}
-    else if(freq){
+    if(Math.abs(cents)>(tuned?5:3)){since=null;tuned=false}
+    else if(freq && (settled || tuned)){
       since??=now
-      if(now-since>=400)tuned=true
+      if(now-since>=500)tuned=true
     }
-    return {index:current,cents,note,tuned}
+    return {index:current,cents,note,tuned,fading:now-heard>400}
   }
   return {push,reset,lock(index){locked=index;reset()}}
 }

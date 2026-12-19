@@ -1,4 +1,4 @@
-import {instruments,detectPitch,createTracker} from './afinacao.js'
+import {instruments,detectPitch,createTracker,windowFor} from './afinacao.js'
 
 const $=selector=>document.querySelector(selector)
 const problems={
@@ -14,23 +14,32 @@ export function setupTuner({pause,resume}){
   let kind='violao',locked=null,tracker,stream,context,timer,attempt=0,paused=false
   const strings=()=>instruments[kind].strings
 
+  // Em centésimos de semitom. Perto do alvo, o número vale mais que o ponteiro.
+  const offset=cents=>{
+    const value=Math.round(cents)
+    return value?(value>0?'+':'−')+Math.abs(value):'0'
+  }
+  // Amplia a região perto do centro, onde a tarraxa pede ajuste fino.
+  const place=cents=>50+Math.sign(cents)*Math.min(1,Math.abs(cents)/50)**.6*50
   function say(text){
     // O leitor de tela só deve falar quando a orientação muda.
     if(hint.textContent!==text)hint.textContent=text
   }
   function draw(state){
     const index=state?.index ?? locked
+    dialog.classList.toggle('fading',!!state?.fading)
     dialog.dataset.state=!state?'idle':state.tuned?'tuned':state.cents<0?'low':'high'
     note.textContent=index===null?'–':strings()[index][0]
-    detail.textContent=index===null?'':strings().length-index+'ª corda'+(state && state.note!==strings()[index][0]?' · ouvindo '+state.note:'')
-    dial.style.setProperty('--at',50+Math.max(-50,Math.min(50,state?.cents || 0))+'%')
+    detail.textContent=index===null?'':strings().length-index+'ª corda'+(state && state.note!==strings()[index][0]?' · ouvindo '+state.note:'')+(state?' · '+offset(state.cents):'')
+    dial.style.setProperty('--at',place(state?.cents || 0)+'%')
     for(const [i,button] of [...list.children].entries()){
       button.classList.toggle('now',i===index)
       button.ariaPressed=String(i===locked)
     }
     if(!state)say(locked===null?'Toque uma corda de cada vez':'Toque a corda escolhida')
     else if(state.tuned)say('Afinada')
-    else if(Math.abs(state.cents)<=5)say('Quase lá, deixe soar')
+    else if(Math.abs(state.cents)<=3)say('Quase lá, deixe soar')
+    else if(Math.abs(state.cents)<=10)say(state.cents<0?'Falta pouco, aperte devagar':'Falta pouco, solte devagar')
     else say(state.cents<0?'Baixa, aperte a corda':'Alta, solte a corda')
   }
   function choose(name){
@@ -82,7 +91,7 @@ export function setupTuner({pause,resume}){
       stream=input
       input.getAudioTracks()[0].onended=()=>{if(mine===attempt)fail()}
       const analyser=audio.createAnalyser()
-      analyser.fftSize=audio.sampleRate>50000?8192:4096
+      analyser.fftSize=windowFor(audio.sampleRate)
       audio.createMediaStreamSource(input).connect(analyser)
       const samples=new Float32Array(analyser.fftSize)
       timer=setInterval(()=>{

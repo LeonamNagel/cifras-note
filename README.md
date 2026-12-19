@@ -123,7 +123,7 @@ Com o microfone ligado, clique ou toque em um verso para acompanhar dali em dian
 
 Com várias pessoas cantando, o leitor prefere os versos próximos. Se alguém canta atrasado, o destaque fica onde está. Depois de um salto, volta ao trecho anterior se dois versos seguidos só fizerem sentido lá.
 
-Para analisar uma roda de verdade, toque no círculo discreto à direita da barra de seções, presente também no Palco. Ele liga a voz e grava o som do microfone, o texto reconhecido, a posição e os seus toques. Se o destaque errar, toque no verso certo ou use as setas. Toque de novo para parar e baixar um único arquivo `roda-….json` em Downloads. Enquanto grava, o tempo aparece em vermelho. O arquivo contém a voz de quem está por perto: avise a roda e não o coloque no Git.
+Para analisar uma roda de verdade, toque no círculo discreto à direita da barra de seções, presente também no Palco. Ele liga a voz e grava o som do microfone, o texto reconhecido, a posição e os seus toques. Se o destaque errar, toque no verso certo ou use as setas. Toque de novo para parar e baixar um único arquivo `roda-….json` em Downloads. Se alguém esquecer ligado, a gravação para e é salva sozinha em 30 minutos. Trocar de música não interrompe: o arquivo registra cada música aberta. Enquanto grava, o tempo aparece em vermelho. O arquivo contém a voz de quem está por perto: avise a roda e não o coloque no Git.
 
 O leitor usa a versão A, escolhida após o teste de canto com violão. O [laboratório de voz](laboratorio-voz.md) explica as decisões e como reproduzir os testes.
 
@@ -131,7 +131,7 @@ O serviço de fala do navegador pode usar a internet e enviar áudio para transc
 
 ## Afinador
 
-Abra **Mais opções** e **Afinador**. Escolha violão (E A D G B E) ou ukulele (G C E A) e toque uma corda de cada vez. O afinador mostra a corda, se está baixa ou alta e quando afinou. Se a corda estiver muito frouxa, toque na letra dela para fixar o alvo.
+Abra **Mais opções** e **Afinador**. Escolha violão (E A D G B E) ou ukulele (G C E A) e toque uma corda de cada vez. O afinador mostra a corda, se está baixa ou alta e quando afinou. O número ao lado da corda é a distância em centésimos de semitom. *Afinada* só aparece até 3 centésimos do ponto, depois de a corda assentar. Se a corda estiver muito frouxa, toque na letra dela para fixar o alvo.
 
 O som é analisado no próprio aparelho, sem gravar nem enviar. O acompanhamento por voz pausa enquanto o afinador está aberto e volta ao fechar, se estava ligado.
 

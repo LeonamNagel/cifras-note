@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {instruments,frequency,detectPitch,noteName,centsBetween,createTracker} from './afinacao.js'
+import {instruments,frequency,detectPitch,noteName,centsBetween,createTracker,windowFor} from './afinacao.js'
 
 const rate=48000
 const shift=(freq,cents)=>freq*2**(cents/1200)
@@ -8,7 +8,7 @@ const shift=(freq,cents)=>freq*2**(cents/1200)
 function pluck(freq,{weights=[1,.7,.5,.3,.2],noise=0,gain=.1,sampleRate=rate}={}){
   let seed=7
   const random=()=>(seed=seed*16807%2147483647)/2147483647*2-1
-  return Float32Array.from({length:4096},(_,i)=>{
+  return Float32Array.from({length:windowFor(sampleRate)},(_,i)=>{
     const t=i/sampleRate
     return gain*(weights.reduce((sum,w,n)=>sum+w*Math.sin(2*Math.PI*freq*(n+1)*t+n),0)*Math.exp(-t*3)+noise*random())
   })
@@ -36,7 +36,7 @@ test('microfone que corta o grave e barulho leve não mudam a corda',()=>{
 })
 
 test('silêncio e ruído não viram nota',()=>{
-  assert.equal(detectPitch(new Float32Array(4096),rate),null)
+  assert.equal(detectPitch(new Float32Array(windowFor(rate)),rate),null)
   assert.equal(detectPitch(pluck(110,{weights:[],noise:1}),rate),null)
   assert.equal(noteName(shift(440,-100)),'G#')
 })
@@ -52,10 +52,10 @@ test('indica baixa, alta e só confirma a afinação depois de estabilizar',()=>
   assert.ok(feed(tracker,shift(a,-30),60,6).cents<-25)
   assert.ok(feed(tracker,shift(a,30),500,6).cents>25)
   assert.equal(feed(tracker,a,1000,4).tuned,false)
-  const done=feed(tracker,a,1240,10)
+  const done=feed(tracker,a,1240,14)
   assert.deepEqual([done.index,done.tuned],[1,true])
-  assert.equal(feed(tracker,shift(a,7),1900,6).tuned,true)
-  assert.equal(feed(tracker,shift(a,15),2300,6).tuned,false)
+  assert.equal(feed(tracker,shift(a,4),2100,6).tuned,true)
+  assert.equal(feed(tracker,shift(a,15),2500,6).tuned,false)
 })
 
 test('um engano isolado não troca a corda e o silêncio limpa a indicação',()=>{
@@ -64,7 +64,8 @@ test('um engano isolado não troca a corda e o silêncio limpa a indicação',()
   assert.equal(tracker.push(196,400).index,1)
   assert.equal(tracker.push(110,460).index,1)
   assert.equal(tracker.push(null,1000).index,1)
-  assert.equal(tracker.push(null,2100),null)
+  assert.equal(tracker.push(null,2100).fading,true)
+  assert.equal(tracker.push(null,3600),null)
 })
 
 test('corda escolhida continua sendo o alvo mesmo muito frouxa',()=>{
@@ -74,4 +75,20 @@ test('corda escolhida continua sendo o alvo mesmo muito frouxa',()=>{
   const state=feed(tracker,loose,1000,6)
   assert.equal(state.index,1)
   assert.ok(state.cents<-290)
+})
+
+test('sete centésimos fora não vira afinada e corda baixinha ainda é lida',()=>{
+  const a=frequency(['A',2])
+  for(const cents of [-7,7]){
+    const tracker=createTracker(instruments.violao.strings)
+    for(let i=0;i<40;i++)assert.ok(!tracker.push(shift(a,cents),i*60)?.tuned)
+  }
+  const found=detectPitch(pluck(a,{gain:.002,noise:.1}),rate)
+  assert.ok(found && Math.abs(centsBetween(found,a))<2)
+})
+
+test('o ataque agudo da corda não confirma antes de assentar',()=>{
+  const a=frequency(['A',2]),tracker=createTracker(instruments.violao.strings)
+  // Corda 7 centésimos baixa, que soa aguda no toque e desce.
+  for(let i=0;i<40;i++)assert.ok(!tracker.push(shift(a,-7+9*Math.exp(-i*60/140)),i*60)?.tuned)
 })
