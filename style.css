@@ -234,6 +234,8 @@ footer{height:clamp(64px,10vh,92px)}
 /* Só cresce para os lados: acima e abaixo cobriria o acorde vizinho. */
 .line:is(.singing,.marked){background:var(--mark);box-shadow:4px 0 var(--mark),-4px 0 var(--mark),-10px 0 var(--gold)}
 .line.guess:not(.singing){background:var(--guess);box-shadow:4px 0 var(--guess),-4px 0 var(--guess),-10px 0 var(--gold)}
+/* O destaque anda com o palpite. O verso que termina guarda só a barra. */
+main:has(.guess) .line.singing{background:none;box-shadow:-10px 0 var(--past)}
 .line:is(.singing,.guess) [data-chord]:is(:hover,:focus-visible){background:none}
 main{position:relative;overflow:clip;overflow-clip-margin:10px}
 .column.outgoing{position:absolute;top:0;pointer-events:none}
