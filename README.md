@@ -10,6 +10,19 @@ No Mac, dois cliques em `abrir.command` ligam o servidor e abrem o Chrome. Deixe
 
 O app usa HTML, CSS e módulos JS. Os TXT ficam fora do Git. Sem eles, a instalação abre os guias com trechos e aceita importações por texto ou arquivo. O endereço local vale apenas no próprio aparelho.
 
+## Pastas
+
+- `app/`: código e estilos do leitor
+- `imagens/`: ícones e ilustração
+- `cifras/`: textos que o app mostra. Fora do Git
+- `originais/`: cópia intocada de cada download, com a origem. Fora do Git
+- `gravacoes/`: gravações da roda. Fora do Git
+- `ferramentas/`: downloads, auditoria e laboratório de voz
+- `testes/`: testes automáticos
+- `docs/`: ideias, pauta do luau e laboratório de voz
+
+`index.html`, `sw.js` e `manifest.webmanifest` ficam na entrada porque o navegador os procura ali.
+
 ## Da primeira música à última
 
 - Em local escuro, toque no sol do cabeçalho, ou da barra de seções no Palco, para usar o tema claro. A lua volta ao escuro. A escolha fica salva.
@@ -18,7 +31,7 @@ O app usa HTML, CSS e módulos JS. Os TXT ficam fora do Git. Sem eles, a instala
 - Clique em **Principal** para consultar a fonte ou escolher outro arranjo. **Tom** muda semitons e capotraste por versão. A forma é a posição na mão. O tom real é o resultado que se ouve. Confira avisos de afinação diferente.
 - Passe o mouse ou toque no acorde. Compare as posições, veja a pestana, o baixo e os dedos e marque para estudar. A estimativa de facilidade considera as posições sugeridas. A convenção aqui usa 9 como nona adicionada e 7(9) com a sétima. Confira notações ambíguas com a fonte.
 - **S** abre o mapa. **F** entra no Palco e a seta no topo revela os controles. Tela cheia e bloqueio da suspensão dependem do aparelho. Use Espaço, setas, Page Up/Down, pedais que enviem essas teclas, toque lateral ou deslize horizontal.
-- **D** liga o modo Distância, para ler a pouco mais de 2 metros. Uma coluna, letra de até 52 px e contraste máximo, em tela cheia. O bloco da letra se afasta da borda, com um terço do espaço livre à esquerda e dois à direita, até onde o verso mais longo permite. Toque em um verso para levar o marcador até ele, com ou sem voz. Sem voz, outro toque no mesmo verso tira o marcador. Com a voz ligada, o verso atual fica sempre a um quarto do topo e a letra sobe devagar. Com voz ou marcador, as setas andam um verso por vez. Sem eles, quase uma tela. As teclas **-** e **=** diminuem e aumentam a letra. Esse tamanho vale para todas as músicas. `node check-distancia.cjs` confere o modo com fala simulada.
+- **D** liga o modo Distância, para ler a pouco mais de 2 metros. Uma coluna, letra de até 52 px e contraste máximo, em tela cheia. O bloco da letra se afasta da borda, com um terço do espaço livre à esquerda e dois à direita, até onde o verso mais longo permite. Toque em um verso para levar o marcador até ele, com ou sem voz. Sem voz, outro toque no mesmo verso tira o marcador. Com a voz ligada, o verso atual fica sempre a um quarto do topo e a letra sobe devagar. Com voz ou marcador, as setas andam um verso por vez. Sem eles, quase uma tela. As teclas **-** e **=** diminuem e aumentam a letra. Esse tamanho vale para todas as músicas. `node testes/check-distancia.cjs` confere o modo com fala simulada.
 - **E** abre Ensaio. Isole um trecho para que o avanço ao final volte ao início dele. Toque no valor de bpm no ritmo desejado e ligue o metrônomo. As notas e os pontos difíceis pertencem à seção e à versão.
 - **Luau** permite montar, salvar e reordenar a fila. **N** toca a próxima. A mistura considera posições, tom, trocas, artistas, histórico e preferências. Para os climas temáticos use **Marcar clima e estilo** nas músicas que você conhece. O app usa sua classificação de energia.
 - Em **…** exporte todos os dados pessoais ou apenas os repertórios e a fila. Para ambos use **Restaurar backup**. Conflitos favorecem os dados locais. O arquivo reduzido só referencia as músicas, portanto o destino precisa ter o mesmo catálogo. Guarde o backup completo com cuidado, pois inclui textos importados e anotações.
@@ -40,7 +53,7 @@ A voz é opcional. Em **… → Configurar voz**, escolha processamento exclusiv
 
 ## Verificação
 
-Com Node recente, rode `node --test *.test.mjs`. Os testes de harmonia incluem os TXT presentes em `cifras/`. Com Chrome, Playwright e o servidor local em execução, rode `node check-reader.cjs`. O teste percorre as versões disponíveis em seis combinações de tela e fonte, compara os acordes e procura colisões, cortes nas colunas, títulos isolados e grandes sobras no início. Confira a contagem de versões para distinguir uma instalação só com guias do catálogo completo.
+Com Node recente, rode `node --test testes/*.test.mjs`. Os testes de harmonia incluem os TXT presentes em `cifras/`. Com Chrome, Playwright e o servidor local em execução, rode `node testes/check-reader.cjs`. O teste percorre as versões disponíveis em seis combinações de tela e fonte, compara os acordes e procura colisões, cortes nas colunas, títulos isolados e grandes sobras no início. Confira a contagem de versões para distinguir uma instalação só com guias do catálogo completo.
 
 ## Baixar Desenho de Deus
 
@@ -48,7 +61,7 @@ O script abre a [cifra pública de Armandinho no Cifra Club](https://www.cifracl
 
 ```sh
 cd "/Users/leonamnagel/Documents/Cifras Note"
-node baixar-desenho-de-deus.cjs
+node ferramentas/baixar-desenho-de-deus.cjs
 ```
 
 O destino é `~/Downloads/desenho-de-deus.txt`, em UTF-8. Se o arquivo já existir, o script o preserva. Se o acesso for negado ou a validação da página falhar, a resposta não é gravada.
@@ -59,10 +72,10 @@ O comando acima baixa apenas o TXT avulso. Para incluir as cifras no app, execut
 
 ```sh
 cd "/Users/leonamnagel/Documents/Cifras Note"
-node baixar-repertorio.cjs
+node ferramentas/baixar-repertorio.cjs
 ```
 
-A rotina usa a lista de músicas e versões de `songs.js` e `repertorio.js`. Ela grava um TXT por música em `~/Downloads/cifras-note/originais/`, com o nome `artista--musica.txt`. Reaproveita o download anterior de Desenho de Deus quando reconhecido. Os demais arquivos ausentes são baixados em sequência pelo Chrome.
+A rotina usa a lista de músicas e versões de `songs.js` e `repertorio.js`. Ela grava um TXT por música em `originais/`, com o nome `artista--musica.txt`. Reaproveita o download anterior de Desenho de Deus quando reconhecido. Os demais arquivos ausentes são baixados em sequência pelo Chrome.
 
 Execute o comando novamente para completar downloads pendentes. Arquivos existentes são preservados. Se houver falhas, a rotina informa os títulos afetados, continua com os demais e termina com código de erro. A validação confere a página de origem nos downloads e verifica se o texto contém acordes reconhecidos pelo importador. A rotina também salva cópias em `cifras/` dentro do app. Se uma cópia já existir e for diferente, ela é preservada e a divergência é informada.
 
@@ -73,37 +86,37 @@ Ao abrir o [Cifras Note local](http://127.0.0.1:4184/), as cifras completas são
 Para procurar versões no catálogo inteiro, execute na pasta do projeto
 
 ```sh
-node baixar-repertorio.cjs --simplificadas
+node ferramentas/baixar-repertorio.cjs --simplificadas
 ```
 
 Para uma ou mais músicas, acrescente os identificadores do catálogo
 
 ```sh
-node baixar-repertorio.cjs --simplificadas armandinho/outra-vida nando-reis/all-star
+node ferramentas/baixar-repertorio.cjs --simplificadas armandinho/outra-vida nando-reis/all-star
 ```
 
 O comando preserva a principal e consulta o menu de versões do Cifra Club, inclusive **Mais**. Guarda até três alternativas distintas por música que o site identifica como simplificadas ou fáceis. Se aparecer “Apenas menu principal”, a lista expandida não pôde ser conferida. Repita o comando para a música indicada. Uma versão numerada sem indicação de dificuldade fica fora da seleção.
 
-Os arquivos ficam em `~/Downloads/cifras-note/originais/` e em `cifras/`. Por exemplo, `armandinho--outra-vida.txt` continua sendo a principal. As alternativas usam sufixos como `--simplificada.txt` e `--simplificada-2.txt`. Cada arranjo mantém o tom e os acordes da fonte. Confira o tom e o capotraste no terminal durante o download. Clique em **Principal** ao lado do tom para escolher uma versão cadastrada em `alternatives.js`. O app lembra a escolha. Para alternativas novas ainda fora desse índice, use **… → Importar cifra** e escolha o TXT.
+Os arquivos ficam em `originais/` e em `cifras/`. Por exemplo, `armandinho--outra-vida.txt` continua sendo a principal. As alternativas usam sufixos como `--simplificada.txt` e `--simplificada-2.txt`. Cada arranjo mantém o tom e os acordes da fonte. Confira o tom e o capotraste no terminal durante o download. Clique em **Principal** ao lado do tom para escolher uma versão cadastrada em `alternatives.js`. O app lembra a escolha. Para alternativas novas ainda fora desse índice, use **… → Importar cifra** e escolha o TXT.
 
 ## Baixar e cadastrar a seleção do luau
 
-A [pauta](selecao-luau.md) deu origem à [lista de caminhos públicos do Cifra Club](luau-lista.json). Cada entrada agrupa o identificador do artista, o nome exibido pela fonte e os caminhos das músicas. Na pasta do projeto, com Chrome e Playwright disponíveis, escolha um dos comandos.
+A [pauta](docs/selecao-luau.md) deu origem à [lista de caminhos públicos do Cifra Club](ferramentas/luau-lista.json). Cada entrada agrupa o identificador do artista, o nome exibido pela fonte e os caminhos das músicas. Na pasta do projeto, com Chrome e Playwright disponíveis, escolha um dos comandos.
 
 ```sh
 # Percorrer a seleção inteira
-node baixar-luau.cjs
+node ferramentas/baixar-luau.cjs
 
 # Conferir apenas algumas músicas
-node baixar-luau.cjs papas-na-lingua/eu-sei so-pra-contrariar/depois-do-prazer
+node ferramentas/baixar-luau.cjs papas-na-lingua/eu-sei so-pra-contrariar/depois-do-prazer
 
 # Verificar os arquivos locais e cadastrar novos itens sem consultar o site
-node baixar-luau.cjs --indexar
+node ferramentas/baixar-luau.cjs --indexar
 ```
 
-A rotina busca a principal e até três simplificadas distintas, preserva os TXT existentes e verifica o artista, a URL, a versão e a integridade da cópia. Os originais e registros de origem ficam em `~/Downloads/cifras-note/originais/`. A pasta `cifras/` guarda as cópias do app. O índice `luau-catalogo.js` recebe apenas metadados de novos itens verificados. Ajustes existentes têm precedência. Uma cópia divergente ou sem registro precisa de conferência e não é sobrescrita.
+A rotina busca a principal e até três simplificadas distintas, preserva os TXT existentes e verifica o artista, a URL, a versão e a integridade da cópia. Os originais e registros de origem ficam em `originais/`. A pasta `cifras/` guarda as cópias do app. O índice `luau-catalogo.js` recebe apenas metadados de novos itens verificados. Ajustes existentes têm precedência. Uma cópia divergente ou sem registro precisa de conferência e não é sobrescrita.
 
-Para as músicas sem simplificada, `node baixar-faceis.cjs` procura no menu do site outra versão da mesma música com menos esforço de pestanas e trocas. Sem uma que seja de fato mais fácil, não baixa nada. O arquivo recebe o sufixo `--simplificada--código.txt`.
+Para as músicas sem simplificada, `node ferramentas/baixar-faceis.cjs` procura no menu do site outra versão da mesma música com menos esforço de pestanas e trocas. Sem uma que seja de fato mais fácil, não baixa nada. O arquivo recebe o sufixo `--simplificada--código.txt`.
 
 Cada comando termina com a auditoria de todo o catálogo local. O código 0 indica execução sem pendências técnicas ou de revisão musical, 1 indica erro e 2 indica revisão musical. A adequação à voz de quem canta depende de ensaio. Após atualizar o catálogo, recarregue o app online e confira a contagem em **Disponível offline** antes de desconectar.
 
@@ -113,7 +126,7 @@ A forma e o tom vêm da versão selecionada. Em *Tempos Modernos*, a principal i
 
 Clique no nome da música ou pressione `/`. Busque por título, artista, uma combinação dos dois ou trecho da letra. A busca aceita nomes sem acentos e o atalho `cbjr`. Use as setas para cima e para baixo para escolher, Enter para abrir e Esc para sair. A aba Artistas mostra o catálogo por intérprete. As estrelas e as últimas 30 músicas abertas ficam neste navegador.
 
-Deixe o mouse parado quase um segundo sobre uma música para ver um trecho da letra, com o começo e o refrão quando a cifra o indica. As seguintes aparecem mais rápido. `node check-previa.cjs` confere essa prévia.
+Deixe o mouse parado quase um segundo sobre uma música para ver um trecho da letra, com o começo e o refrão quando a cifra o indica. As seguintes aparecem mais rápido. `node testes/check-previa.cjs` confere essa prévia.
 
 As cifras aparecem sem tablatura, sem riff e sem os acordes que só serviam de legenda da digitação. Trechos seguidos só de acordes viram um só. Os arquivos em `cifras/` continuam completos.
 
@@ -129,9 +142,9 @@ Ao fim de um verso, o destaque já passa ao próximo, em outro tom, antes de a v
 
 Com várias pessoas cantando, o leitor prefere os versos próximos. Se alguém canta atrasado, o destaque fica onde está. Depois de um salto, volta ao trecho anterior se dois versos seguidos só fizerem sentido lá.
 
-Para analisar uma roda de verdade, toque no círculo discreto à direita da barra de seções, presente também no Palco. Ele liga a voz e grava o som do microfone, o texto reconhecido, a posição e os seus toques. Se o destaque errar, toque no verso certo ou use as setas. Toque de novo para parar. O arquivo `roda-….json` vai direto para `~/Downloads/cifras-note/gravacoes/`. Se o servidor for outro, ele é baixado em Downloads. Se alguém esquecer ligado, a gravação para e é salva sozinha em 30 minutos. Trocar de música não interrompe: o arquivo registra cada música aberta. Também anota cada palpite, se acertou e com quanto tempo de antecedência, e mostra o placar ao salvar. Enquanto grava, o tempo aparece em vermelho. O arquivo contém a voz de quem está por perto: avise a roda e não o coloque no Git.
+Para analisar uma roda de verdade, toque no círculo discreto à direita da barra de seções, presente também no Palco. Ele liga a voz e grava o som do microfone, o texto reconhecido, a posição e os seus toques. Se o destaque errar, toque no verso certo ou use as setas. Toque de novo para parar. O arquivo `roda-….json` vai direto para `gravacoes/`. Se o servidor for outro, ele é baixado em Downloads. Se alguém esquecer ligado, a gravação para e é salva sozinha em 30 minutos. Trocar de música não interrompe: o arquivo registra cada música aberta. Também anota cada palpite, se acertou e com quanto tempo de antecedência, e mostra o placar ao salvar. Enquanto grava, o tempo aparece em vermelho. O arquivo contém a voz de quem está por perto: avise a roda e não o coloque no Git.
 
-O leitor usa a versão A, escolhida após o teste de canto com violão. O [laboratório de voz](laboratorio-voz.md) explica as decisões e como reproduzir os testes.
+O leitor usa a versão A, escolhida após o teste de canto com violão. O [laboratório de voz](docs/laboratorio-voz.md) explica as decisões e como reproduzir os testes.
 
 O serviço de fala do navegador pode usar a internet e enviar áudio para transcrição. Fora da gravação iniciada por você, o app mantém apenas algumas palavras recentes em memória durante a escuta. Não grava áudio nem salva as transcrições por conta própria.
 
@@ -141,7 +154,7 @@ Abra **Mais opções** e **Afinador**. Escolha violão (E A D G B E) ou ukulele 
 
 O som é analisado no próprio aparelho, sem gravar nem enviar. O acompanhamento por voz pausa enquanto o afinador está aberto e volta ao fechar, se estava ligado.
 
-Para testar a tela com cordas simuladas, rode `node check-afinador.cjs` com o app local aberto. Use `CIFRAS_URL` para apontar para outra porta.
+Para testar a tela com cordas simuladas, rode `node testes/check-afinador.cjs` com o app local aberto. Use `CIFRAS_URL` para apontar para outra porta.
 
 ## O que a gente toca
 
@@ -151,14 +164,14 @@ Cada vez guarda música, versão, artista, tom, data, tempo na tela, versos acom
 
 Tudo fica neste navegador, sem áudio nem texto reconhecido. Dá para desligar e apagar na mesma tela. O backup completo leva o histórico. Guarda as últimas 3000 vezes.
 
-Para conferir no navegador, rode `node check-historico.cjs` com o app local aberto.
+Para conferir no navegador, rode `node testes/check-historico.cjs` com o app local aberto.
 
 ## Controle de qualidade das cifras
 
 Na pasta do projeto, com Node, Playwright e Google Chrome instalados, execute
 
 ```sh
-node baixar-repertorio.cjs --audit-all
+node ferramentas/baixar-repertorio.cjs --audit-all
 ```
 
 O lote de downloads chama a mesma auditoria ao terminar. Os atalhos `--validate`, `--visual-test` e `--repair` executam o ciclo inteiro sem rede e sem regravar os originais. Use uma flag por vez. O script avulso de Desenho de Deus valida a extração e salva apenas em Downloads. A auditoria do acervo trabalha com a pasta `cifras/`.
@@ -171,10 +184,10 @@ Cada execução produz uma pasta privada em `~/Cifras-Note-auditoria/execucao-�
 
 ### Evidências e limites
 
-1. O downloader exige duas leituras iguais do bloco em até três tentativas. Rejeita ciclos, HTML de erro, texto inválido e dados insuficientes para importação automática. Novas extrações do lote gravam `.txt.json` junto ao original em Downloads com endereço, data, indicação de tom, afinação, capo e SHA-256. A igualdade entre cópias antigas não comprova a integridade histórica da página original.
+1. O downloader exige duas leituras iguais do bloco em até três tentativas. Rejeita ciclos, HTML de erro, texto inválido e dados insuficientes para importação automática. Novas extrações do lote gravam `.txt.json` junto ao original em `originais/` com endereço, data, indicação de tom, afinação, capo e SHA-256. A igualdade entre cópias antigas não comprova a integridade histórica da página original.
 2. O parser preserva o texto bruto e normaliza a representação para tocar. Interpreta marcações técnicas, separa saídas de repetições e mantém avisos da fonte fora do índice de voz. Um segundo leitor compara palavras, símbolos, posições, títulos e repetições. O teste percorre deslocamentos de −11 a +11, retirada do capo e sugestões de digitação. A recomendação considera esforço e pestanas. Não estima extensão vocal.
 3. O Chrome usa os arquivos reais do projeto em contexto isolado, com a rede interceptada. O auditor percorre as páginas com os controles do app, mede texto e acordes e compara o conteúdo renderizado. A matriz em `audit-browser.cjs` inclui tela cheia, zoom até 44 px, transposição, posição recomendada e ausência de capo. O leitor volta a medir margens até três vezes. A prévia reduz a fonte até 14 px, permite quebra e, se preciso, conserva somente o começo tocável com palavras e acordes inteiros. A página seguinte mantém o conteúdo completo.
-4. O auditor salva a primeira imagem de cada tipo de problema por configuração e versão e registra as demais ocorrências por página. Roda os testes `*.test.mjs` e `*.test.cjs`. Para exercitar a escuta simulada use `node check-voice.cjs` e `node voice-lab.mjs --model=app`. Para testar sessão e importação offline, rode `node check-session.cjs` com o app local na porta 4184.
+4. O auditor salva a primeira imagem de cada tipo de problema por configuração e versão e registra as demais ocorrências por página. Roda os testes `*.test.mjs` e `*.test.cjs`. Para exercitar a escuta simulada use `node testes/check-voice.cjs` e `node ferramentas/voice-lab.mjs --model=app`. Para testar sessão e importação offline, rode `node testes/check-session.cjs` com o app local na porta 4184.
 5. Cifras particulares importadas pelo formulário ficam no navegador. Ao salvar, o app confere estrutura musical e dimensões das páginas na tela atual. Para ver os alertas musicais, abra o seletor de versão. O processo de terminal não lê o armazenamento privado do Chrome.
 
 A verificação da âncora compara o ponto escrito na fonte com a sílaba exibida. Não identifica uma sílaba errada já presente na fonte nem prova a completude de uma gravação. A ausência da tônica e diferenças entre versões são indícios para revisão, inclusive em relativos maiores e menores. Os guias curtos são verificados separadamente. Os resultados de voz usam texto, sem captura de microfone.

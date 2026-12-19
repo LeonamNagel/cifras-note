@@ -6,5 +6,9 @@ node_modules/
 .env
 .env.*
 
+# Originais baixados e seus registros de origem
+/originais/
+
 # Gravações da roda, com a voz das pessoas
+/gravacoes/
 roda-*.json

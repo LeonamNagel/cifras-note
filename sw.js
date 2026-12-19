@@ -1,7 +1,7 @@
-const shell='cifras-shell-v2'
-const resources=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','praia.svg',
-  'style.css','library.css','guitar.css','guia.css','distancia.css','theme.js','app.js','catalog.js','alternatives.js','parser.js','songs.js',
-  'repertorio.js','luau-catalogo.js','layout.js','library.js','luau.js','voice.js','follower.js','match.js','quality.js','harmony.js','guitar.js','gravador.js','palpite.js','afinador.js','afinacao.js','afinador.css','historico.js','tocadas.js','historico.css','rehearsal.js','storage.js']
+const shell='cifras-shell-v3'
+const resources=['./','index.html','manifest.webmanifest','imagens/icon-192.png','imagens/icon-512.png','imagens/praia.svg',
+  'app/style.css','app/library.css','app/guitar.css','app/guia.css','app/distancia.css','app/theme.js','app/app.js','app/catalog.js','app/alternatives.js','app/parser.js','app/songs.js',
+  'app/repertorio.js','app/luau-catalogo.js','app/layout.js','app/library.js','app/luau.js','app/voice.js','app/follower.js','app/match.js','app/quality.js','app/harmony.js','app/guitar.js','app/gravador.js','app/palpite.js','app/afinador.js','app/afinacao.js','app/afinador.css','app/historico.js','app/tocadas.js','app/historico.css','app/rehearsal.js','app/storage.js']
 const paths=new Set(resources.map(file=>new URL(file,self.registration.scope).href))
 self.addEventListener('install',event=>{
   self.skipWaiting()

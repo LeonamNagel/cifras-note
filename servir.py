@@ -6,7 +6,7 @@ from pathlib import Path
 
 PORTA = 4184
 ORIGENS = {f'http://{nome}:{PORTA}' for nome in ('127.0.0.1', 'localhost')}
-GRAVACOES = Path(os.environ.get('CIFRAS_GRAVACOES') or Path.home() / 'Downloads/cifras-note/gravacoes')
+GRAVACOES = Path(os.environ.get('CIFRAS_GRAVACOES') or Path(__file__).resolve().parent / 'gravacoes')
 LIMITE = 200 * 1024 * 1024
 
 
@@ -23,6 +23,14 @@ class Pagina(SimpleHTTPRequestHandler):
         # Sem isto, o navegador mistura módulos antigos com novos após uma atualização.
         self.send_header('Cache-Control', 'no-cache')
         super().end_headers()
+
+    # O app não lê estas pastas. Não as sirva.
+    def send_head(self):
+        pedido = Path(self.translate_path(self.path)).relative_to(Path.cwd())
+        if pedido.parts and (pedido.parts[0].startswith('.') or pedido.parts[0].lower() in ('gravacoes', 'originais')):
+            self.send_error(404)
+            return None
+        return super().send_head()
 
     def responder(self, codigo):
         self.send_response(codigo)
