@@ -284,12 +284,30 @@ function preview(el){
   const title=el.querySelector('h3')?.childNodes[1]?.textContent || 'Continuação'
   return '<b>A seguir · '+escape(title)+'</b><div class="entry">'+chords+(first?.outerHTML || '')+'</div>'
 }
-export function paginate(song,sliding=false,reserveFooter=false){
+function assemble(group){
+  const el=column()
+  for(const unit of group){
+    if(unit.continued && el.lastChild)el.lastChild.append(...unit.el.children)
+    else el.append(unit.el)
+  }
+  return el
+}
+function prepare(song){
   const main=document.querySelector('main'),footer=document.querySelector('footer')
   const loop=document.querySelector('#loop')
   loop.hidden=!song.loop
   loop.innerHTML=song.loop?'<b>Base</b>'+progression(song.loop):''
   footer.hidden=true
+  return {main,footer}
+}
+// Para ler de longe, a música inteira fica em uma coluna que sobe.
+export function scroll(song){
+  prepare(song).main.style.setProperty('--cols',1)
+  const {units}=measure(song.sections,Infinity)
+  return [{start:units[0]?.start || '0-0',columns:[assemble(units)],preview:''}]
+}
+export function paginate(song,sliding=false,reserveFooter=false){
+  const {main,footer}=prepare(song)
   const maxCols=innerWidth<550?1:innerWidth<1200?2:3
   const choices=maxCols===3?[2,3]:[maxCols]
   if(maxCols===2 && innerWidth<900)choices.push(1)
@@ -315,14 +333,7 @@ export function paginate(song,sliding=false,reserveFooter=false){
   main.style.setProperty('--cols',n)
   // Janelas vizinhas compartilham os mesmos elementos. Assim a linha
   // cantada mantém a posição vertical e o destaque durante o deslocamento.
-  const columns=cols.map(group=>{
-    const el=column()
-    for(const unit of group){
-      if(unit.continued && el.lastChild)el.lastChild.append(...unit.el.children)
-      else el.append(unit.el)
-    }
-    return el
-  })
+  const columns=cols.map(assemble)
   const pages=[]
   for(let i=0;i<cols.length;i+=sliding?1:n){
     const next=columns[i+n]

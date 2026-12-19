@@ -251,9 +251,18 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     return true
   }
   function track(text,fresh,final,confidence,now,origin){
-    const first=rows.findIndex(row=>row.visible.has(page))
-    const last=rows.findLastIndex(row=>row.visible.has(page))
+    let first=rows.findIndex(row=>row.visible.has(page))
+    let last=rows.findLastIndex(row=>row.visible.has(page))
     if(first<0)return
+    // De longe, a música inteira está em uma página. Vale como visível só o
+    // trecho perto do verso atual, para os saltos pedirem a mesma confirmação.
+    const flow=pages[page].flow
+    if(flow){
+      const from=flow()
+      const at=cursor>=0?cursor:rows.findIndex(({el})=>el===from || from?.compareDocumentPosition(el)&4)
+      first=Math.max(0,at)
+      last=Math.min(rows.length-1,first+9)
+    }
     const elapsed=now-lastMove
     const rapid=interval>0 && elapsed<interval*.3
     const limit=auto && jump && cursor>=0 ? rows.length-1 : last
@@ -303,7 +312,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     }
     const {index,certain}=candidate
     const row=rows[index]
-    const visible=row.visible.has(page)
+    const visible=flow ? index>=first && index<=last : row.visible.has(page)
     if(!visible && (!auto || !jump || index===cursor))return
 
     // Uma revisão parcial não vale como uma segunda frase. Espere mais
@@ -327,7 +336,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       if(candidate===pronounced)consumed={origin,count:spoken.length}
       tapped=-1
       clearCarry()
-      if(!visible && !three){
+      if(!visible && !three && !flow){
         const destinations=[...row.visible.keys()]
         page=destinations[0]
         jump(page)

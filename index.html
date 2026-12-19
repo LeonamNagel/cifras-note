@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="library.css">
 <link rel="stylesheet" href="guitar.css">
 <link rel="stylesheet" href="guia.css">
+<link rel="stylesheet" href="distancia.css">
 <header>
   <strong><svg viewBox="0 0 40 42"><path fill="currentColor" stroke="none" d="M2 11C4 -2 36 -2 38 11Q40 24 24 39Q20 43 16 39Q0 24 2 11"/><path stroke="#161616" stroke-width="3" d="M11 16v4m6-10v16m6-13v10m6-8v5"/></svg>Cifras<span>Note</span></strong>
   <button class="picker" id="songs" aria-haspopup="dialog" aria-keyshortcuts="/" title="Buscar música (/)"><img src="praia.svg" alt=""><b id="title">Abrindo repertório…</b><i data-icon="search"></i></button>
@@ -35,6 +36,7 @@
   <button id="map" aria-label="Navegar pelas seções" title="Ir para seção (S)"><i data-icon="map"></i><span></span></button>
   <div id="markers"></div>
   <button id="practice" title="Modo ensaio (E)"><i data-icon="repeat"></i><span>Ensaio</span></button>
+  <button id="distance" aria-pressed="false" title="Ler de longe (D)"><i data-icon="far"></i><span>Distância</span></button>
   <button id="stopBeat" hidden></button>
   <button id="endLoop" hidden>Sair do trecho</button>
   <button id="upcoming" hidden></button>
@@ -86,7 +88,7 @@
   <input type="file" id="restoreFile" accept=".json" hidden>
   <p id="offlineStatus" role="status">Preparando biblioteca…</p>
   <details><summary>Atalhos e controles</summary>
-  <p>/ busca · Shift voz · S seções · E ensaio · F palco · N próxima música.</p>
+  <p>/ busca · Shift voz · S seções · E ensaio · F palco · D distância · N próxima música.</p>
   <p>Espaço, setas, Page Up e Page Down viram páginas. Deslize na horizontal ou toque nas laterais. Toque num acorde para ver o desenho.</p>
   <p>Com a voz ligada, toque na letra para retomar dali. Volte uma vez para recomeçar a página ou duas rapidamente para recuar.</p>
   <p>O backup inclui preferências, importações, repertórios e notas pessoais. As cifras baixadas ficam na pasta do projeto.</p></details>

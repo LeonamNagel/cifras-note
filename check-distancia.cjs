@@ -1,0 +1,146 @@
+// Confere o modo Distância com fala simulada. Os arquivos vêm deste checkout.
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const {join}=require('node:path')
+
+function setup(){
+  window.engines=[]
+  window.SpeechRecognition=class{
+    start(){window.engines.push(this);this.finals=[];this.onstart()}
+    send(transcript){
+      this.finals.push(Object.assign([{transcript,confidence:1}],{isFinal:true}))
+      this.onresult({resultIndex:this.finals.length-1,results:[...this.finals]})
+    }
+    abort(){queueMicrotask(()=>this.onend?.())}
+  }
+  window.lyric=el=>{
+    const copy=el.cloneNode(true)
+    copy.querySelectorAll('[data-chord],b').forEach(chord=>chord.remove())
+    return copy.textContent.trim()
+  }
+  const nouns='praia canoa estrela casa areia garoa cidade estrada'.split(' ')
+  const verbs='encontrei desenhei guardei procurei visitei pintei'.split(' ')
+  const raw=nouns.map((n,i)=>'['+(i%2?'Refrão':'Verso')+']\n'+verbs.map(v=>'[G]Eu '+v+' a [D/F#]'+n+' de ma[Em]nhã').join('\n')).join('\n\n')
+  if(!localStorage.getItem('cifras:library'))
+    localStorage.setItem('cifras:library',JSON.stringify([{id:'longe',name:'De longe',raw},{id:'curta',name:'Curta',raw:'[Verso]\n[G]Sol na areia\n[D]Vento no mar'}]))
+  if(!localStorage.getItem('cifras:session'))localStorage.setItem('cifras:session',JSON.stringify({id:'longe',position:'0-0'}))
+}
+const url='http://127.0.0.1:4184/'
+
+;(async()=>{
+  const b=await chromium.launch({channel:'chrome'})
+  try{
+    for(const [width,height] of [[1470,956],[1440,900],[1280,720]]){
+      const p=await b.newPage({viewport:{width,height},serviceWorkers:'block',reducedMotion:width===1470?'no-preference':'reduce'})
+      p.setDefaultTimeout(8000)
+      const errors=[]
+      p.on('pageerror',e=>errors.push(e.message))
+      await p.route(url+'**',route=>{
+        const file=new URL(route.request().url()).pathname.slice(1) || 'index.html'
+        return /^[\w.-]+\.(?:html|css|js|svg|png|webmanifest)$/.test(file)?route.fulfill({path:join(__dirname,file)}):route.fulfill({status:404,body:''})
+      })
+      await p.addInitScript(setup)
+      await p.goto(url)
+      await p.waitForSelector('body[data-loaded=true]')
+      const settled=()=>p.waitForFunction(()=>![...document.querySelectorAll('main .column')].some(c=>c.getAnimations().length))
+      const state=()=>p.evaluate(()=>{
+        const m=document.querySelector('main').getBoundingClientRect(),el=document.querySelector('main .singing')
+        const rect=el?.getBoundingClientRect(),lines=[...document.querySelectorAll('main .line')]
+        const col=document.querySelector('main .column').getBoundingClientRect()
+        return {text:el && lyric(el),at:rect && (rect.top-m.top)/m.height,count:document.querySelectorAll('.singing').length,
+          seen:lines.filter(l=>{const r=l.getBoundingClientRect();return r.top>=m.top-1 && r.bottom<=m.bottom+1}).length,
+          size:parseFloat(getComputedStyle(document.querySelector('main')).fontSize),
+          top:col.top-m.top,bottom:col.bottom-m.bottom,wide:lines.some(l=>l.scrollWidth>l.clientWidth+2)}
+      })
+      const verses=()=>p.evaluate(()=>[...document.querySelectorAll('main .line')].map(lyric))
+      const sing=async text=>{await p.evaluate(t=>engines.at(-1).send(t),text);await settled()}
+
+      await p.keyboard.press('d')
+      await p.waitForSelector('body.distance.stage')
+      let s=await state()
+      console.log(width+'x'+height,'· letra',s.size,'px ·',s.seen,'versos na tela')
+      assert.equal(await p.locator('main .column').count(),1)
+      assert.ok(s.seen>=5 && s.seen<=8,'versos na tela '+s.seen)
+      assert.ok(!s.wide)
+
+      await p.keyboard.press('Shift')
+      const list=await verses()
+      let quarter=0
+      for(const [i,text] of list.entries()){
+        await sing(text)
+        s=await state()
+        assert.equal(s.text,text,'acompanha o verso '+i)
+        assert.equal(s.count,1)
+        assert.ok(s.at>=-.01 && s.at<.97,'verso visível '+s.at)
+        if(Math.abs(s.at-.25)<.01)quarter++
+        if(i===12 && process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/longe-'+width+'.png'})
+      }
+      assert.ok(quarter>=list.length-9,'mesma altura no meio da música: '+quarter+' de '+list.length)
+      assert.ok(Math.abs(s.bottom)<2,'o fim da música encosta embaixo')
+
+      // Pular versos é um movimento só. Barulho não mexe na tela.
+      await p.locator('main .line').nth(10).evaluate(el=>el.click())
+      await settled()
+      assert.equal((await state()).text,list[10])
+      await p.evaluate(()=>{window.moves=0;document.querySelector('main .column').addEventListener('transitionrun',e=>{if(e.propertyName==='transform')moves++})})
+      await sing(list[13])
+      assert.equal((await state()).text,list[13])
+      assert.equal(await p.evaluate(()=>moves),width===1470?1:0)
+      const before=await state()
+      await sing('cadê a cerveja gelada')
+      assert.deepEqual(await state(),before)
+
+      // Um trecho distante precisa de continuação, como nas colunas.
+      await sing(list[30])
+      assert.equal((await state()).text,list[13])
+      await p.keyboard.press('ArrowRight');await settled()
+      assert.equal((await state()).text,list[14])
+      await p.keyboard.press('ArrowLeft');await p.keyboard.press('ArrowLeft');await settled()
+      assert.equal((await state()).text,list[12])
+
+      // Trocar o tamanho e recolher o modo preservam o verso.
+      await p.click('#reveal')
+      await p.click('#more')
+      assert.equal((await state()).text,list[12])
+      assert.equal((await state()).size,s.size+4)
+      await p.click('#distance')
+      assert.equal(await p.evaluate(()=>document.body.matches('.stage:not(.distance)')),true)
+      assert.equal((await state()).text,list[12])
+      await p.click('#distance')
+      assert.equal((await state()).text,list[12])
+
+      // Sem voz, as setas percorrem a música inteira sem pular versos.
+      await p.keyboard.press('Shift')
+      for(let i=0;i<20;i++)await p.keyboard.press('ArrowLeft')
+      await settled()
+      assert.ok(Math.abs((await state()).top)<1,'volta ao começo')
+      const seen=new Set()
+      for(let i=0;i<25;i++){
+        for(const n of await p.evaluate(()=>{
+          const m=document.querySelector('main').getBoundingClientRect()
+          return [...document.querySelectorAll('main .line')].map((l,n)=>[l.getBoundingClientRect(),n]).filter(([r])=>r.top>=m.top-1 && r.bottom<=m.bottom+1).map(([,n])=>n)
+        }))seen.add(n)
+        await p.keyboard.press('ArrowRight');await settled()
+      }
+      assert.equal(seen.size,list.length,'as setas mostram todos os versos')
+      await p.evaluate(()=>document.exitFullscreen?.().catch(()=>{}))
+      if(await p.evaluate(()=>document.body.matches('.stage')))await p.keyboard.press('Escape')
+      await p.waitForFunction(()=>!document.body.matches('.distance,.stage'))
+
+      // Música que cabe inteira fica parada.
+      await p.keyboard.press('/')
+      await p.fill('#query','Curta');await p.keyboard.press('Enter')
+      await p.keyboard.press('d')
+      await p.waitForSelector('body.distance')
+      await p.keyboard.press('Shift')
+      await p.waitForTimeout(500)
+      await sing('vento no mar')
+      s=await state()
+      assert.equal(s.text,'Vento no mar')
+      assert.ok(Math.abs(s.top)<1)
+      assert.deepEqual(errors,[])
+      await p.close()
+    }
+    console.log('Distância conferida.')
+  }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

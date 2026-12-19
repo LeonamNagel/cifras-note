@@ -13,6 +13,7 @@ function valid(name,v){
   if(name==='sets')return Array.isArray(v)&&v.every(x=>record(x)&&typeof x.name==='string'&&ids(x.ids))
   if(name==='tags')return record(v)&&Object.entries(v).every(([k,t])=>validId(k)&&record(t)&&Object.values(t).every(x=>['number','string'].includes(typeof x)))
   if(name==='session')return record(v)&&validId(v.id)&&/^\d+-\d+(?:-\d+)?$/.test(v.position)
+  if(name==='distanceSize')return Number.isFinite(v)
   if(name==='theme')return ['light','dark'].includes(v)
   if(name.startsWith('font:'))return Number.isFinite(v)
   if(name.startsWith('version:'))return typeof v==='string'

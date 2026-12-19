@@ -1,0 +1,15 @@
+/* Ler a pouco mais de 2 metros: uma coluna, letra grande e contraste máximo. */
+:root:has(body.distance){--bg:#000;--text:#fff;--gold:#ffcf70;--bar:#0b0b0c}
+:root[data-theme=light]:has(body.distance){--bg:#fff;--text:#000;--gold:#7a3500;--bar:#f4f1ea}
+.distance .column{align-self:start;gap:.5em;will-change:transform}
+.distance .column.gliding{transition:transform .7s cubic-bezier(.3,0,.2,1)}
+.distance .line{line-height:1.2}
+.distance .line+.line{margin-top:.12em}
+.distance .change b{font-size:.94em}
+.distance main .chords{font-size:.94em}
+.distance main h3{font-size:.5em}
+.distance main :is(.note,.exception){font-size:.6em}
+/* O que passou fica de lado, sem competir com o verso atual. */
+.distance .sung{opacity:.45}
+#rail #distance[aria-pressed=true]{color:var(--gold)}
+@media(max-width:899px){#rail #distance:not([aria-pressed=true]){display:none}}

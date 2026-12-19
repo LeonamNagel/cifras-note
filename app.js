@@ -10,7 +10,7 @@ import {parse,withoutTabs} from './parser.js'
 import {inspectSong,compareVersions} from './quality.js'
 import {createVoice} from './voice.js'
 import {createRecorder} from './gravador.js'
-import {paginate,progression} from './layout.js'
+import {paginate,scroll,progression} from './layout.js'
 
 const $ = selector => document.querySelector(selector)
 const icons = {
@@ -24,6 +24,7 @@ const icons = {
   exit:'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
   plus:'M4 12h16M12 4v16',
   history:'M4 20h16M7 16v-5m5 5V5m5 11V9',
+  far:'M3 19 9 5m12 14L15 5M12 5v2m0 4v2m0 4v2',
   tuner:'M4 18a8 8 0 0 1 16 0M12 18l4-8M12 5v2',
 }
 const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`
@@ -119,6 +120,41 @@ function arrive(el){
   el.classList.add('arrive')
   el.onanimationend=()=>el.classList.remove('arrive')
 }
+// De longe, a tela sobe até o verso ficar a um quarto do topo. Assim o olho
+// procura sempre na mesma altura. No começo e no fim, a música não sobra.
+let distance=false,top=0
+const room=()=>Math.max(0,main.firstChild.offsetHeight-main.clientHeight)
+function glide(el,smooth){
+  if(!distance || !el)return
+  top=Math.max(0,Math.min(room(),el.offsetTop-main.clientHeight/4))
+  const col=main.firstChild
+  col.classList.toggle('gliding',smooth && !calm())
+  col.style.transform='translateY('+-top+'px)'
+  if(isolated===null)plays.view(trail.indexOf(el),trail.length)
+}
+// Com voz, as setas corrigem um verso por vez. Sem voz, andam quase uma tela.
+function stride(by){
+  const end=()=>{
+    if(by>0 && isolated!==null)navigate(isolated)
+    else if(by>0 && browse.peek())browse.next()
+  }
+  if(listening){
+    const lines=trail.filter(el=>el.matches('.line'))
+    const now=main.querySelector('[data-anchor="'+position+'"]')
+    const at=lines.indexOf(now)
+    const target=at>=0?lines[at+by]:by>0?lines.find(el=>el.offsetTop>now?.offsetTop):lines.findLast(el=>el.offsetTop<now?.offsetTop)
+    if(!target)return end()
+    if(!voice.seek(target)){track(target);glide(target,true)}
+    return
+  }
+  if(by>0 && top>=room()-1)return end()
+  const height=main.clientHeight
+  const target=by>0?trail.findLast(el=>el.offsetTop+el.offsetHeight<=top+height && el.offsetTop>top+height/4+1) ||
+      trail.find(el=>el.offsetTop>top+height/4+1):
+    trail.findLast(el=>el.offsetTop<=top-height*.35) || trail[0]
+  track(target)
+  glide(target,true)
+}
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 function refollow(){
   mark()
@@ -148,7 +184,7 @@ const voice=createVoice({
     slide(back?-1:1)
     requestAnimationFrame(()=>arrive(main.querySelector('.singing')))
   },
-  onLine(el){track(el);mark(el)},
+  onLine(el){track(el);mark(el);glide(el,true)},
   onActive(active){
     listening=active
     if(!active)mark()
@@ -162,7 +198,7 @@ const voice=createVoice({
   setMode(active){
     if(sliding===active)return
     sliding=active
-    layout()
+    if(!distance)layout()
   },
   advance(line){
     lastBack=-Infinity
@@ -288,6 +324,12 @@ function pageFor(anchor){
   const exact=find(anchor)
   return exact>=0?exact:Math.max(0,find(anchor.split('-').slice(0,2).join('-')))
 }
+// Ponto de partida para pouco mais de 2 metros em um MacBook Air. O ajuste
+// feito com A− e A+ vale para todas as músicas.
+function farSize(){
+  const saved=read('cifras:distanceSize',null)
+  return Number.isFinite(saved)?saved:Math.round(Math.min(52,innerHeight*.06,innerWidth*.037))
+}
 function defaultSize(){
   if(innerHeight<=500)return innerHeight<350?16:18
   if(innerWidth<700)return innerHeight<650?18:20
@@ -295,13 +337,14 @@ function defaultSize(){
   return song.raw ? 24 : 34
 }
 function layout(){
-  const sizeDefault=defaultSize()
-  const size=Math.min(44,Math.max(16,sizeDefault+zoom))
-  $('#less').disabled=size===16
-  $('#more').disabled=size===44
+  const [min,max]=distance?[28,88]:[16,44]
+  const size=Math.min(max,Math.max(min,distance?farSize():defaultSize()+zoom))
+  $('#less').disabled=size===min
+  $('#more').disabled=size===max
   document.body.style.setProperty('--size',size+'px')
   const chosen=isolated===null?song:{...song,sections:[{...song.sections[isolated],index:isolated}]}
-  pages=paginate(chosen,sliding)
+  pages=distance?scroll(chosen):paginate(chosen,sliding)
+  if(distance)pages[0].flow=()=>main.querySelector('[data-anchor="'+position+'"]')
   trail=[...new Set(pages.flatMap(p=>p.columns))].flatMap(c=>[...c.querySelectorAll('[data-anchor]')])
   page=pageFor(position)
   show()
@@ -314,7 +357,8 @@ function show(carry=null){
   main.style.setProperty("--cols",current.columns.length)
   main.replaceChildren(...current.columns)
   if(!position)position=current.start
-  track(main.querySelector('[data-anchor="'+position+'"]') || main.querySelector('[data-anchor]'))
+  const place=main.querySelector('[data-anchor="'+position+'"]') || main.querySelector('[data-anchor]')
+  track(place)
   practice.mark()
   footer.hidden=pages.length===1
   footer.classList.toggle('carry',!!carry)
@@ -323,7 +367,7 @@ function show(carry=null){
     $('#preview').innerHTML='<b>Cantando</b><div class="entry"></div>'
     $('#preview .entry').append(carry.cloneNode(true))
   }
-  if(isolated===null)plays.view(page,pages.length)
+  if(isolated===null && !distance)plays.view(page,pages.length)
   $('output').textContent=(page+1)+' / '+pages.length
   $('#back').disabled=!listening && page===0
   const last=page===pages.length-1
@@ -358,9 +402,11 @@ function show(carry=null){
   }
   if(last && isolated!==null)$('#preview').textContent='Repetir · '+song.sections[isolated].title
   upcoming()
+  glide(place,false)
 }
 function move(by){
   recorder.log('seta',{sentido:by,pagina:page})
+  if(distance)return stride(by)
   if(listening && by<0){
     const now=performance.now()
     const twice=now-lastBack<=450
@@ -402,7 +448,7 @@ onkeydown=e=>{
   if($('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey) return
   if(e.defaultPrevented || e.target.closest('input,textarea,select,[contenteditable]'))return
   if(e.key==='Escape' && document.body.classList.contains('stage')){full.click();return}
-  const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming'}[e.key.toLowerCase()]
+  const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming',d:'#distance'}[e.key.toLowerCase()]
   if(hot && !e.repeat){e.preventDefault();$(hot).click();return}
   if(e.key==='/'){e.preventDefault();browse.open();return}
   if(e.key===' ' && e.target.matches('button:focus-visible')) return
@@ -413,6 +459,11 @@ onkeydown=e=>{
 }
 function resizeFont(step){
   document.activeElement.blur()
+  if(distance){
+    write('distanceSize',Math.max(28,Math.min(88,farSize()+step*2)))
+    layout()
+    return
+  }
   zoom=Math.max(16,Math.min(44,defaultSize()+zoom))+step-defaultSize()
   try{localStorage.setItem(fontKey(),JSON.stringify(zoom))}catch{}
   layout()
@@ -426,6 +477,7 @@ async function wake(){
   try{lock=await navigator.wakeLock.request('screen')}catch{toast('O sistema não permitiu manter a tela ligada.')}
 }
 function stage(active){
+  if(!active)far(false)
   full.blur()
   document.body.classList.toggle('stage',active)
   document.body.classList.toggle('compact',active)
@@ -444,6 +496,18 @@ full.onclick=async()=>{
   }
   stage(true)
   try{await document.documentElement.requestFullscreen()}catch{}
+}
+function far(active){
+  distance=active
+  document.body.classList.toggle('distance',active)
+  $('#distance').ariaPressed=String(active)
+}
+// O modo Distância usa a tela cheia do Palco. Sair do Palco sai dos dois.
+$('#distance').onclick=()=>{
+  $('#distance').blur()
+  far(!distance)
+  if(distance && !document.body.classList.contains('stage'))full.click()
+  else layout()
 }
 $('#stageVoice').onclick=voice.stop
 $('#reveal').onclick=()=>{document.body.classList.toggle('compact');layout()}
