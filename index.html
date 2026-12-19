@@ -9,6 +9,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="afinador.css">
+<link rel="stylesheet" href="historico.css">
 <link rel="stylesheet" href="library.css">
 <link rel="stylesheet" href="guitar.css">
 <header>
@@ -73,6 +74,7 @@
   <h2>Mais opções</h2>
   <button id="add"><i data-icon="plus"></i>Importar cifra</button>
   <button id="openTuner"><i data-icon="tuner"></i>Afinador</button>
+  <button id="openHistory"><i data-icon="history"></i>O que a gente toca</button>
   <button id="voiceSettings"><i data-icon="sound"></i>Configurar voz</button>
   <button id="backup"><i data-icon="save"></i>Exportar meus dados</button>
   <button id="exportSets"><i data-icon="save"></i>Exportar apenas repertórios e fila</button>
@@ -97,6 +99,12 @@
   <div class="tunerRetry"><button id="tunerRetry" hidden>Tentar de novo</button></div>
   <div id="tunerStrings" role="group" aria-label="Escolher corda"></div>
   <p id="tunerTip">Corda muito frouxa? Toque na letra dela para fixar. O som fica neste aparelho.</p>
+</dialog>
+<dialog id="history" class="sheet" aria-labelledby="historyTitle">
+  <h2 id="historyTitle">O que a gente toca</h2>
+  <div id="historyBody"></div>
+  <div class="historyFoot"><label><input type="checkbox" id="historyOn"> Guardar histórico</label><button id="historyClear">Apagar histórico</button></div>
+  <p>Fica só neste navegador, sem áudio nem o que foi falado. Entra no backup.</p>
 </dialog>
 <dialog id="rehearsal" class="sheet">
   <h2>Ensaio</h2>

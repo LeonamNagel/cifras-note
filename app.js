@@ -3,6 +3,7 @@ import {songId,write,startCatalog,loadExtras,fillCatalog} from './catalog.js'
 import {arrange,chordList} from './harmony.js'
 import {setupGuitar} from './guitar.js'
 import {setupTuner} from './afinador.js'
+import {setupHistory} from './historico.js'
 import {rehearsal} from './rehearsal.js'
 import {setupStorage} from './storage.js'
 import {parse,withoutTabs} from './parser.js'
@@ -21,6 +22,7 @@ const icons = {
   full:'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5',
   exit:'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
   plus:'M4 12h16M12 4v16',
+  history:'M4 20h16M7 16v-5m5 5V5m5 11V9',
   tuner:'M4 18a8 8 0 0 1 16 0M12 18l4-8M12 5v2',
 }
 const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`
@@ -76,6 +78,7 @@ const browse=createLibrary(songs,read,item=>{
   select()
 },{current:()=>song,toast,refresh:upcoming,prepared})
 picker.onclick=browse.open
+const plays=setupHistory({songs,toast})
 const practice=rehearsal({getSong:()=>song,navigate,toast,repeat:i=>{isolated=i;layout()}})
 function upcoming(){
   const next=browse.peek()
@@ -101,6 +104,7 @@ function track(el){
   if(!el?.dataset.anchor)return
   position=el.dataset.anchor
   practice.update(Number(el.dataset.section))
+  if(el.classList.contains('singing'))plays.verse(position)
   if(isolated===null){
     const cursor={id:songId(base),position}
     try{sessionStorage.setItem('cifras:session',JSON.stringify(cursor))}catch{}
@@ -176,6 +180,7 @@ function select(anchor,keep=false){
   zoom=read(fontKey(),-4)
   position=typeof anchor==='string' && /^\d+-\d+(?:-\d+)?$/.test(anchor)?anchor:null
   practice.reset(0,keep)
+  plays.open(song)
   layout()
   document.title=song.name+' · Cifras Note'
 }
@@ -275,6 +280,7 @@ function show(carry=null){
     $('#preview').innerHTML='<b>Cantando</b><div class="entry"></div>'
     $('#preview .entry').append(carry.cloneNode(true))
   }
+  if(isolated===null)plays.view(page,pages.length)
   $('output').textContent=(page+1)+' / '+pages.length
   $('#back').disabled=!listening && page===0
   const last=page===pages.length-1

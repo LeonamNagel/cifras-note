@@ -1,4 +1,5 @@
 import {imported} from './catalog.js'
+import {validPlays} from './tocadas.js'
 const $=s=>document.querySelector(s)
 const validId=id=>typeof id==='string' && /^[\w/-]+$/.test(id)
 const record=v=>!!v && typeof v==='object' && !Array.isArray(v)
@@ -8,6 +9,7 @@ function valid(name,v){
   if(['favorites','recent','queue'].includes(name))return ids(v)
   if(name==='library')return Array.isArray(v)&&v.every(item=>record(item)&&validId(item.id)&&
     ['name','artist','loop','raw','version','slug','key'].every(k=>item[k]==null||typeof item[k]==='string')&&item.name&&imported(item))
+  if(name==='history')return validPlays(v)
   if(name==='sets')return Array.isArray(v)&&v.every(x=>record(x)&&typeof x.name==='string'&&ids(x.ids))
   if(name==='tags')return record(v)&&Object.entries(v).every(([k,t])=>validId(k)&&record(t)&&Object.values(t).every(x=>['number','string'].includes(typeof x)))
   if(name==='session')return record(v)&&validId(v.id)&&/^\d+-\d+$/.test(v.position)
@@ -15,7 +17,7 @@ function valid(name,v){
   if(name.startsWith('version:'))return typeof v==='string'
   if(name.startsWith('tone:'))return record(v)&&Number.isInteger(v.shift)&&Number.isInteger(v.capo)
   if(name.startsWith('practice:'))return record(v)&&strings(v.notes)&&record(v.hard)&&Array.isArray(v.chords)&&v.chords.every(x=>typeof x==='string')
-  return ['anticipate','localVoice'].includes(name)&&typeof v==='boolean'
+  return ['anticipate','localVoice','historyOn'].includes(name)&&typeof v==='boolean'
 }
 export function restore(data,storage){
   if(data?.format!=='cifras-note-1'||!record(data.entries))throw Error('Backup inválido.')

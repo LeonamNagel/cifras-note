@@ -4,7 +4,8 @@ const assert=require('node:assert/strict')
 const url=process.env.CIFRAS_URL || 'http://127.0.0.1:4184/'
 
 ;(async()=>{
-  const b=await chromium.launch({channel:'chrome'})
+  // Sem depender da saída de som deste computador.
+  const b=await chromium.launch({channel:'chrome',args:['--disable-audio-output']})
   try{
     const p=await b.newPage({viewport:{width:1280,height:800}})
     p.setDefaultTimeout(15000)
@@ -36,7 +37,9 @@ const url=process.env.CIFRAS_URL || 'http://127.0.0.1:4184/'
     await p.waitForSelector('body[data-loaded=true]')
     const open=async()=>{await p.click('#tools');await p.click('#openTuner')}
     const expect=(state,note,hint)=>p.waitForFunction(([s,n,h])=>document.querySelector('#tuner').dataset.state===s &&
-      document.querySelector('#tunerNote').textContent===n && document.querySelector('#tunerHint').textContent.startsWith(h),[state,note,hint])
+      document.querySelector('#tunerNote').textContent===n && document.querySelector('#tunerHint').textContent.startsWith(h),[state,note,hint],{polling:100})
+      .catch(async()=>{throw Error('Esperava '+[state,note,hint]+' e apareceu '+await p.evaluate(()=>[document.querySelector('#tuner').dataset.state,
+        document.querySelector('#tunerNote').textContent,document.querySelector('#tunerDetail').textContent,document.querySelector('#tunerHint').textContent].join(' | ')))})
     // O evento de fechar chega logo depois do clique.
     const silent=()=>p.waitForFunction(()=>window.streams.every(s=>s.getTracks().every(t=>t.readyState==='ended')),null,{timeout:1000})
 

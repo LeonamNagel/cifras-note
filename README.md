@@ -126,6 +126,16 @@ O som é analisado no próprio aparelho, sem gravar nem enviar. O acompanhamento
 
 Para testar a tela com cordas simuladas, rode `node check-afinador.cjs` com o app local aberto. Use `CIFRAS_URL` para apontar para outra porta.
 
+## O que a gente toca
+
+**Mais opções > O que a gente toca** mostra as músicas e os artistas mais tocados, os artistas muito tocados com até três músicas no app, as músicas largadas cedo e as que ainda não foram tocadas.
+
+Cada vez guarda música, versão, artista, tom, data, tempo na tela, versos acompanhados pela voz, viradas e até onde foi. Conta como tocada a partir de 1 minuto e meio com versos, viradas ou a música inteira na tela. Menos de 10 segundos não entra. O tempo para com uma janela aberta, com a aba escondida ou depois de 4 minutos sem uso. Os limites estão em `tocadas.js`.
+
+Tudo fica neste navegador, sem áudio nem texto reconhecido. Dá para desligar e apagar na mesma tela. O backup completo leva o histórico. Guarda as últimas 3000 vezes.
+
+Para conferir no navegador, rode `node check-historico.cjs` com o app local aberto.
+
 ## Controle de qualidade das cifras
 
 Na pasta do projeto, com Node, Playwright e Google Chrome instalados, execute
