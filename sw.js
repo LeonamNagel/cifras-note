@@ -1,6 +1,6 @@
-const shell='cifras-shell-v3'
+const shell='cifras-shell-v4'
 const resources=['./','index.html','manifest.webmanifest','imagens/icon-192.png','imagens/icon-512.png','imagens/praia.svg',
-  'app/style.css','app/library.css','app/guitar.css','app/guia.css','app/distancia.css','app/theme.js','app/app.js','app/catalog.js','app/alternatives.js','app/parser.js','app/songs.js',
+  'app/style.css','app/library.css','app/guitar.css','app/guia.css','app/distancia.css','app/piano.css','app/piano.js','app/melodia.js','app/theme.js','app/app.js','app/catalog.js','app/alternatives.js','app/parser.js','app/songs.js',
   'app/repertorio.js','app/luau-catalogo.js','app/layout.js','app/library.js','app/luau.js','app/voice.js','app/follower.js','app/match.js','app/quality.js','app/harmony.js','app/guitar.js','app/gravador.js','app/palpite.js','app/afinador.js','app/afinacao.js','app/afinador.css','app/historico.js','app/tocadas.js','app/historico.css','app/rehearsal.js','app/storage.js']
 const paths=new Set(resources.map(file=>new URL(file,self.registration.scope).href))
 self.addEventListener('install',event=>{
@@ -16,9 +16,10 @@ self.addEventListener('fetch',event=>{
   if(req.method!=='GET')return
   const asset=paths.has(req.url.split('#')[0])
   const txt=req.url.startsWith(self.registration.scope+'cifras/')&&req.url.endsWith('.txt')
-  if(!asset&&!txt)return
+  const tune=req.url.startsWith(self.registration.scope+'melodias/')&&req.url.endsWith('.json')
+  if(!asset&&!txt&&!tune)return
   event.respondWith((async()=>{
-    const cache=await caches.open(asset?shell:'cifras-txt-v1')
+    const cache=await caches.open(asset?shell:tune?'cifras-melodias-v1':'cifras-txt-v1')
     if(navigator.onLine===false){
       const hit=await cache.match(req)
       if(hit)return hit
@@ -27,7 +28,7 @@ self.addEventListener('fetch',event=>{
       // Confira sempre com o servidor: módulos antigos e novos não combinam.
       const response=await fetch(req,{cache:'no-cache',signal:AbortSignal.timeout?.(4000)})
       if(response.ok){
-        if(asset)await cache.put(req,response.clone()).catch(()=>{})
+        if(asset||tune)await cache.put(req,response.clone()).catch(()=>{})
         return response
       }
       return await cache.match(req) || response

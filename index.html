@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="app/guitar.css">
 <link rel="stylesheet" href="app/guia.css">
 <link rel="stylesheet" href="app/distancia.css">
+<link rel="stylesheet" href="app/piano.css">
 <header>
   <strong><svg viewBox="0 0 40 42"><path fill="currentColor" stroke="none" d="M2 11C4 -2 36 -2 38 11Q40 24 24 39Q20 43 16 39Q0 24 2 11"/><path stroke="#161616" stroke-width="3" d="M11 16v4m6-10v16m6-13v10m6-8v5"/></svg>Cifras<span>Note</span></strong>
   <button class="picker" id="songs" aria-haspopup="dialog" aria-keyshortcuts="/" title="Buscar música (/)"><img src="imagens/praia.svg" alt=""><b id="title">Abrindo repertório…</b><i data-icon="search"></i></button>
@@ -37,6 +38,7 @@
   <div id="markers"></div>
   <button id="practice" title="Modo ensaio (E)"><i data-icon="repeat"></i><span>Ensaio</span></button>
   <button id="distance" aria-pressed="false" title="Ler de longe (D)"><i data-icon="far"></i><span>Distância</span></button>
+  <button id="pianoOpen" aria-pressed="false" title="Ouvir a melodia (P)" hidden><i data-icon="keys"></i><span>Piano</span></button>
   <button id="stopBeat" hidden></button>
   <button id="endLoop" hidden>Sair do trecho</button>
   <button id="upcoming" hidden></button>
@@ -46,6 +48,22 @@
 </div>
 <div id="loop" hidden></div>
 <main aria-label="Cifra"></main>
+<section id="piano" aria-label="Melodia no piano" hidden>
+  <div class="pianoBar">
+    <button id="pianoBack" aria-label="Verso anterior">‹</button>
+    <button id="pianoPlay" data-needs>Tocar</button>
+    <button id="pianoNext" aria-label="Próximo verso">›</button>
+    <button id="pianoFirst" data-needs title="Ouvir só a nota de entrada">1ª nota</button>
+    <button id="pianoSpeed" aria-label="Velocidade normal">Normal</button>
+    <button id="pianoRepeat" aria-pressed="false">Repetir</button>
+    <div class="oct"><button id="pianoDown" aria-label="Uma oitava abaixo">−</button><b id="pianoOctave">Oitava</b><button id="pianoUp" aria-label="Uma oitava acima">+</button></div>
+    <span id="pianoTone"></span>
+    <button id="pianoClose" aria-label="Fechar piano">×</button>
+  </div>
+  <div id="pianoWords"></div>
+  <div id="pianoKeys"></div>
+  <p id="pianoEmpty" role="status"></p>
+</section>
 <footer hidden>
   <div id="preview"></div>
   <nav><button id="back" aria-label="Voltar" data-icon="left"></button><output></output><button id="next" aria-label="Avançar" data-icon="right"></button></nav>
@@ -88,7 +106,7 @@
   <input type="file" id="restoreFile" accept=".json" hidden>
   <p id="offlineStatus" role="status">Preparando biblioteca…</p>
   <details><summary>Atalhos e controles</summary>
-  <p>/ busca · Shift voz · S seções · E ensaio · F palco · D distância · − e = tamanho da letra · N próxima música.</p>
+  <p>/ busca · Shift voz · S seções · E ensaio · P piano · F palco · D distância · − e = tamanho da letra · N próxima música.</p>
   <p>Espaço, setas, Page Up e Page Down viram páginas. Deslize na horizontal ou toque nas laterais. Toque num acorde para ver o desenho.</p>
   <p>Com a voz ligada, toque na letra para retomar dali. Volte uma vez para recomeçar a página ou duas rapidamente para recuar.</p>
   <p>O backup inclui preferências, importações, repertórios e notas pessoais. As cifras baixadas ficam na pasta do projeto.</p></details>

@@ -142,6 +142,19 @@ Lista do que queremos discutir antes de implementar. Cada ideia tem um estado: *
 
 **Decidido:** até a 5ª casa. Com as formas de C, A, G, E e D, já dá para chegar a qualquer tom.
 
+## 7. Piano com a melodia
+
+**Estado:** em teste com 6 músicas. **Tamanho:** grande, por causa das melodias.
+
+**Pedido:** ouvir a melodia num pianinho para acertar as notas ao mudar o tom.
+
+**Como ficou:** o botão Piano toca o verso no tom escolhido e acende as teclas. A melodia vem de karaokê em MIDI com letra sincronizada, ligada aos versos da cifra e conferida com os acordes.
+
+**Falta**
+
+- Muitos karaokês trazem a melodia sem a letra. Ligar essas notas aos versos exige outro método.
+- Para as músicas sem karaokê, extrair a voz da gravação.
+
 ## Ordem sugerida
 
 1. Testar com o grupo a antecipação da coluna, o destaque e o modo Distância.

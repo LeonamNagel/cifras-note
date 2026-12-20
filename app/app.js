@@ -3,6 +3,7 @@ import {songId,write,startCatalog,loadExtras,fillCatalog} from './catalog.js'
 import {arrange,chordList,easyCapo} from './harmony.js'
 import {setupGuitar} from './guitar.js'
 import {setupTuner} from './afinador.js'
+import {setupPiano} from './piano.js'
 import {setupHistory} from './historico.js'
 import {rehearsal} from './rehearsal.js'
 import {setupStorage} from './storage.js'
@@ -26,6 +27,7 @@ const icons = {
   plus:'M4 12h16M12 4v16',
   history:'M4 20h16M7 16v-5m5 5V5m5 11V9',
   far:'M3 19 9 5m12 14L15 5M12 5v2m0 4v2m0 4v2',
+  keys:'M4 5h16v14H4zM9.3 5v8m5.4-8v8M9.3 13v6m5.4-6v6',
   tuner:'M4 18a8 8 0 0 1 16 0M12 18l4-8M12 5v2',
 }
 const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`
@@ -283,6 +285,7 @@ function select(anchor,keep=false){
   practice.reset(0,keep)
   plays.open(song)
   layout()
+  piano.load()
   document.title=song.name+' · Cifras Note'
 }
 function problems(item){
@@ -404,6 +407,7 @@ function layout(){
   }
   if(marker)point(trail.find(el=>el.dataset.anchor===marker))
   voice.follow(pages,page,[songId(base),song.variant,isolated].join(':'))
+  piano.redraw()
 }
 function show(carry=null){
   for(const motion of motions)motion.cancel()
@@ -492,6 +496,11 @@ $('#next').onclick=$('#preview').onclick=e=>{if(!e.target.closest('[data-chord]'
 main.onclick=e=>{
   if(e.target.closest('[data-chord]') || e.defaultPrevented)return
   const line=e.target.closest('.line')
+  // Com o piano aberto, o toque no verso toca a melodia dele.
+  if(piano.opened() && line?.dataset.anchor){
+    piano.choose(line)
+    return
+  }
   if(listening && line){
     lastBack=-Infinity
     voice.seek(line)
@@ -510,8 +519,8 @@ onkeydown=e=>{
   if($('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey) return
   if(e.defaultPrevented || e.target.closest('input,textarea,select,[contenteditable]'))return
   if(e.key==='Escape' && document.body.classList.contains('stage')){full.click();return}
-  const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming',d:'#distance'}[e.key.toLowerCase()]
-  if(hot && !e.repeat){e.preventDefault();$(hot).click();return}
+  const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming',d:'#distance',p:'#pianoOpen'}[e.key.toLowerCase()]
+  if(hot && !e.repeat && !$(hot).hidden){e.preventDefault();$(hot).click();return}
   // O botão desabilitado no limite também segura o atalho.
   const zoomKey={'-':'#less','_':'#less','=':'#more','+':'#more'}[e.key]
   if(zoomKey){e.preventDefault();$(zoomKey).click();return}
@@ -602,6 +611,25 @@ setupTuner({
     return active
   },
   resume:()=>$('#voice').click()
+})
+// O alto-falante confundiria a escuta da voz. Ela pausa enquanto o piano está aberto.
+const piano=setupPiano({
+  getSong:()=>song,
+  getLines:()=>trail.filter(el=>el.matches('.line')),
+  reveal(el){
+    const target=pageFor(el.dataset.anchor)
+    position=el.dataset.anchor
+    if(target!==page){page=target;show()}
+    track(el)
+    glide(el,true,false)
+  },
+  resize:layout,toast,
+  pause(){
+    const active=listening
+    if(active)voice.stop()
+    return active
+  },
+  resume:()=>{if(!listening)$('#voice').click()}
 })
 const importer=$('#importer'), target=$('#target'), input=$('#text')
 $('#add').onclick=()=>{

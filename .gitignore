@@ -9,6 +9,9 @@ node_modules/
 # Originais baixados e seus registros de origem
 /originais/
 
+# Melodias montadas a partir de karaokês baixados
+/melodias/
+
 # Gravações da roda, com a voz das pessoas
 /gravacoes/
 roda-*.json

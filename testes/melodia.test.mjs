@@ -1,0 +1,85 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {plain,lineNotes,sounding,keyboard,noteName,isBlack,frequency} from '../app/melodia.js'
+import {places,build} from '../ferramentas/melodias.mjs'
+import {readMidi} from '../ferramentas/midi.mjs'
+
+// Um karaokê mínimo: "lá lá" repetido, com baixo e voz em canais próprios.
+function karaoke(syllables,up=0){
+  const bytes=[]
+  const events=[]
+  syllables.forEach(([text,midi,bass],i)=>{
+    const t=i*96
+    events.push([t,0,[0xff,5,text.length,...Buffer.from(text,'latin1')]])
+    events.push([t,1,[0x90,midi+up,90]],[t+80,0,[0x80,midi+up,0]])
+    events.push([t,1,[0x91,bass+up,90]],[t+90,0,[0x81,bass+up,0]])
+  })
+  events.sort((a,b)=>a[0]-b[0] || a[1]-b[1])
+  let last=0
+  for(const [t,,data] of events){bytes.push(t-last,...data);last=t}
+  bytes.push(0,0xff,0x2f,0)
+  const head=Buffer.alloc(22)
+  head.write('MThd');head.writeUInt32BE(6,4);head.writeUInt16BE(1,10);head.writeUInt16BE(96,12)
+  head.write('MTrk',14);head.writeUInt32BE(bytes.length,18)
+  return Buffer.concat([head,Buffer.from(bytes)])
+}
+
+test('a chave do verso ignora acordes, acentos e pontuação',()=>{
+  assert.equal(plain('[Em]Não é [C]só, vá!'),'naoesova')
+})
+
+test('nomes, teclas pretas e frequência',()=>{
+  assert.equal(noteName(60),'Dó')
+  assert.equal(noteName(66),'Fá♯')
+  assert(isBlack(61) && !isBlack(64))
+  assert.equal(frequency(69),440)
+})
+
+test('a repetição usa a melodia dela e, na falta, a última',()=>{
+  const melody={lines:{la:[[[0,1,60,'la']],[[0,1,62,'la']]]}}
+  const texts=['Lá','[C]lá','outro','lá']
+  assert.equal(lineNotes(melody,texts,0)[0][2],60)
+  assert.equal(lineNotes(melody,texts,1)[0][2],62)
+  assert.equal(lineNotes(melody,texts,3)[0][2],62)
+  assert.equal(lineNotes(melody,texts,2),null)
+  assert.equal(lineNotes(melody,['…'],0),null)
+})
+
+test('o tom muda as notas e o capo não',()=>{
+  const melody={shift:{main:-1}}
+  const play=song=>sounding([[0,1,60,'la']],melody,{variant:'main',...song})[0].midi
+  assert.equal(play({shift:0,capo:0}),59)
+  assert.equal(play({shift:3,capo:0}),62)
+  assert.equal(play({shift:3,capo:5}),62)
+  assert.equal(sounding([[0,1,60,'la']],melody,{variant:'simplificada',shift:0},-1)[0].midi,47)
+})
+
+test('o teclado começa e termina em tecla branca e cobre o verso',()=>{
+  for(let m=50;m<75;m++){
+    const {low,high}=keyboard([{midi:m},{midi:m+7}])
+    assert(low<=m && high>=m+7 && high-low>=19 && !isBlack(low) && !isBlack(high))
+  }
+})
+
+test('o verso é achado com erro de digitação e em cada repetição',()=>{
+  const text='abertura'+'todososdias'+'meio'+'todozosdias'
+  assert.deepEqual(places('todososdias',text).map(p=>p.start),[8,23])
+  assert.deepEqual(places('versoausente',text),[])
+})
+
+test('karaokê em outro tom volta para o tom da cifra',()=>{
+  const line=[['Sol ',67,48],['na ',64,48],['a',65,53],['rei',69,53],['a ',65,53],['bran',71,55],['ca ',74,55],['e ',67,48]]
+  const song=[{variant:'main',key:'C',shape:'C',capo:0,sections:[{title:'Verso',lines:['[C]Sol na a[F]reia br[G]anca [C]e']}]}]
+  for(const up of [0,3,-2]){
+    const result=build(readMidi(karaoke(Array(6).fill(line).flat(),up)),song)
+    assert.equal(result.melody.shift.main+up,0)
+    const notes=result.melody.lines[plain('Sol na areia branca e')][0]
+    assert.deepEqual(notes.map(n=>n[2]-up),line.map(n=>n[1]))
+    assert.deepEqual(notes.map(n=>n[3]).join(''),'Sol na areia branca e ')
+  }
+})
+
+test('arquivo sem letra é recusado',()=>{
+  assert.match(build(readMidi(karaoke([['a',60,40]])),[]).error,/sem letra/)
+  assert.throws(()=>readMidi(Buffer.from('<html>')),/MIDI/)
+})
