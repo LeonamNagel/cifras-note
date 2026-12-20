@@ -60,7 +60,7 @@ test('confere original e metadados sem regravar edição local',async t=>{
 
 test('CLI propaga o código de revisão e não sobrescreve diferenças manuais',async t=>{
   const dir = await sandbox(t)
-  const arquivos=['ferramentas/baixar-repertorio.cjs','app/parser.js','app/songs.js','app/repertorio.js','app/luau-catalogo.js']
+  const arquivos=['ferramentas/baixar-repertorio.cjs','ferramentas/luau-versoes.json','app/parser.js','app/songs.js','app/repertorio.js','app/luau-catalogo.js']
   for (const nova of ['ferramentas','app']) await mkdir(join(dir,nova))
   for (const arquivo of arquivos) await copyFile(join(__dirname,'..',arquivo),join(dir,arquivo))
   await writeFile(join(dir,'ferramentas','audit.cjs'),"process.exitCode=2")

@@ -4,7 +4,7 @@
 const {chromium}=require('playwright')
 const {readdir}=require('node:fs/promises')
 const {join}=require('node:path')
-const {abrir,extrair,guardar,versoes,principal,existente,pasta,acervo,auditar}=require('./baixar-repertorio.cjs')
+const {abrir,extrair,guardar,versoes,principal,existente,tocavel,pasta,acervo,auditar}=require('./baixar-repertorio.cjs')
 const {indexar,metadata,selection}=require('./baixar-luau.cjs')
 const limite=4
 
@@ -50,7 +50,7 @@ async function procurar(page,musica,arquivo,modulos){
       if(resposta?.status()!==200 || page.url()!==url || !(await page.title()).toLowerCase().includes(musica.artist.toLowerCase()))continue
       const dados=await extrair(page,musica,parser)
       const versao={slug:musica.slug,...metadata(dados.registro),sections:parser.parse(dados.texto)}
-      if(versao.specialTuning)continue
+      if(versao.specialTuning || !tocavel(dados.texto,parser))continue
       const medida=esforco(versao.sections,harmony)
       if(!medida || !maisFacil(medida,base) || quality.compareVersions(main,versao).length)continue
       if(!melhor || medida.total<melhor.medida.total)melhor={codigo,medida,...dados}
