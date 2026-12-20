@@ -1,6 +1,6 @@
 import {createLibrary} from './library.js'
 import {songId,write,startCatalog,loadExtras,fillCatalog} from './catalog.js'
-import {arrange,chordList} from './harmony.js'
+import {arrange,chordList,easyCapo} from './harmony.js'
 import {setupGuitar} from './guitar.js'
 import {setupTuner} from './afinador.js'
 import {setupHistory} from './historico.js'
@@ -70,9 +70,15 @@ const songs=[loaded,...saved]
 let base=initial || loaded
 const source=item=>item.variants?.find(v=>v.variant===read('cifras:version:'+songId(item))) || item.variants?.[0] || item
 const toneKey=v=>'tone:'+songId(v)+':'+v.variant
+const easyOn=()=>read('cifras:easyCapo',false)===true
 function prepared(item){
   const version=source(item)
-  return arrange(version,read('cifras:'+toneKey(version),{}))
+  const saved=read('cifras:'+toneKey(version),{}) || {}
+  // Com o Capo fácil, a escolha guardada antes fica intacta para quando ele for desligado.
+  // Só um capo escolhido à mão com ele ligado tem preferência.
+  if(!easyOn() || saved.manual)return arrange(version,saved)
+  const shift=saved.shift
+  return arrange(version,{shift,capo:easyCapo(arrange(version,{shift}))})
 }
 const picker=$('#songs')
 let song=prepared(base),pages=[],page=0,position,zoom,isolated=null
@@ -255,7 +261,9 @@ function select(anchor,keep=false){
   lastBack=-Infinity
   marker=null
   if(!keep)isolated=null
+  const before=song.capo
   song=prepared(base)
+  if(!keep && easyOn() && (song.capo || before))toast(song.capo?'Capo na '+song.capo+'ª casa':'Sem capo')
   picker.blur()
   document.activeElement.blur()
   $('#title').textContent=song.name
@@ -263,7 +271,8 @@ function select(anchor,keep=false){
   artist.textContent=song.artist || 'Minha cifra'
   $('#title').append(artist)
   const shape=song.capo?' · '+song.shape+' / '+song.capo+'ª':song.tuningOffset?' · '+song.shape:''
-  $('#key').textContent='Tom '+(song.key || '—')+shape
+  const tone='Tom '+(song.key || '—')
+  $('#key').textContent=easyOn() && song.capo?'Capo '+song.capo+'ª · '+tone:tone+shape
   $('#key').title='Tom real '+(song.key || 'não informado')+(song.capo?' · forma '+song.shape+' com capo na '+song.capo+'ª casa':'')+' · Ajustar'
   const label=song.label || 'Local'
   $('#about span').textContent=label
@@ -315,7 +324,10 @@ $('#about').onclick=()=>{versions();$('#info').showModal()}
 setupGuitar({getSong:()=>song,getSource:()=>source(base),study:practice.study,change:settings=>{
   write(toneKey(source(base)),settings)
   select(position,true)
-}})
+},getTone:()=>read('cifras:'+toneKey(source(base)),{}) || {},easy:{on:easyOn,set(value){
+  write('easyCapo',value)
+  select(position,true)
+}}})
 function navigate(index){
   position=index+'-0'
   const target=pageFor(position)

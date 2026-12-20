@@ -116,7 +116,9 @@ Lista do que queremos discutir antes de implementar. Cada ideia tem um estado: *
 
 ## 6. Capo fácil
 
-**Estado:** ideia. **Tamanho:** médio.
+**Estado:** em andamento, pronto e a testar com violão e capo de verdade. **Tamanho:** médio.
+
+**Como ficou:** abre em Tom > Capo fácil e vale para todas as músicas. Sugere da 1ª à 5ª casa, só quando tira pestanas. Um capo escolhido à mão vale só para aquela música.
 
 **Pedido:** tocar no tom bom para a voz sem cair em acordes difíceis. Um botão liga o capo sugerido, e a cifra passa a mostrar os acordes básicos. O objetivo é se divertir tocando com a galera, não virar profissional.
 
@@ -138,7 +140,7 @@ Lista do que queremos discutir antes de implementar. Cada ideia tem um estado: *
 - Desligar o botão volta ao capo e aos acordes de antes.
 - Se faltar o desenho de algum acorde, não sugerir.
 
-**A decidir:** até qual casa sugerir. Hoje o app compara até a 7ª.
+**Decidido:** até a 5ª casa. Com as formas de C, A, G, E e D, já dá para chegar a qualquer tom.
 
 ## Ordem sugerida
 

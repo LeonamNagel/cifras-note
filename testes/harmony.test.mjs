@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync,existsSync} from 'node:fs'
 import {parse} from '../app/parser.js'
-import {transpose,arrange,chordList,tones,positions,suggestions} from '../app/harmony.js'
+import {transpose,arrange,chordList,tones,positions,suggestions,easyCapo} from '../app/harmony.js'
 
 test('transposição mantém alterações, baixos, notação e enarmonias',()=>{
   assert.equal(transpose('G#m7(5-)/B',2,true),'Bbm7(5-)/Db')
@@ -29,6 +29,22 @@ test('capotraste troca a digitação sem mudar o tom real, a letra ou a fonte',(
   assert.equal(higher.key,'G')
   assert.deepEqual(chordList(higher),['G','D','G','D','G','D/F#'])
   assert.deepEqual(source,original)
+})
+
+test('capo fácil troca pestanas por acordes básicos e mantém o tom',()=>{
+  const make=(key,line,extra)=>arrange({key,sections:parse(line+'\n[A]La la la'.replace('A',line.split(' ')[0])),...extra})
+  const hard=make('C#','C# G# A#m F#')
+  const capo=easyCapo(hard)
+  const easy=arrange({key:'C#',sections:hard.sections},{capo})
+  assert(capo>=1 && capo<=5)
+  assert.equal(easy.key,'C#')
+  assert.equal(transpose(easy.shape,capo),'C#')
+  const bars=s=>new Set(chordList(s).filter(c=>positions(c)[0].barre)).size
+  assert(bars(easy)<bars(hard))
+  // Sem pestana não há o que melhorar, mesmo com o capo da fonte.
+  assert.equal(easyCapo(make('G','G D Em C')),0)
+  assert.equal(easyCapo(make('A','G D Em C',{shape:'G',capo:2})),2)
+  assert.equal(easyCapo(make('C#','C# G# F#',{specialTuning:'D A D G A D'})),0)
 })
 
 test('a afinação da fonte não é confundida com capotraste',()=>{

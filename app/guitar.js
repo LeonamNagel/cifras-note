@@ -27,13 +27,14 @@ function capoLabel(n){
   return n?n+'ª casa':'Sem capo'
 }
 
-export function setupGuitar({getSong,getSource,change,study}){
+export function setupGuitar({getSong,getSource,getTone,change,study,easy}){
   const key=document.querySelector('#key')
   const tuning=document.createElement('dialog')
   tuning.id='tuning'
   tuning.setAttribute('aria-labelledby','tune-title')
   tuning.innerHTML=`
     <div class="tune-head"><h2 id="tune-title">Tom e capotraste</h2><button aria-label="Fechar ajustes">×</button></div>
+    <label class="tune-easy"><input type="checkbox" id="easyCapo"><span>Capo fácil<small>Em todas as músicas, usa o capo que deixa os acordes mais simples.</small></span></label>
     <div class="tune-step"><button aria-label="Baixar um semitom">−</button>
       <div aria-live="polite"><small>Tom real</small><b></b><small></small></div>
       <button aria-label="Subir um semitom">+</button></div>
@@ -62,6 +63,11 @@ export function setupGuitar({getSong,getSource,change,study}){
       'A fonte indica outra afinação. Os diagramas usam a afinação padrão.'
     const tips=find('.tune-suggest')
     tips.replaceChildren()
+    find('#easyCapo').checked=easy.on()
+    if(easy.on()){
+      easyTips(song,tips)
+      return
+    }
     const options=song.specialTuning?[]:suggestions(song)
     if(options.length)tips.append('Posições mais simples no mesmo tom')
     for(const option of options){
@@ -72,8 +78,35 @@ export function setupGuitar({getSong,getSource,change,study}){
       tips.append(button)
     }
   }
+  function easyTips(song,tips){
+    if(getTone().manual){
+      tips.append('Nesta música, o capo foi escolhido por você.')
+      const back=document.createElement('button')
+      back.textContent='Voltar ao Capo fácil'
+      back.onclick=()=>move(song.shift)
+      tips.append(back)
+    }else if(song.specialTuning)tips.append('Esta música usa outra afinação. O Capo fácil não muda nada nela.')
+    else if(!song.capo)tips.append('Sem capo já é o jeito mais simples que o app encontrou.')
+    if(song.capo && song.shape && song.key)tips.append(
+      node('Quem tocar sem capo na roda toca em '+song.key+'. Os nomes dos acordes não são os mesmos.'))
+  }
+  function node(text){
+    const p=document.createElement('p')
+    p.textContent=text
+    return p
+  }
   function update(shift,capo){
-    change({shift:shift%12,capo})
+    change({shift:shift%12,capo,...easy.on() && {manual:true}})
+    render()
+  }
+  // Mudar o tom recalcula o Capo fácil e não mexe no capo guardado de antes.
+  function move(shift){
+    if(!easy.on())return update(shift,getSong().capo)
+    change({shift:shift%12,capo:getTone().manual?getSource().capo||0:getTone().capo ?? (getSource().capo||0)})
+    render()
+  }
+  find('#easyCapo').onchange=e=>{
+    easy.set(e.target.checked)
     render()
   }
   key.onclick=()=>{
@@ -82,9 +115,12 @@ export function setupGuitar({getSong,getSource,change,study}){
     tuning.showModal()
   }
   find('.tune-head button').onclick=find('.tune-foot button:last-child').onclick=()=>tuning.close()
-  find('.tune-foot button:first-child').onclick=()=>update(0,getSource().capo||0)
-  find('.tune-step button:first-child').onclick=()=>update(getSong().shift-1,getSong().capo)
-  find('.tune-step button:last-child').onclick=()=>update(getSong().shift+1,getSong().capo)
+  find('.tune-foot button:first-child').onclick=()=>{
+    change({shift:0,capo:getSource().capo||0})
+    render()
+  }
+  find('.tune-step button:first-child').onclick=()=>move(getSong().shift-1)
+  find('.tune-step button:last-child').onclick=()=>move(getSong().shift+1)
   capo.onchange=()=>update(getSong().shift,Number(capo.value))
 
   const popup=document.createElement('div')

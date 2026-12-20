@@ -283,3 +283,22 @@ export function suggestions(song){
   return candidates.filter(s=>s.effort<current.effort && s.bars<=current.bars)
     .sort((a,b)=>a.bars-b.bars || a.effort-b.effort || a.capo-b.capo).slice(0,2)
 }
+
+// Capo fácil: a casa que tira mais pestanas sem mudar o tom, até a 5ª.
+// Da 1ª à 5ª casa, as formas de C, A, G, E e D já alcançam qualquer tom.
+// Sem pestana para tirar, ou sem o desenho de algum acorde, fica como está.
+export function easyCapo(song){
+  const chords=[...new Set(chordList(song))]
+  if(!chords.length || song.specialTuning)return song.capo
+  const options=[]
+  for(const capo of new Set([song.capo,0,1,2,3,4,5])){
+    const shapes=chords.map(c=>positions(transpose(c,song.capo-capo))[0])
+    if(shapes.some(s=>!s))continue
+    const bars=shapes.filter(s=>s.barre).length
+    options.push({capo,bars,cost:bars*4+shapes.reduce((sum,s)=>sum+s.score,0)+capo*.5})
+  }
+  const current=options.find(o=>o.capo===song.capo)
+  if(!current)return song.capo
+  return options.filter(o=>o.bars<current.bars && o.cost<current.cost)
+    .reduce((best,o)=>o.cost<best.cost?o:best,current).capo
+}

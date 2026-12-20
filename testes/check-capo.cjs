@@ -1,0 +1,68 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+
+;(async()=>{
+  const b=await chromium.launch({channel:'chrome'})
+  try{
+    const p=await b.newPage({viewport:{width:1440,height:800}})
+    const errors=[]
+    p.on('pageerror',e=>errors.push(e.message))
+    await p.goto('http://127.0.0.1:4184/')
+    await p.waitForSelector('body[data-loaded=true]')
+    const open=async name=>{
+      await p.click('#songs')
+      await p.fill('#query',name)
+      await p.waitForTimeout(250)
+      await p.press('#query','Enter')
+      await p.waitForFunction(n=>document.querySelector('#title').textContent.startsWith(n),name)
+    }
+    const state=()=>p.evaluate(()=>({key:document.querySelector('#key').textContent,
+      capo:+document.querySelector('#capo').value,tone:document.querySelector('.tune-step b').textContent,
+      chords:[...document.querySelectorAll('main [data-chord]')].map(e=>e.dataset.chord).join(' ')}))
+    const done=()=>p.click('.tune-foot button:last-child')
+    await open('3x4')
+    await p.click('#key')
+    const before=await state()
+    await p.check('#easyCapo')
+    const easy=await state()
+    assert(easy.capo>0 && easy.capo<=5)
+    assert.equal(easy.tone,before.tone)
+    assert.notEqual(easy.chords,before.chords)
+    assert.match(easy.key,new RegExp('^Capo '+easy.capo+'ª · Tom '))
+    if(process.env.FOTO)await p.screenshot({path:process.env.FOTO})
+    // Um semitom acima, o capo é recalculado.
+    await p.click('.tune-step button:last-child')
+    const higher=await state()
+    assert.notEqual(higher.tone,before.tone)
+    await p.click('.tune-step button:first-child')
+    assert.deepEqual(await state(),easy)
+    // Uma casa escolhida à mão vale até voltar ao Capo fácil.
+    await p.selectOption('#capo','7')
+    assert.equal((await state()).capo,7)
+    await p.click('.tune-suggest button')
+    assert.deepEqual(await state(),easy)
+    await done()
+    // Vale para as outras músicas e sobrevive ao recarregar.
+    await open('Hey Jude')
+    assert.match(await p.textContent('#key'),/^Capo \dª · Tom F/)
+    assert.match(await p.textContent('#toast'),/^Capo na \dª casa$/)
+    if(process.env.FOTO)await p.screenshot({path:process.env.FOTO.replace('.png','-2.png')})
+    await p.reload()
+    await p.waitForSelector('body[data-loaded=true]')
+    assert.match(await p.textContent('#key'),/^Capo \dª/)
+    await open('3x4')
+    await p.click('#key')
+    await p.uncheck('#easyCapo')
+    assert.deepEqual(await state(),before)
+    await done()
+    await p.setViewportSize({width:390,height:844})
+    await p.click('#key')
+    await p.check('#easyCapo')
+    assert(await p.evaluate(()=>{const d=document.querySelector('#tuning');return d.scrollWidth<=d.clientWidth}))
+    const box=await p.locator('#tuning').boundingBox()
+    assert(box.x>=0 && box.x+box.width<=390 && box.y>=0 && box.y+box.height<=844)
+    if(process.env.FOTO)await p.screenshot({path:process.env.FOTO.replace('.png','-3.png')})
+    assert.deepEqual(errors,[])
+    console.log('Capo fácil OK',before.tone,'capo',easy.capo)
+  }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
