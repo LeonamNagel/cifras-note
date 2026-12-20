@@ -216,6 +216,43 @@ export function buildPlain(midi,versions){
   return {melody:{shift,lines,starts,approx:true},report}
 }
 
+// Quando os versos não encaixam, guarde a voz inteira, cortada em frases nas
+// pausas, no tom da cifra. O pianinho toca uma frase após a outra. Serve para
+// consultar a melodia e o tom, mesmo sem saber qual verso é qual.
+export function buildWhole(midi,versions){
+  const main=versions[0],voices=voicesOf(midi).filter(v=>v.labelled>=0).slice(0,6)
+  if(!main || !voices.length)return {error:'sem canal de melodia'}
+  const move=v=>(v.capo||0)+(arrange(v).tuningOffset||0)
+  const rows=lyricLines(main),voice=voices[0]
+  // O tom vem da sequência de acordes do arquivo contra a da cifra. Sem ela
+  // clara, vale o tom em que a voz melhor cai nos versos.
+  let tom=null,how={}
+  const tone=toneOf(voice,rows,move(main))
+  if(tone?.value>=.5 && tone.margin>=.03){
+    tom=tone.tom;how={sequencia:+tone.margin.toFixed(2)}
+  }
+  else{
+    const found=fit(voice,rows,move(main),null)
+    if(!found || found.folga<.15)return {error:'tom incerto '+JSON.stringify({sequencia:tone?+tone.margin.toFixed(2):null,folga:found?+found.folga.toFixed(2):null})}
+    tom=found.tom;how={folga:+found.folga.toFixed(2)}
+  }
+  const phrases=[]
+  let current=null
+  for(const n of voice.line){
+    const gap=current?n.at-current.end:Infinity
+    if(!current || gap>=.45 || current.notes.length>=24 && gap>=.12){
+      current={at:n.at,end:n.end,notes:[]}
+      phrases.push(current)
+    }
+    current.notes.push([+(n.at-current.at).toFixed(3),+(n.end-n.at).toFixed(3),n.midi,''])
+    current.end=Math.max(current.end,n.end)
+  }
+  const list=phrases.filter(p=>p.notes.length>=2).map(p=>({at:+p.at.toFixed(3),notes:p.notes}))
+  if(list.length<4)return {error:'melodia curta demais'}
+  const shift=Object.fromEntries(versions.map(v=>[v.variant,tom]))
+  return {melody:{shift,phrases:list,approx:true,whole:true},report:{main:{frases:list.length,tom,voz:voice.name || voice.voice,...how}}}
+}
+
 // De vários arquivos da mesma música, fica o que tem letra; depois, o que
 // encaixa melhor. Cada arquivo é {name,data}, com alheio quando o nome não
 // traz o artista e a conferência precisa ser mais dura.

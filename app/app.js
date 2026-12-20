@@ -250,27 +250,41 @@ const voice=createVoice({
     back.title=back.ariaLabel=active?'Reiniciar página · duas vezes para voltar':'Voltar'
   },
   setMode(active){
-    if(sliding===active)return
-    sliding=active
-    if(!distance)layout()
+    voiceSliding=active
+    slideMode()
   },
   advance(line){
-    lastBack=-Infinity
-    const current=pages[page]
-    if(!pages[page+1])return
-    const outgoing=current.columns[0]
-    const single=current.columns.length===1
-    page++
-    position=single?pages[page].start:line.dataset.anchor
-    show(single?line:null)
-    if(single)return
-    slide(1,outgoing)
-    arrive(line)
+    turnAhead(line)
   },
   clearCarry(){
     if(footer.classList.contains('carry'))show()
   }
 })
+// Mostra o trecho seguinte com o verso atual ainda na tela. Com janelas
+// vizinhas, as colunas andam uma para o lado. Com uma coluna, o verso vai
+// para o rodapé.
+function turnAhead(line){
+  lastBack=-Infinity
+  const current=pages[page]
+  if(!pages[page+1])return
+  const outgoing=current.columns[0]
+  const single=current.columns.length===1
+  page++
+  position=single?pages[page].start:line.dataset.anchor
+  show(single?line:null)
+  if(single)return
+  slide(1,outgoing)
+  arrive(line)
+}
+// As janelas vizinhas valem com a voz acompanhando ou com o piano aberto:
+// nos dois, a tela anda sozinha e o próximo trecho precisa aparecer antes.
+let voiceSliding=false,pianoShown=false
+function slideMode(){
+  const active=voiceSliding || pianoShown
+  if(sliding===active)return
+  sliding=active
+  if(!distance)layout()
+}
 // O movimento mostra para que lado a música andou. Com janelas vizinhas, a
 // coluna que sai é conservada apenas durante a animação.
 function slide(direction,outgoing){
@@ -666,8 +680,19 @@ const piano=setupPiano({
     if(target!==page){page=target;show()}
     track(el)
     glide(el,true,false)
+    if(distance || !pages[page+1])return
+    // Da metade da última coluna em diante, o trecho seguinte já aparece,
+    // para dar tempo de ler adiante.
+    const columns=pages[page].columns,at=columns.findIndex(c=>c.contains(el))
+    const lines=at<0?[]:[...columns[at].querySelectorAll('.line')]
+    if(at===columns.length-1 && lines.indexOf(el)>=Math.floor(lines.length/2))turnAhead(el)
   },
-  tune:guitar.move,resize:layout,toast,
+  tune:guitar.move,toast,
+  resize(){
+    pianoShown=piano.opened()
+    sliding=voiceSliding || pianoShown
+    layout()
+  },
   pause(){
     const active=listening
     if(active)voice.stop()

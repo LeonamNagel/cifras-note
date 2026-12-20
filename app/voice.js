@@ -195,6 +195,13 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     el.classList.add('singing')
     onLine(el)
   }
+  // Da metade da coluna em diante, o trecho seguinte já aparece: quem toca
+  // lê adiante e precisa ver o que vem antes de chegar lá.
+  function late(index){
+    const column=rows[index].visible.get(page)
+    const mine=rows.filter(row=>row.visible.get(page)===column)
+    return mine.indexOf(rows[index])>=Math.floor(mine.length/2)
+  }
   // A mesma linha pode estar à direita, no meio ou à esquerda de janelas vizinhas.
   function center(row){
     const windows=[...row.visible]
@@ -373,9 +380,9 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     status('Parar')
     if(three){
       const column=row.visible.get(page)
-      // Nos dois últimos versos do meio, mostre já o próximo trecho no lugar.
+      // Da metade do meio em diante, mostre já o próximo trecho no lugar.
       // O verso tocado fica onde está, para a tela não andar duas vezes.
-      if(certain && column===1 && index!==tapped && pages[page+1] && rows[index+2]?.visible.get(page)!==1){
+      if(certain && column===1 && index!==tapped && pages[page+1] && late(index)){
         advance(row.el)
         page++
       }else if(certain && column!==0)center(row)
@@ -384,7 +391,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     if(!auto || !pages[page+1] || !certain || !visible)return
     const single=pages[page].columns.length===1
     const column=row.visible.get(page)
-    const ready=single ? index===last : column===1 && rows[index+2]?.visible.get(page)!==1
+    const ready=single ? index===last : column===1 && late(index)
     if(ready){
       advance(row.el)
       page++

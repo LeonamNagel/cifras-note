@@ -5,34 +5,123 @@ import {songId,read,write} from './catalog.js'
 const $=s=>document.querySelector(s)
 const speeds=[1,.75,.5]
 
-// Som sintetizado, sem baixar amostras: harmônicos que somem um a um.
-function strike(ctx,out,midi,at,long,volume=1){
-  const freq=frequency(midi),voices=[]
-  const ring=Math.max(.28,long+.12)
-  ;[[1,.5],[2,.22],[3,.1],[4,.05],[5,.025]].forEach(([n,level])=>{
-    if(freq*n>9000)return
-    const osc=ctx.createOscillator(),gain=ctx.createGain()
-    osc.frequency.value=freq*n*(1+.0002*n*n)
-    gain.gain.setValueAtTime(0,at)
-    gain.gain.linearRampToValueAtTime(level*volume,at+.006)
-    gain.gain.exponentialRampToValueAtTime(level*volume*.32,at+.5/Math.sqrt(n))
-    gain.gain.setTargetAtTime(0,at+ring,.07)
-    osc.connect(gain).connect(out)
-    osc.start(at)
-    osc.stop(at+ring+.6)
-    voices.push(osc)
-  })
-  return voices
+// Piano de verdade: amostras do Salamander Grand Piano, uma a cada três
+// semitons, de Lá 1 a Dó 7. As notas do meio saem da vizinha mais próxima.
+const roots=[]
+for(let m=33;m<=96;m+=3)roots.push(m)
+const sampleFile=midi=>'./app/piano/'+{9:'A',0:'C',3:'Ds',6:'Fs'}[midi%12]+(Math.floor(midi/12)-1)+'.mp3'
+let bank=null
+function loadBank(ctx){
+  bank??=Promise.all(roots.map(midi=>fetch(sampleFile(midi)).then(r=>r.ok?r.arrayBuffer():Promise.reject())
+    .then(data=>ctx.decodeAudioData(data)).then(buffer=>(buffer.root=midi,buffer)).catch(()=>null)))
+    .then(list=>list.filter(Boolean))
+  return bank
+}
+// Enquanto as amostras não chegam, um som de reserva: harmônicos de piano
+// num só oscilador, com o brilho caindo depois do ataque.
+function synth(ctx,out,midi,at,end,volume){
+  const freq=frequency(midi),osc=ctx.createOscillator(),tone=ctx.createBiquadFilter(),gain=ctx.createGain()
+  const levels=[0,1,.5,.28,.16,.1,.06,.035,.02]
+  osc.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(levels.length),Float32Array.from(levels)))
+  osc.frequency.value=freq
+  tone.type='lowpass'
+  tone.frequency.setValueAtTime(Math.min(12000,freq*9),at)
+  tone.frequency.exponentialRampToValueAtTime(Math.min(8000,freq*2.5),at+.7)
+  gain.gain.setValueAtTime(0,at)
+  gain.gain.linearRampToValueAtTime(.32*volume,at+.005)
+  gain.gain.setTargetAtTime(.1*volume,at+.005,.5)
+  gain.gain.setValueAtTime(.1*volume,end)
+  osc.connect(tone).connect(gain).connect(out)
+  return {node:osc,gain}
+}
+// O piano marca bem o começo da nota, mas logo some. Para aprender a melodia,
+// um tom suave e limpo, quase só a fundamental, segura a nota até o fim,
+// como a voz faz. Sem vibrato, para a altura ficar clara.
+function hold(ctx,out,midi,at,end,volume){
+  const freq=frequency(midi),osc=ctx.createOscillator(),tone=ctx.createBiquadFilter(),gain=ctx.createGain()
+  const levels=[0,1,.3,.1,.04]
+  osc.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(levels.length),Float32Array.from(levels)))
+  osc.frequency.value=freq
+  tone.type='lowpass'
+  tone.frequency.value=Math.min(6000,freq*4)
+  gain.gain.setValueAtTime(0,at)
+  gain.gain.linearRampToValueAtTime(.11*volume,at+.06)
+  gain.gain.setValueAtTime(.11*volume,end)
+  osc.connect(tone).connect(gain).connect(out)
+  return {node:osc,gain}
+}
+function strike(ctx,out,buffers,midi,at,long,volume=1,sing=false){
+  // Solta a tecla no fim da nota, com o abafador.
+  const end=at+Math.max(.25,long+.08)
+  const buffer=buffers?.reduce((a,b)=>Math.abs(b.root-midi)<Math.abs(a.root-midi)?b:a,buffers[0])
+  const voices=[]
+  if(buffer){
+    const node=ctx.createBufferSource(),gain=ctx.createGain()
+    node.buffer=buffer
+    node.playbackRate.value=2**((midi-buffer.root)/12)
+    gain.gain.value=volume
+    gain.gain.setValueAtTime(volume,end)
+    node.connect(gain).connect(out)
+    voices.push({node,gain})
+  }else voices.push(synth(ctx,out,midi,at,end,volume))
+  if(sing)voices.push(hold(ctx,out,midi,at,end,volume))
+  for(const voice of voices){
+    voice.gain.gain.setTargetAtTime(0,end,.09)
+    voice.node.start(at)
+    voice.node.stop(end+.8)
+  }
+  return voices.map(voice=>({stop(){
+    // Parar no meio abafa rápido, sem estalo.
+    const now=ctx.currentTime
+    voice.gain.gain.cancelScheduledValues(now)
+    voice.gain.gain.setTargetAtTime(0,now,.02)
+    voice.node.stop(now+.15)
+  }}))
+}
+// Uma sala pequena: um eco curto, feito de ruído que se apaga. A melodia
+// passa quase seca, à frente, e os acordes ficam mais ao fundo.
+function room(ctx){
+  const lead=ctx.createGain(),back=ctx.createGain(),squeeze=ctx.createDynamicsCompressor(),hall=ctx.createConvolver()
+  const near=ctx.createGain(),far=ctx.createGain()
+  const size=Math.round(ctx.sampleRate*1.6),impulse=ctx.createBuffer(2,size,ctx.sampleRate)
+  for(let c=0;c<2;c++){
+    const data=impulse.getChannelData(c)
+    for(let i=0;i<size;i++)data[i]=(Math.random()*2-1)*(1-i/size)**3.2
+  }
+  hall.buffer=impulse
+  lead.gain.value=1.7
+  back.gain.value=1.3
+  near.gain.value=.05
+  far.gain.value=.18
+  squeeze.threshold.value=-14
+  squeeze.ratio.value=4
+  squeeze.connect(ctx.destination)
+  hall.connect(squeeze)
+  lead.connect(squeeze)
+  lead.connect(near).connect(hall)
+  back.connect(squeeze)
+  back.connect(far).connect(hall)
+  return {lead,back}
 }
 
 export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast,pause,resume}){
   const panel=$('#piano'),button=$('#pianoOpen'),keys=$('#pianoKeys'),words=$('#pianoWords')
   let ready=null,melody=null,loading=0,line=null,notes=[],chords=[]
-  let ctx,voices=[],timers=[],playing=false,resumeVoice=false
-  let speed=1,repeat=false,octave=0,started=0
+  let ctx,out,voices=[],timers=[],playing=false,resumeVoice=false
+  let speed=1,repeat=false,octave=0,started=0,phrase=0
   let mode=read('pianoMode','melody')
   if(!['melody','both','harmony'].includes(mode))mode='melody'
   const opened=()=>!panel.hidden
+  // Melodia corrida: a voz inteira em frases, sem saber qual verso é qual.
+  // Toca do começo ao fim, só a melodia, no tom da cifra.
+  const whole=()=>!!melody?.phrases && !melody.lines
+  const playMode=()=>whole()?'melody':mode
+  // O som nasce no primeiro clique, e as amostras já começam a carregar.
+  function wake(){
+    ctx??=new AudioContext()
+    out??=room(ctx)
+    loadBank(ctx)
+  }
   const getLines=()=>getRows().filter(el=>el.matches('.line'))
 
   async function available(){
@@ -64,7 +153,7 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
   }
   const key=midi=>keys.querySelector('[data-midi="'+midi+'"]')
   function light(note,on){
-    if(mode!=='harmony')key(note.midi)?.classList.toggle('lit',on)
+    if(playMode()!=='harmony')key(note.midi)?.classList.toggle('lit',on)
     const word=words.children[notes.indexOf(note)]
     word?.classList.toggle('lit',on)
     if(on && word)words.scrollLeft=word.offsetLeft-words.clientWidth/2+word.offsetWidth/2
@@ -80,16 +169,16 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
     verse=!!verse
     playing=verse
     if(verse)$('#pianoPlay').textContent='Parar'
-    ctx??=new AudioContext()
     const turn=++started
+    wake()
     if(ctx.state!=='running')await ctx.resume()
+    // Na primeira vez, espere as amostras um pouco. Sem elas, vai o som de reserva.
+    const buffers=await Promise.race([loadBank(ctx),new Promise(r=>setTimeout(r,2500))])
     if(turn!==started)return
-    const out=ctx.createDynamicsCompressor()
-    out.connect(ctx.destination)
     const all=[...list,...back],base=Math.min(...all.map(n=>n.at)),zero=ctx.currentTime+.06
     const sung=Math.max(...list.map(n=>n.at+n.long)),following=verse && !repeat?ahead(1):null
     // Com outro verso na sequência, os acordes que sobram cabem até ele.
-    const end=following?base+stride(melody,texts(),getLines().indexOf(line),getLines().indexOf(following),sung-base):
+    const end=following?base+gapTo(following,sung-base):
       Math.max(...all.map(n=>n.at+n.long))
     back=back.filter(c=>c.at<end-.1).map(c=>({...c,long:Math.min(c.long,end-c.at)}))
     const plan=(n,show)=>{
@@ -100,11 +189,11 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
     }
     for(const n of list){
       const at=plan(n,light)
-      if(!verse || mode!=='harmony')voices.push(...strike(ctx,out,n.midi,at,n.long/rate))
+      if(!verse || playMode()!=='harmony')voices.push(...strike(ctx,out.lead,buffers,n.midi,at,n.long/rate,1,true))
     }
     for(const c of back){
-      const at=plan(c,lightChord),volume=mode==='both'?.3:.5
-      ;[c.keys.bass,...c.keys.notes].forEach((midi,i)=>voices.push(...strike(ctx,out,midi,at+i*.012,c.long/rate,volume)))
+      const at=plan(c,lightChord),volume=mode==='both'?.24:.5
+      ;[c.keys.bass,...c.keys.notes].forEach((midi,i)=>voices.push(...strike(ctx,out.back,buffers,midi,at+i*.012,c.long/rate,i?volume:volume*1.15)))
     }
     const wait=(end-base)/rate*1000
     timers.push(setTimeout(()=>{
@@ -115,11 +204,23 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
     },wait+(following?0:repeat?760:310)))
   }
   function play(chained=false){
-    if(notes.length)sound(notes,mode==='melody'?[]:chords,speed,chained?'next':true)
+    if(notes.length)sound(notes,playMode()==='melody'?[]:chords,speed,chained?'next':true)
+  }
+  // Espera até o começo do trecho seguinte, como em stride.
+  function gapTo(following,long){
+    if(following.phrase===undefined)return stride(melody,texts(),getLines().indexOf(line),getLines().indexOf(following),long)
+    const gap=melody.phrases[following.phrase].at-melody.phrases[phrase].at
+    return gap>=long-.15?Math.min(gap,long+2.5):long+.35
   }
   // Sem pausa nem repetição, a música segue verso a verso até o fim.
   function advance(el){
     stop(true)
+    if(el.phrase!==undefined){
+      phrase=el.phrase
+      playing=true
+      refresh()
+      return play(true)
+    }
     line=el
     playing=true
     reveal(el)
@@ -127,6 +228,7 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
     play(true)
   }
   function ahead(by){
+    if(whole())return melody.phrases[phrase+by]?{phrase:phrase+by}:undefined
     const all=getLines(),list=texts()
     for(let i=all.indexOf(line)+by;i>=0 && i<all.length;i+=by)if(lineNotes(melody,list,i))return all[i]
   }
@@ -137,10 +239,10 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
     note.hidden=notes.length>0
     for(const b of panel.querySelectorAll('[data-needs]'))b.disabled=!notes.length
     if(!notes.length){
-      note.textContent=line?'Este verso está sem melodia. Toque em outro.':'Toque em um verso para ouvir a melodia.'
+      note.textContent=whole()?'Esta melodia está vazia.':line?'Este verso está sem melodia. Toque em outro.':'Toque em um verso para ouvir a melodia.'
       return
     }
-    const sung=mode==='harmony'?[]:notes,held=mode==='melody'?[]:chords.flatMap(c=>c.keys.notes.map(midi=>({midi})))
+    const sung=playMode()==='harmony'?[]:notes,held=playMode()==='melody'?[]:chords.flatMap(c=>c.keys.notes.map(midi=>({midi})))
     const {low,high}=keyboard(sung.length || held.length?[...sung,...held]:notes)
     const white=[]
     for(let m=low;m<=high;m++)if(!isBlack(m))white.push(m)
@@ -167,8 +269,8 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
       const word=document.createElement('button')
       const name=document.createElement('small')
       // Só harmonia não entrega a nota, para a pessoa achar de ouvido.
-      name.textContent=mode==='harmony'?'':noteName(n.midi)
-      word.append(n.text.trim() || '~',name)
+      name.textContent=playMode()==='harmony'?'':noteName(n.midi)
+      word.append(n.text.trim() || (whole()?'':'~'),name)
       if(/\s$/.test(n.text))word.classList.add('end')
       word.onclick=()=>sound([n])
       words.append(word)
@@ -177,25 +279,33 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
   }
   function refresh(){
     const all=texts(),index=line?getLines().indexOf(line):-1
-    const found=melody && index>=0?lineNotes(melody,all,index):null
+    const found=whole()?melody.phrases[phrase]?.notes:melody && index>=0?lineNotes(melody,all,index):null
     notes=found?sounding(found,melody,getSong(),octave):[]
     getLines().forEach(el=>el.classList.toggle('tuned',opened() && el===line))
     $('#pianoOctave').textContent=octave?(octave>0?'+':'−')+Math.abs(octave)+' oitava':'Oitava'
     const {key:tone,shift}=getSong()
     $('#pianoTone').textContent='Tom '+(tone || '')+(shift?' ('+(shift>0?'+':'−')+Math.abs(shift)+')':'')
-    chords=notes.length?harmony():[]
+    chords=notes.length && !whole()?harmony():[]
     for(const b of $('#pianoMode').children)b.ariaPressed=String(b.value===mode)
+    // Sem verso, não há acordes para tocar junto.
+    $('#pianoMode').hidden=whole()
     draw()
   }
   function choose(el){
     stop()
-    line=el
+    if(!whole())line=el
     refresh()
     play()
   }
   function step(by){
     const el=ahead(by)
     if(!el)return
+    if(el.phrase!==undefined){
+      stop()
+      phrase=el.phrase
+      refresh()
+      return play()
+    }
     reveal(el)
     choose(el)
   }
@@ -204,7 +314,7 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
     panel.hidden=!open
     button.ariaPressed=String(open)
     document.body.classList.toggle('keys',open)
-    if(open)resumeVoice=pause()
+    if(open){resumeVoice=pause();wake()}
     else{
       line=null
       getLines().forEach(el=>el.classList.remove('tuned'))
@@ -216,6 +326,12 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
     // Já abra com um verso pronto: o atual ou o primeiro adiante com melodia.
     const all=getLines(),list=texts()
     const here=Math.max(0,all.findIndex(el=>el.dataset.anchor===getPosition()))
+    if(whole()){
+      line=null
+      refresh()
+      toast('Melodia corrida: a voz do começo ao fim, sem seguir os versos.')
+      return
+    }
     const has=(_,i)=>lineNotes(melody,list,i)
     line=all.find((el,i)=>i>=here && has(el,i)) || all.find(has) || null
     refresh()
@@ -238,12 +354,12 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
       return
     }
     if(melody?.slug!==slug){
-      melody=null;line=null
+      melody=null;line=null;phrase=0
       octave=read('piano:'+songId(song),0)
       if(!Number.isInteger(octave) || Math.abs(octave)>2)octave=0
       const data=await fetch(fileFor(slug)).then(r=>r.ok?r.json():null).catch(()=>null)
       if(turn!==loading)return
-      if(!data?.lines){button.hidden=true;if(opened())toggle(false);return}
+      if(!data?.lines && !data?.phrases){button.hidden=true;if(opened())toggle(false);return}
       melody={...data,slug}
     }
     if(opened())refresh()
@@ -251,6 +367,7 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
   // As linhas são refeitas a cada paginação. Reencontre a mesma pela âncora.
   function redraw(){
     if(!opened())return
+    if(whole()){if(!playing)refresh();return}
     const old=line?.dataset.anchor
     line=old?getLines().find(el=>el.dataset.anchor===old) || null:null
     if(!line && playing)stop()
@@ -306,9 +423,9 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
     const again=playing
     tune(by)
     await new Promise(r=>setTimeout(r))
-    if(!opened() || !line)return
+    if(!opened() || !line && !whole())return
     refresh()
-    reveal(line)
+    if(line)reveal(line)
     if(again)play()
   }
   $('#pianoFlat').onclick=()=>retune(-1)

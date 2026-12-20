@@ -12,7 +12,7 @@ O app usa HTML, CSS e módulos JS. Os TXT ficam fora do Git. Sem eles, a instala
 
 ## Pastas
 
-- `app/`: código e estilos do leitor
+- `app/`: código e estilos do leitor. `app/piano/` guarda as amostras do pianinho
 - `imagens/`: ícones e ilustração
 - `cifras/`: textos que o app mostra. Fora do Git
 - `originais/`: cópia intocada de cada download, com a origem. Fora do Git
@@ -197,3 +197,9 @@ A verificação da âncora compara o ponto escrito na fonte com a sílaba exibid
 ### Afinação registrada
 
 A afinação relativa à padrão usa semitons. `tuning: -1` indica meio tom abaixo, com capo aplicado separadamente. Conferência nas fichas do Cifra Club de [Lugar ao Sol](https://www.cifraclub.com.br/charlie-brown-jr/lugar-ao-sol/) (capo 2), [Zóio de Lula](https://www.cifraclub.com.br/charlie-brown-jr/zoio-de-lula/), [Te Levar Daqui](https://www.cifraclub.com.br/charlie-brown-jr/te-levar/), [Não Deixe o Mar Te Engolir](https://www.cifraclub.com.br/charlie-brown-jr/nao-deixe-mar-te-engolir/), [Não É Sério](https://www.cifraclub.com.br/charlie-brown-jr/nao-serio/) e [Dias de Luta, Dias de Glória](https://www.cifraclub.com.br/charlie-brown-jr/dias-de-luta-dias-de-gloria/). A correção fica em `repertorio.js` e não modifica os TXT nem as preferências pessoais.
+
+## Som do piano
+
+O pianinho toca amostras do [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3), de Alexander Holm, sob a licença [Creative Commons Atribuição 3.0](https://creativecommons.org/licenses/by/3.0/). Foram usadas as cópias em MP3 do [Tone.js](https://github.com/Tonejs/audio/tree/master/salamander): 22 notas, uma a cada três semitons, de Lá 1 a Dó 7. Cada uma foi reduzida a 6 segundos, em mono e 64 kbps, com o silêncio inicial removido e o final esmaecido, somando cerca de 1 MB em `app/piano/`. As notas intermediárias usam a amostra mais próxima, com a altura ajustada. O service worker guarda as amostras para uso sem internet. Enquanto elas carregam, o piano usa um som sintetizado de reserva.
+
+O som serve para aprender a melodia, inclusive em outro tom. Por isso cada nota da melodia leva, por baixo do piano, um tom suave e sem vibrato que dura a nota inteira, como a voz. A melodia passa quase sem eco e mais alta. Os acordes ficam mais baixos e ao fundo.
