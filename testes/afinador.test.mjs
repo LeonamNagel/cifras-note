@@ -92,3 +92,14 @@ test('o ataque agudo da corda não confirma antes de assentar',()=>{
   // Corda 7 centésimos baixa, que soa aguda no toque e desce.
   for(let i=0;i<40;i++)assert.ok(!tracker.push(shift(a,-7+9*Math.exp(-i*60/140)),i*60)?.tuned)
 })
+
+test('microfone de notebook: leitura que treme alguns centésimos ainda vira afinada',()=>{
+  const tracker=createTracker(instruments.violao.strings), d=frequency(['D',3])
+  const wobble=[4,-3,5,-5,2,-4,3,-2,5,-3,1,-4,4,-1,3,-5,2,-2,4,-3]
+  let state
+  wobble.forEach((c,i)=>{state=tracker.push(shift(d,c),i*60)})
+  assert.equal(state.tuned,true)
+  const off=createTracker(instruments.violao.strings)
+  wobble.forEach((c,i)=>{state=off.push(shift(d,c+14),i*60)})
+  assert.equal(state.tuned,false)
+})
