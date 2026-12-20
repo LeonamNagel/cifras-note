@@ -172,6 +172,26 @@ function stride(by){
   track(target)
   glide(target,true)
 }
+// De longe, seta para cima e para baixo pulam um bloco inteiro: estrofe,
+// refrão ou ponte. Subindo várias vezes, chega ao começo da música.
+function leap(by){
+  const blocks=[]
+  for(const el of trail){
+    if(blocks.at(-1)?.[0].dataset.section===el.dataset.section)blocks.at(-1).push(el)
+    else blocks.push([el])
+  }
+  const now=main.querySelector('[data-anchor="'+position+'"]') ||
+    trail.find(el=>el.offsetTop>=top+main.clientHeight/4-1) || trail[0]
+  const at=blocks.findIndex(block=>block.includes(now))
+  const target=blocks[Math.max(0,at+by)]
+  if(!target)return by>0 && stride(1)
+  const line=target.find(el=>el.matches('.line')) || target[0]
+  recorder.log('bloco',{sentido:by,secao:Number(line.dataset.section)})
+  if(listening && voice.seek(line))return
+  if(marker)point(line)
+  track(line)
+  glide(target[0],true)
+}
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 function refollow(){
   mark()
@@ -189,6 +209,17 @@ function track(el){
   }
 }
 const main=$('main'), footer=$('footer')
+// De longe, o trackpad e a roda do mouse também rolam a letra, para conferir
+// algo ou puxar um pouco. O próximo verso cantado traz a tela de volta.
+main.addEventListener('wheel',e=>{
+  if(!distance || e.ctrlKey)return
+  e.preventDefault()
+  const step=e.deltaMode===1?e.deltaY*32:e.deltaMode===2?e.deltaY*main.clientHeight:e.deltaY
+  top=Math.max(0,Math.min(room(),top+step))
+  const col=main.firstChild
+  col.classList.remove('gliding')
+  col.style.transform='translateY('+-top+'px)'
+},{passive:false})
 const fontKey=()=> 'cifras:font:'+(song.id || song.slug)
 let motions=[]
 let sliding=false, listening=false, lastBack=-Infinity
@@ -500,6 +531,8 @@ main.onclick=e=>{
   const line=e.target.closest('.line')
   // Com o piano aberto, o toque no verso toca a melodia dele.
   if(piano.opened() && line?.dataset.anchor){
+    // O verso escolhido vira a posição: ao ir para a Distância, a tela vem nele.
+    track(line)
     piano.choose(line)
     return
   }
@@ -528,6 +561,11 @@ onkeydown=e=>{
   if(zoomKey){e.preventDefault();$(zoomKey).click();return}
   if(e.key==='/'){e.preventDefault();browse.open();return}
   if(e.key===' ' && e.target.matches('button:focus-visible')) return
+  if(distance && ['ArrowUp','ArrowDown'].includes(e.key)){
+    e.preventDefault()
+    leap(e.key==='ArrowUp'?-1:1)
+    return
+  }
   if([' ','ArrowRight','ArrowLeft','PageUp','PageDown'].includes(e.key)){
     e.preventDefault()
     if(!e.repeat) move(['ArrowLeft','PageUp'].includes(e.key)?-1:1)
@@ -585,6 +623,9 @@ $('#distance').onclick=()=>{
   far(!distance)
   if(distance && !document.body.classList.contains('stage'))full.click()
   else layout()
+  // De longe, as mãos estão no violão. A escuta já começa ligada.
+  // Com o piano aberto, o alto-falante confundiria a escuta: ela espera ele fechar.
+  if(distance && !listening && !piano.opened() && (window.SpeechRecognition || window.webkitSpeechRecognition))$('#voice').click()
 }
 $('#stageVoice').onclick=()=>{
   $('#stageVoice').blur()
