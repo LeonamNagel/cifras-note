@@ -20,12 +20,14 @@ function indexMusic(pages){
     for(const [columnIndex,column] of visible.entries()){
       if(!columns.has(column)){
         const entries=[]
+        let rest=false
         for(const el of column.querySelectorAll('.line')){
           const copy=el.cloneNode(true)
           copy.querySelectorAll('b,[data-chord]').forEach(chord=>chord.remove())
           const text=copy.textContent.replaceAll('\u200b','')
-          if(!/\p{L}/u.test(text) || /^Parte \d+ de \d+$/i.test(text))continue
-          const row={el,text,visible:new Map()}
+          if(!/\p{L}/u.test(text) || /^Parte \d+ de \d+$/i.test(text)){rest=true;continue}
+          const row={el,text,rest,visible:new Map()}
+          rest=false
           entries.push(row)
           rows.push(row)
         }
@@ -112,6 +114,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   let recent='',firstResult=0,pending=[],ignored=[]
   let seekAt=-Infinity,held=new Map(),consumed=null
   let shadow=null,advanced=null,tapped=-1
+  let heardFrom=0,renewal
   let align,recover,foreign,crowd,kinds,guess,proposal,lastMove=0,lastWord=0,interval=0
   function status(text){
     button.querySelector('span').textContent=text
@@ -153,8 +156,9 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       foreign=createForeign(lines)
       crowd=createCrowd(lines)
       const own=rows
-      guess=createGuess(lines,{log,
-        show(index){
+      guess=createGuess(lines,{log,breaks:rows.map(row=>row.rest),
+        show(index,alone=false){
+          if(alone)renew()
           own[index].el.classList.add('guess')
           onGuess(own[index].el)
         },
@@ -183,6 +187,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       versos:rows.map(row=>[row.el.dataset.anchor,row.text,[...row.visible]])})
   }
   function highlight(index,manual=true){
+    clearTimeout(renewal)
     guess.at(index,manual)
     clear()
     cursor=index
@@ -214,6 +219,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   }
   function stop(){
     clearTimeout(timer)
+    clearTimeout(renewal)
     const current=recognizer
     if(current)log('voz desligada')
     recognizer=null
@@ -314,6 +320,11 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       const from=advanced?.origin===origin?advanced.count:0
       candidate=crowd(cursor,spoken.slice(from).join(' '),limit) || candidate
     }
+    if(!candidate || candidate.index<=cursor){
+      const from=advanced?.origin===origin?advanced.count:0
+      const index=guess.arrival(spoken.slice(from).join(' '))
+      if(index>=0 && index<=limit)candidate={index,certain:true}
+    }
     if(shadow && returned(fresh,confidence,now))return
     // Um ruído entre duas pistas não apaga a primeira.
     if(!candidate)return
@@ -379,12 +390,31 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       page++
     }
   }
-  function listen(){
+  // No canto longo com violão, o Chrome às vezes para de devolver texto ou
+  // inventa inglês. Uma escuta nova volta a ouvir. Só troque quando um verso
+  // inteiro passou sem confirmação, e nunca no meio de uma fala.
+  function renew(){
+    clearTimeout(renewal)
+    const now=performance.now()
+    const wait=Math.max(heardFrom+8000-now,lastWord?lastWord+1500-now:0)
+    if(wait>0){renewal=setTimeout(renew,wait);return}
+    const previous=recognizer
+    if(!previous || $('dialog[open]'))return
+    recognizer=null
+    clearTimeout(timer)
+    previous.abort()
+    startPhrase()
+    listen('surda')
+  }
+  function listen(reason){
     let engine
     try{engine=new Recognition()}catch{return fail('audio-capture')}
     recognizer=engine
-    log('escuta',{})
-    status('Iniciando…')
+    heardFrom=performance.now()
+    // A contagem de resultados recomeça do zero em cada escuta.
+    consumed=advanced=null
+    log('escuta',reason?{motivo:reason}:{})
+    if(!reason)status('Iniciando…')
     engine.lang='pt-BR'
     if(local.enabled()){
       if(!('processLocally' in engine))return fail('local')

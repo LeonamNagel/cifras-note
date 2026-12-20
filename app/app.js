@@ -192,7 +192,9 @@ const main=$('main'), footer=$('footer')
 const fontKey=()=> 'cifras:font:'+(song.id || song.slug)
 let motions=[]
 let sliding=false, listening=false, lastBack=-Infinity
-const recorder=createRecorder({rail:$('#rail'),toast,begin:()=>voice.begin()})
+const recorder=createRecorder({rail:$('#rail'),toast,begin:()=>voice.begin(),
+  about:()=>({artista:song.artist || '',musica:song.name,versao:song.variant,tom:song.key || '',forma:song.shape || '',capo:song.capo || 0,
+    slug:song.slug || '',modo:distance?'distância':'colunas'})})
 const voice=createVoice({
   toast,log:recorder.log,recording:recorder.active,jump(i){
     const back=i<page

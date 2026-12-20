@@ -40,7 +40,7 @@ class Pagina(SimpleHTTPRequestHandler):
     # Só o próprio app grava, só gravações da roda e sem sobrescrever nada.
     def do_POST(self):
         self.close_connection = True
-        nome = re.fullmatch(r'/gravacoes/(roda-[\dT-]{10,25}\.json)', self.path)
+        nome = re.fullmatch(r'/gravacoes/(roda-[\dT-]{10,25}(?:[a-z0-9-]{1,110})?\.json)', self.path)
         if self.headers.get('Origin') not in ORIGENS or f"http://{self.headers.get('Host')}" not in ORIGENS:
             return self.responder(403)
         if not nome or self.headers.get('Content-Type') != 'application/json':
