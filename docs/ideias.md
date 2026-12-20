@@ -148,10 +148,12 @@ Lista do que queremos discutir antes de implementar. Cada ideia tem um estado: *
 
 **Pedido:** ouvir a melodia num pianinho para acertar as notas ao mudar o tom.
 
-**Como ficou:** o botão Piano toca o verso no tom escolhido e acende as teclas. A melodia vem de karaokê em MIDI com letra sincronizada, ligada aos versos da cifra e conferida com os acordes.
+**Como ficou:** o botão Piano toca o verso no tom escolhido e acende as teclas. Dá para ouvir só a melodia, só a harmonia ou as duas. A melodia vem de karaokê em MIDI com letra sincronizada, ligada aos versos da cifra e conferida com os acordes.
 
 **Falta**
 
+- Tocar sem parar: ao escolher um verso, o piano segue a música dali em diante, até a pessoa pausar. Hoje ele toca um verso e para, e passar de um em um é ruim. A tela acompanha o verso que está tocando, e Tocar depois da pausa continua de onde parou. É preciso guardar também a pausa entre os versos, que existe no MIDI. Fazer isto antes de baixar mais músicas, para não montar tudo duas vezes.
+- Depois, procurar a melodia de todas as músicas do app, com uma lista do que entrou, do que ficou duvidoso e do que faltou.
 - Muitos karaokês trazem a melodia sem a letra. Ligar essas notas aos versos exige outro método.
 - Para as músicas sem karaokê, extrair a voz da gravação.
 

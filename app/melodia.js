@@ -1,5 +1,8 @@
 // Melodias da voz, guardadas por verso em melodias/. Só funções puras:
 // o app e a ferramenta de importação usam as mesmas regras.
+import {isChord} from './parser.js'
+import {tones,transpose} from './harmony.js'
+
 export const fileFor=slug=>'./melodias/'+slug.replaceAll('/','--')+'.json'
 
 // O texto do verso é a chave. Assim a mesma melodia serve às várias versões
@@ -36,4 +39,52 @@ export function keyboard(notes,least=19){
   while(isBlack(low))low--
   while(isBlack(high))high++
   return {low,high}
+}
+
+// Os acordes de um verso, pela posição na letra sem acentos nem espaços.
+export function chordsOf(line){
+  const list=[]
+  let at=0
+  for(const part of line.split(/(\[[^\]]+\])/)){
+    if(/^\[/.test(part) && isChord(part.slice(1,-1)))list.push({at,chord:part.slice(1,-1)})
+    else at+=plain(part).length
+  }
+  return list
+}
+
+// Cada acorde entra na sílaba em que a cifra o marca. Antes do primeiro vale
+// o que vinha soando. Os que sobram depois da letra entram um por segundo.
+export function harmonyOf(line,notes,before=null){
+  const marks=chordsOf(line),size=plain(line).length,end=notes.at(-1).at+notes.at(-1).long
+  const starts=[]
+  let letters=0
+  for(const n of notes){
+    const length=plain(n.text).length
+    if(length)starts.push({from:letters,to:letters+=length,at:n.at})
+  }
+  const scale=size && letters?letters/size:1
+  let spare=0
+  const list=marks.map(({at,chord},index)=>{
+    if(at>=size || !starts.length)return {at:end+spare++,chord,index}
+    const place=at*scale
+    return {at:(starts.find(s=>place<s.to-.01) || starts.at(-1)).at,chord,index}
+  })
+  if(before && !(list[0]?.at<=notes[0].at))list.unshift({at:notes[0].at,chord:before,index:-1})
+  // Dois acordes na mesma sílaba dividem o espaço até o próximo.
+  for(let i=0;i<list.length;){
+    let j=i+1
+    while(j<list.length && list[j].at<=list[i].at)j++
+    const until=list[j]?.at ?? Math.max(end,list[i].at+1),step=(until-list[i].at)/(j-i),base=list[i].at
+    for(let k=i;k<j;k++){list[k].at=base+(k-i)*step;list[k].long=step}
+    i=j
+  }
+  return list
+}
+
+// O acorde no piano: o baixo à esquerda e as notas juntas, abaixo da voz.
+// A cifra mostra a forma da mão, então some o capo para achar o som real.
+export function voicing(chord,song){
+  const spec=tones(transpose(chord,(song.capo||0)+(song.tuningOffset||0)))
+  if(!spec)return null
+  return {bass:40+(spec.bass+8)%12,notes:[...spec.notes].map(n=>52+(n+8)%12).sort((a,b)=>a-b)}
 }

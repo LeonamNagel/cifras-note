@@ -1,12 +1,12 @@
 // Pianinho: toca a melodia do verso no tom escolhido e mostra as teclas.
-import {fileFor,lineNotes,sounding,keyboard,noteName,isBlack,frequency} from './melodia.js'
+import {fileFor,lineNotes,sounding,keyboard,noteName,isBlack,frequency,harmonyOf,voicing} from './melodia.js'
 import {songId,read,write} from './catalog.js'
 
 const $=s=>document.querySelector(s)
 const speeds=[1,.75,.5]
 
 // Som sintetizado, sem baixar amostras: harmônicos que somem um a um.
-function strike(ctx,out,midi,at,long){
+function strike(ctx,out,midi,at,long,volume=1){
   const freq=frequency(midi),voices=[]
   const ring=Math.max(.28,long+.12)
   ;[[1,.5],[2,.22],[3,.1],[4,.05],[5,.025]].forEach(([n,level])=>{
@@ -14,8 +14,8 @@ function strike(ctx,out,midi,at,long){
     const osc=ctx.createOscillator(),gain=ctx.createGain()
     osc.frequency.value=freq*n*(1+.0002*n*n)
     gain.gain.setValueAtTime(0,at)
-    gain.gain.linearRampToValueAtTime(level,at+.006)
-    gain.gain.exponentialRampToValueAtTime(level*.32,at+.5/Math.sqrt(n))
+    gain.gain.linearRampToValueAtTime(level*volume,at+.006)
+    gain.gain.exponentialRampToValueAtTime(level*volume*.32,at+.5/Math.sqrt(n))
     gain.gain.setTargetAtTime(0,at+ring,.07)
     osc.connect(gain).connect(out)
     osc.start(at)
@@ -25,12 +25,15 @@ function strike(ctx,out,midi,at,long){
   return voices
 }
 
-export function setupPiano({getSong,getLines,reveal,resize,toast,pause,resume}){
+export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast,pause,resume}){
   const panel=$('#piano'),button=$('#pianoOpen'),keys=$('#pianoKeys'),words=$('#pianoWords')
-  let ready=null,melody=null,loading=0,line=null,notes=[]
+  let ready=null,melody=null,loading=0,line=null,notes=[],chords=[]
   let ctx,voices=[],timers=[],playing=false,resumeVoice=false
-  let speed=1,repeat=false,octave=0
+  let speed=1,repeat=false,octave=0,started=0
+  let mode=read('pianoMode','melody')
+  if(!['melody','both','harmony'].includes(mode))mode='melody'
   const opened=()=>!panel.hidden
+  const getLines=()=>getRows().filter(el=>el.matches('.line'))
 
   async function available(){
     ready??=fetch('./melodias/indice.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).catch(()=>[])
@@ -43,39 +46,64 @@ export function setupPiano({getSong,getLines,reveal,resize,toast,pause,resume}){
     copy.querySelectorAll('[data-chord]').forEach(c=>c.remove())
     return copy.textContent
   }
+  function harmony(){
+    const copy=line.cloneNode(true),rows=getRows()
+    copy.querySelectorAll('[data-chord]').forEach(c=>c.replaceWith('['+c.dataset.chord+']'))
+    const past=rows.slice(0,rows.indexOf(line)).flatMap(el=>[...el.querySelectorAll('[data-chord]')]).at(-1)
+    return harmonyOf(copy.textContent,notes,past?.dataset.chord)
+      .map(c=>({...c,keys:voicing(c.chord,getSong())})).filter(c=>c.keys)
+  }
   function stop(){
     for(const t of timers)clearTimeout(t)
     for(const v of voices)try{v.stop()}catch{}
-    timers=[];voices=[];playing=false
-    panel.querySelectorAll('.lit').forEach(el=>el.classList.remove('lit'))
+    timers=[];voices=[];playing=false;started++
+    keys.querySelectorAll('.chord').forEach(el=>el.classList.remove('chord'))
+    for(const root of [panel,line])root?.querySelectorAll('.lit').forEach(el=>el.classList.remove('lit'))
     $('#pianoPlay').textContent='Tocar'
   }
+  const key=midi=>keys.querySelector('[data-midi="'+midi+'"]')
   function light(note,on){
-    keys.querySelector('[data-midi="'+note.midi+'"]')?.classList.toggle('lit',on)
+    if(mode!=='harmony')key(note.midi)?.classList.toggle('lit',on)
     const word=words.children[notes.indexOf(note)]
     word?.classList.toggle('lit',on)
     if(on && word)words.scrollLeft=word.offsetLeft-words.clientWidth/2+word.offsetWidth/2
   }
-  async function sound(list,rate=1,loop=false){
+  // O acorde acende também na cifra, para a mão do violão acompanhar.
+  function lightChord(chord,on){
+    for(const midi of chord.keys.notes)key(midi)?.classList.toggle('chord',on)
+    line?.querySelectorAll('[data-chord]')[chord.index]?.classList.toggle('lit',on)
+  }
+  // Com verse, toca o verso. Sem ele, é só uma nota tocada à mão.
+  async function sound(list,back=[],rate=1,verse=false){
     stop()
+    playing=verse
+    if(verse)$('#pianoPlay').textContent='Parar'
     ctx??=new AudioContext()
+    const turn=++started
     if(ctx.state!=='running')await ctx.resume()
-    if(!list.length)return
+    if(turn!==started)return
     const out=ctx.createDynamicsCompressor()
     out.connect(ctx.destination)
-    const zero=ctx.currentTime+.06,base=list[0].at
-    for(const n of list){
-      const at=(n.at-base)/rate,long=n.long/rate
-      voices.push(...strike(ctx,out,n.midi,zero+at,long))
-      timers.push(setTimeout(()=>light(n,true),60+at*1000))
-      timers.push(setTimeout(()=>light(n,false),60+(at+long*.92)*1000))
+    const all=[...list,...back],base=Math.min(...all.map(n=>n.at)),zero=ctx.currentTime+.06
+    const end=Math.max(...all.map(n=>n.at+n.long))
+    const plan=(n,show)=>{
+      const at=(n.at-base)/rate
+      timers.push(setTimeout(()=>show(n,true),60+at*1000))
+      timers.push(setTimeout(()=>show(n,false),60+(at+n.long/rate*.92)*1000))
+      return zero+at
     }
-    const last=list.at(-1)
-    timers.push(setTimeout(()=>loop && repeat?play():stop(),60+(last.at-base+last.long)/rate*1000+(loop && repeat?700:250)))
+    for(const n of list){
+      const at=plan(n,light)
+      if(!verse || mode!=='harmony')voices.push(...strike(ctx,out,n.midi,at,n.long/rate))
+    }
+    for(const c of back){
+      const at=plan(c,lightChord),volume=mode==='both'?.3:.5
+      ;[c.keys.bass,...c.keys.notes].forEach((midi,i)=>voices.push(...strike(ctx,out,midi,at+i*.012,c.long/rate,volume)))
+    }
+    timers.push(setTimeout(()=>verse && repeat?play():stop(),60+(end-base)/rate*1000+(repeat?700:250)))
   }
   function play(){
-    if(!notes.length)return
-    sound(notes,speed,true).then(()=>{playing=true;$('#pianoPlay').textContent='Parar'})
+    if(notes.length)sound(notes,mode==='melody'?[]:chords,speed,true)
   }
   function draw(){
     keys.replaceChildren()
@@ -87,10 +115,11 @@ export function setupPiano({getSong,getLines,reveal,resize,toast,pause,resume}){
       note.textContent=line?'Este verso está sem melodia. Toque em outro.':'Toque em um verso para ouvir a melodia.'
       return
     }
-    const {low,high}=keyboard(notes)
+    const sung=mode==='harmony'?[]:notes,held=mode==='melody'?[]:chords.flatMap(c=>c.keys.notes.map(midi=>({midi})))
+    const {low,high}=keyboard(sung.length || held.length?[...sung,...held]:notes)
     const white=[]
     for(let m=low;m<=high;m++)if(!isBlack(m))white.push(m)
-    const used=new Set(notes.map(n=>n.midi)),width=100/white.length
+    const used=new Set(sung.map(n=>n.midi)),width=100/white.length
     for(let m=low;m<=high;m++){
       const key=document.createElement('button')
       key.dataset.midi=m
@@ -105,14 +134,15 @@ export function setupPiano({getSong,getLines,reveal,resize,toast,pause,resume}){
       }
       if(used.has(m))key.classList.add('used')
       if(used.has(m) && !isBlack(m))key.textContent=noteName(m)
-      if(m===notes[0].midi)key.classList.add('first')
+      if(m===sung[0]?.midi)key.classList.add('first')
       key.onclick=()=>sound([{at:0,long:.5,midi:m}])
       keys.append(key)
     }
     for(const n of notes){
       const word=document.createElement('button')
       const name=document.createElement('small')
-      name.textContent=noteName(n.midi)
+      // Só harmonia não entrega a nota, para a pessoa achar de ouvido.
+      name.textContent=mode==='harmony'?'':noteName(n.midi)
       word.append(n.text.trim() || '~',name)
       if(/\s$/.test(n.text))word.classList.add('end')
       word.onclick=()=>sound([n])
@@ -126,7 +156,10 @@ export function setupPiano({getSong,getLines,reveal,resize,toast,pause,resume}){
     notes=found?sounding(found,melody,getSong(),octave):[]
     getLines().forEach(el=>el.classList.toggle('tuned',opened() && el===line))
     $('#pianoOctave').textContent=octave?(octave>0?'+':'−')+Math.abs(octave)+' oitava':'Oitava'
-    $('#pianoTone').textContent='Tom '+(getSong().key || '')
+    const {key:tone,shift}=getSong()
+    $('#pianoTone').textContent='Tom '+(tone || '')+(shift?' ('+(shift>0?'+':'−')+Math.abs(shift)+')':'')
+    chords=notes.length?harmony():[]
+    for(const b of $('#pianoMode').children)b.ariaPressed=String(b.value===mode)
     draw()
   }
   function choose(el){
@@ -153,13 +186,22 @@ export function setupPiano({getSong,getLines,reveal,resize,toast,pause,resume}){
       resumeVoice=false
     }
     resize()
-    if(open)refresh()
+    if(!open)return
+    // Já abra com um verso pronto: o atual ou o primeiro adiante com melodia.
+    const all=getLines(),list=texts()
+    const here=Math.max(0,all.findIndex(el=>el.dataset.anchor===getPosition()))
+    const has=(_,i)=>lineNotes(melody,list,i)
+    line=all.find((el,i)=>i>=here && has(el,i)) || all.find(has) || null
+    refresh()
+    if(line)reveal(line)
   }
   // Ao trocar de música ou de tom, o verso continua o mesmo se ainda existir.
   async function load(){
     const song=getSong(),turn=++loading
     stop()
     const slug=song.id?null:song.slug
+    // O piano só aparece quando pedido: trocar de música fecha.
+    if(opened() && melody?.slug!==slug)toggle(false)
     const list=slug?await available():[]
     if(turn!==loading)return
     const has=!!slug && list.includes(slug.replaceAll('/','--'))
@@ -189,16 +231,35 @@ export function setupPiano({getSong,getLines,reveal,resize,toast,pause,resume}){
     if(playing)getLines().forEach(el=>el.classList.toggle('tuned',el===line))
     else refresh()
   }
-  button.onclick=()=>{button.blur();toggle(!opened())}
+  button.onclick=()=>{
+    button.blur()
+    // O atalho P chega aqui mesmo com o botão escondido.
+    if(!melody)return toast('Esta música ainda não tem melodia no piano.')
+    toggle(!opened())
+  }
   $('#pianoClose').onclick=()=>toggle(false)
   $('#pianoBack').onclick=()=>step(-1)
   $('#pianoNext').onclick=()=>step(1)
   $('#pianoPlay').onclick=()=>playing?stop():play()
-  $('#pianoFirst').onclick=()=>sound([{...notes[0],long:1.4}])
+  $('#pianoMode').onclick=e=>{
+    const next=e.target.closest('button')?.value
+    if(!next || next===mode)return
+    const again=playing
+    stop()
+    mode=next
+    write('pianoMode',mode)
+    refresh()
+    if(again)play()
+  }
+  $('#pianoMore').onclick=()=>{
+    const extra=$('#pianoExtra')
+    extra.hidden=!extra.hidden
+    $('#pianoMore').ariaExpanded=String(!extra.hidden)
+    resize()
+  }
   $('#pianoSpeed').onclick=()=>{
     speed=speeds[(speeds.indexOf(speed)+1)%speeds.length]
-    $('#pianoSpeed').textContent=speed===1?'Normal':Math.round(speed*100)+'%'
-    $('#pianoSpeed').ariaLabel='Velocidade '+(speed===1?'normal':Math.round(speed*100)+'%')
+    $('#pianoSpeed').textContent='Velocidade '+speed*100+'%'
     if(playing)play()
   }
   $('#pianoRepeat').onclick=()=>{
@@ -213,6 +274,19 @@ export function setupPiano({getSong,getLines,reveal,resize,toast,pause,resume}){
     stop()
     refresh()
   }
+  // O mesmo ajuste do botão Tom, com o Capo fácil e o tom salvo por versão.
+  // Se o verso estava tocando, recomeça no tom novo.
+  async function retune(by){
+    const again=playing
+    tune(by)
+    await new Promise(r=>setTimeout(r))
+    if(!opened() || !line)return
+    refresh()
+    reveal(line)
+    if(again)play()
+  }
+  $('#pianoFlat').onclick=()=>retune(-1)
+  $('#pianoSharp').onclick=()=>retune(1)
   $('#pianoDown').onclick=()=>shift(-1)
   $('#pianoUp').onclick=()=>shift(1)
   return {load,redraw,choose,opened}

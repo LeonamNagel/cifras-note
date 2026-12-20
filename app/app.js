@@ -324,7 +324,7 @@ function versions(){
   link.href=song.url || 'https://www.cifraclub.com.br/'+song.slug+'/'
 }
 $('#about').onclick=()=>{versions();$('#info').showModal()}
-setupGuitar({getSong:()=>song,getSource:()=>source(base),study:practice.study,change:settings=>{
+const guitar=setupGuitar({getSong:()=>song,getSource:()=>source(base),study:practice.study,change:settings=>{
   write(toneKey(source(base)),settings)
   select(position,true)
 },getTone:()=>read('cifras:'+toneKey(source(base)),{}) || {},easy:{on:easyOn,set(value){
@@ -520,7 +520,7 @@ onkeydown=e=>{
   if(e.defaultPrevented || e.target.closest('input,textarea,select,[contenteditable]'))return
   if(e.key==='Escape' && document.body.classList.contains('stage')){full.click();return}
   const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming',d:'#distance',p:'#pianoOpen'}[e.key.toLowerCase()]
-  if(hot && !e.repeat && !$(hot).hidden){e.preventDefault();$(hot).click();return}
+  if(hot && !e.repeat){e.preventDefault();$(hot).click();return}
   // O botão desabilitado no limite também segura o atalho.
   const zoomKey={'-':'#less','_':'#less','=':'#more','+':'#more'}[e.key]
   if(zoomKey){e.preventDefault();$(zoomKey).click();return}
@@ -615,7 +615,8 @@ setupTuner({
 // O alto-falante confundiria a escuta da voz. Ela pausa enquanto o piano está aberto.
 const piano=setupPiano({
   getSong:()=>song,
-  getLines:()=>trail.filter(el=>el.matches('.line')),
+  getRows:()=>trail,
+  getPosition:()=>position,
   reveal(el){
     const target=pageFor(el.dataset.anchor)
     position=el.dataset.anchor
@@ -623,7 +624,7 @@ const piano=setupPiano({
     track(el)
     glide(el,true,false)
   },
-  resize:layout,toast,
+  tune:guitar.move,resize:layout,toast,
   pause(){
     const active=listening
     if(active)voice.stop()

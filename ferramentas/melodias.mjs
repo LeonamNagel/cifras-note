@@ -6,7 +6,7 @@ import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {readMidi,voiceOf} from './midi.mjs'
-import {plain,fileFor} from '../app/melodia.js'
+import {plain,fileFor,chordsOf} from '../app/melodia.js'
 import {arrange,transpose,tones} from '../app/harmony.js'
 import {playable,isChord} from '../app/parser.js'
 import {songs} from '../app/songs.js'
@@ -47,17 +47,6 @@ export function places(line,text){
 function lyricLines(version){
   return version.sections.flatMap(s=>s.lines).filter(l=>!l.trim().split(/\s+/).every(isChord) && plain(l))
 }
-// Os acordes de um verso, pela posição na letra sem acentos nem espaços.
-function chordsOf(line){
-  const list=[]
-  let at=0
-  for(const part of line.split(/(\[[^\]]+\])/)){
-    if(/^\[/.test(part) && isChord(part.slice(1,-1)))list.push({at,chord:part.slice(1,-1)})
-    else at+=plain(part).length
-  }
-  return list
-}
-
 export function build(midi,versions){
   const voice=voiceOf(midi)
   if(!voice)return {error:midi.syllables.length?'sem canal de voz claro':'sem letra sincronizada'}

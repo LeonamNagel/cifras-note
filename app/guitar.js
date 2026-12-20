@@ -231,4 +231,5 @@ export function setupGuitar({getSong,getSource,getTone,change,study,easy}){
   new MutationObserver(()=>{
     if(anchor&&!anchor.isConnected)closeDiagram()
   }).observe(document.querySelector('main'),{childList:true})
+  return {move:by=>move(getSong().shift+by)}
 }

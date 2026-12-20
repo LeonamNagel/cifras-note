@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {plain,lineNotes,sounding,keyboard,noteName,isBlack,frequency} from '../app/melodia.js'
+import {plain,lineNotes,sounding,keyboard,noteName,isBlack,frequency,harmonyOf,voicing} from '../app/melodia.js'
 import {places,build} from '../ferramentas/melodias.mjs'
 import {readMidi} from '../ferramentas/midi.mjs'
 
@@ -59,6 +59,26 @@ test('o teclado começa e termina em tecla branca e cobre o verso',()=>{
     const {low,high}=keyboard([{midi:m},{midi:m+7}])
     assert(low<=m && high>=m+7 && high-low>=19 && !isBlack(low) && !isBlack(high))
   }
+})
+
+test('cada acorde entra na sílaba dele e o anterior segue até lá',()=>{
+  const notes=[['To',0],['dos ',.5],['di',1],['as',1.5]].map(([text,at])=>({text,at,long:.5}))
+  const show=(line,before)=>harmonyOf(line,notes,before).map(c=>[c.chord,c.at,c.long])
+  // O último soa pelo menos um segundo.
+  assert.deepEqual(show('Todos [C]di[G]as','Em'),[['Em',0,1],['C',1,.5],['G',1.5,1]])
+  assert.deepEqual(show('[C]Todos dias','Em'),[['C',0,2]])
+  assert.deepEqual(show('[C]Todos dias [G] [D]'),[['C',0,2],['G',2,1],['D',3,1]])
+  assert.deepEqual(show('[C][G]Todos [D]dias'),[['C',0,.5],['G',.5,.5],['D',1,1]])
+  assert.deepEqual(show('Todos dias'),[])
+})
+
+test('a harmonia soa no tom real, com ou sem capo',()=>{
+  const pcs=v=>[...new Set(v.notes.map(n=>n%12))].sort((a,b)=>a-b)
+  const open=voicing('G/B',{capo:0}),held=voicing('E/G#',{capo:3})
+  assert.deepEqual(open,held)
+  assert.equal(open.bass%12,11)
+  assert.deepEqual(pcs(open),[2,7,11])
+  assert.equal(voicing('Xyz',{}),null)
 })
 
 test('o verso é achado com erro de digitação e em cada repetição',()=>{

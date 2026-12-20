@@ -1,16 +1,24 @@
-#piano{flex:none;background:var(--bar);border-top:1px solid var(--edge);padding:8px var(--pad) 10px}
+/* A altura não muda entre os modos, senão a cifra seria cortada. */
+#piano{position:relative;flex:none;background:var(--bar);border-top:1px solid var(--edge);padding:8px var(--pad) 10px}
 #piano button{height:34px;font-size:14px;padding:0 11px}
 #piano button[aria-pressed=true]{background:var(--soft);border-color:var(--soft-edge);color:var(--gold)}
 #piano #pianoPlay{color:var(--on-gold);background:var(--gold);font-weight:650;min-width:76px}
 .pianoBar{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none}
-.pianoBar span{font-size:14px;color:var(--gold);font-weight:600;white-space:nowrap}
+#pianoMode{display:flex}
+#piano #pianoMode button{border-radius:0;margin-left:-1px}
+#piano #pianoMode button:first-child{border-radius:10px 0 0 10px;margin:0}
+#piano #pianoMode button:last-child{border-radius:0 10px 10px 0}
+#piano #pianoMore{background:none;border-color:transparent}
+#pianoMore svg{stroke-width:3.5px}
+#pianoExtra{margin-top:8px}
+.pianoBar #pianoTone{color:var(--gold);font-weight:650;min-width:92px}
 .pianoBar .oct{display:flex;align-items:center;gap:4px}
 .pianoBar .oct b{font-size:13px;font-weight:500;color:var(--muted);min-width:62px;text-align:center;white-space:nowrap}
 #piano #pianoClose{margin-left:auto;font-size:22px;background:none;border:0}
-#pianoWords{position:relative;display:flex;overflow-x:auto;margin:8px 0 6px;scrollbar-width:none}
+#pianoWords{position:relative;display:flex;height:42px;overflow-x:auto;margin:8px 0 6px;scrollbar-width:none}
 #piano #pianoWords button{flex:none;display:block;height:auto;border:0;background:none;padding:2px 3px;font-size:17px;font-weight:600;line-height:1.2;border-radius:6px;text-align:center}
 #piano #pianoWords .end{margin-right:8px}
-#pianoWords small{font-size:12px;margin:0;color:var(--gold);overflow:visible}
+#pianoWords small{min-height:17px;font-size:12px;margin:0;color:var(--gold);overflow:visible}
 #piano #pianoWords .lit{background:var(--mark)}
 #pianoKeys{position:relative;height:clamp(64px,13vh,112px);max-width:980px;margin:auto}
 #piano #pianoKeys button{position:absolute;top:0;padding:0 0 5px;border-radius:0 0 6px 6px;font-size:12px;font-weight:600;align-items:flex-end;min-width:0;overflow:hidden}
@@ -20,16 +28,25 @@
 #piano #pianoKeys .black.used{background:#7a531c}
 #piano #pianoKeys .first{box-shadow:inset 0 -5px #c76a00}
 #piano #pianoKeys .lit{background:#ff9d1e;color:#191714}
-#pianoEmpty{margin:14px 0 8px;color:var(--muted);font-size:15px;text-align:center}
+#piano #pianoKeys .chord:not(.lit){background:#8fc3d6;color:#10323f}
+main .line [data-chord].lit{background:var(--gold);color:var(--on-gold)}
+#pianoEmpty{position:absolute;inset:auto 0 60px;margin:0;color:var(--muted);font-size:15px;text-align:center}
 #rail #pianoOpen[aria-pressed=true]{color:var(--gold)}
 body.keys footer{display:none}
 body.keys main .line{cursor:pointer}
 .line.tuned{box-shadow:-4px 0 var(--gold);background:var(--soft)}
 @media(max-width:899px){
   #piano button{padding:0 9px}
-  .pianoBar{gap:6px;flex-wrap:wrap}
-  .pianoBar span{display:none}
-  .pianoBar .oct b{min-width:0}
+  .pianoBar{gap:5px}
+  #piano #pianoMode button{padding:0 7px}
+  #piano #pianoPlay{min-width:62px}
+}
+/* No celular, o toque no verso já substitui as setas. */
+@media(max-width:480px){
+  #pianoBack,#pianoNext{display:none}
+  #piano .pianoBar:first-child{flex-wrap:wrap}
+  #pianoMode{order:1;width:100%}
+  #piano #pianoMode button{flex:1}
 }
 @media(max-height:500px){
   #pianoKeys{height:56px}

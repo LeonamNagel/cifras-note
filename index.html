@@ -53,12 +53,15 @@
     <button id="pianoBack" aria-label="Verso anterior">‹</button>
     <button id="pianoPlay" data-needs>Tocar</button>
     <button id="pianoNext" aria-label="Próximo verso">›</button>
-    <button id="pianoFirst" data-needs title="Ouvir só a nota de entrada">1ª nota</button>
-    <button id="pianoSpeed" aria-label="Velocidade normal">Normal</button>
+    <div id="pianoMode" role="group" aria-label="O que tocar"><button value="melody">Melodia</button><button value="both">Ambos</button><button value="harmony">Harmonia</button></div>
+    <div class="oct"><button id="pianoFlat" aria-label="Baixar o tom meio tom">−</button><b id="pianoTone" aria-live="polite"></b><button id="pianoSharp" aria-label="Subir o tom meio tom">+</button></div>
+    <button id="pianoMore" aria-expanded="false" aria-controls="pianoExtra" aria-label="Velocidade, repetição e oitava" title="Velocidade, repetição e oitava" data-icon="more"></button>
+    <button id="pianoClose" aria-label="Fechar piano">×</button>
+  </div>
+  <div id="pianoExtra" class="pianoBar" hidden>
+    <button id="pianoSpeed">Velocidade 100%</button>
     <button id="pianoRepeat" aria-pressed="false">Repetir</button>
     <div class="oct"><button id="pianoDown" aria-label="Uma oitava abaixo">−</button><b id="pianoOctave">Oitava</b><button id="pianoUp" aria-label="Uma oitava acima">+</button></div>
-    <span id="pianoTone"></span>
-    <button id="pianoClose" aria-label="Fechar piano">×</button>
   </div>
   <div id="pianoWords"></div>
   <div id="pianoKeys"></div>
