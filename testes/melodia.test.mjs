@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {plain,lineNotes,sounding,keyboard,noteName,isBlack,frequency,harmonyOf,voicing} from '../app/melodia.js'
+import {plain,lineNotes,stride,sounding,keyboard,noteName,isBlack,frequency,harmonyOf,voicing} from '../app/melodia.js'
 import {places,build} from '../ferramentas/melodias.mjs'
 import {readMidi} from '../ferramentas/midi.mjs'
 
@@ -43,6 +43,15 @@ test('a repetição usa a melodia dela e, na falta, a última',()=>{
   assert.equal(lineNotes(melody,texts,3)[0][2],62)
   assert.equal(lineNotes(melody,texts,2),null)
   assert.equal(lineNotes(melody,['…'],0),null)
+})
+
+test('o verso seguinte entra no tempo da gravação, sem silêncio longo',()=>{
+  const melody={starts:{a:[10],b:[14],c:[60],d:[2]}},texts=['a','b','c','d','e']
+  assert.equal(stride(melody,texts,0,1,3),4)
+  assert.equal(stride(melody,texts,1,2,3),5.5)
+  assert.equal(stride(melody,texts,2,3,3),3.35)
+  assert.equal(stride(melody,texts,3,4,3),3.35)
+  assert.equal(stride({},texts,0,1,3),3.35)
 })
 
 test('o tom muda as notas e o capo não',()=>{

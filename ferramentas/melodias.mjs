@@ -54,7 +54,7 @@ export function build(midi,versions){
   let text=''
   const owner=[]
   sung.forEach((s,i)=>{for(const c of plain(s.text)){text+=c;owner.push(i)}})
-  const lines={},shift={},report={}
+  const lines={},starts={},shift={},report={}
   for(const version of versions){
     const rows=lyricLines(version),matched=[]
     let cursor=0
@@ -115,9 +115,11 @@ export function build(midi,versions){
       const index=seen[key]=(seen[key] ?? -1)+1
       lines[key]??=[]
       lines[key][index]??=take
+      starts[key]??=[]
+      starts[key][index]??=+kept[0].at.toFixed(3)
     }
   }
-  return {melody:{shift,lines},report}
+  return {melody:{shift,lines,starts},report}
 }
 export async function versionsOf(slug){
   const item=[...songs,...repertorio].find(s=>s.slug===slug)

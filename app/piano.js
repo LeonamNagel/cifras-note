@@ -1,5 +1,5 @@
 // Pianinho: toca a melodia do verso no tom escolhido e mostra as teclas.
-import {fileFor,lineNotes,sounding,keyboard,noteName,isBlack,frequency,harmonyOf,voicing} from './melodia.js'
+import {fileFor,lineNotes,stride,sounding,keyboard,noteName,isBlack,frequency,harmonyOf,voicing} from './melodia.js'
 import {songId,read,write} from './catalog.js'
 
 const $=s=>document.querySelector(s)
@@ -53,9 +53,10 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
     return harmonyOf(copy.textContent,notes,past?.dataset.chord)
       .map(c=>({...c,keys:voicing(c.chord,getSong())})).filter(c=>c.keys)
   }
-  function stop(){
+  // Na emenda de versos, a última nota termina de soar sozinha.
+  function stop(ringing=false){
     for(const t of timers)clearTimeout(t)
-    for(const v of voices)try{v.stop()}catch{}
+    if(!ringing)for(const v of voices)try{v.stop()}catch{}
     timers=[];voices=[];playing=false;started++
     keys.querySelectorAll('.chord').forEach(el=>el.classList.remove('chord'))
     for(const root of [panel,line])root?.querySelectorAll('.lit').forEach(el=>el.classList.remove('lit'))
@@ -75,7 +76,8 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
   }
   // Com verse, toca o verso. Sem ele, é só uma nota tocada à mão.
   async function sound(list,back=[],rate=1,verse=false){
-    stop()
+    stop(verse==='next')
+    verse=!!verse
     playing=verse
     if(verse)$('#pianoPlay').textContent='Parar'
     ctx??=new AudioContext()
@@ -85,7 +87,11 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
     const out=ctx.createDynamicsCompressor()
     out.connect(ctx.destination)
     const all=[...list,...back],base=Math.min(...all.map(n=>n.at)),zero=ctx.currentTime+.06
-    const end=Math.max(...all.map(n=>n.at+n.long))
+    const sung=Math.max(...list.map(n=>n.at+n.long)),following=verse && !repeat?ahead(1):null
+    // Com outro verso na sequência, os acordes que sobram cabem até ele.
+    const end=following?base+stride(melody,texts(),getLines().indexOf(line),getLines().indexOf(following),sung-base):
+      Math.max(...all.map(n=>n.at+n.long))
+    back=back.filter(c=>c.at<end-.1).map(c=>({...c,long:Math.min(c.long,end-c.at)}))
     const plan=(n,show)=>{
       const at=(n.at-base)/rate
       timers.push(setTimeout(()=>show(n,true),60+at*1000))
@@ -100,10 +106,29 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
       const at=plan(c,lightChord),volume=mode==='both'?.3:.5
       ;[c.keys.bass,...c.keys.notes].forEach((midi,i)=>voices.push(...strike(ctx,out,midi,at+i*.012,c.long/rate,volume)))
     }
-    timers.push(setTimeout(()=>verse && repeat?play():stop(),60+(end-base)/rate*1000+(repeat?700:250)))
+    const wait=(end-base)/rate*1000
+    timers.push(setTimeout(()=>{
+      if(verse && repeat)return play()
+      const next=verse && ahead(1)
+      if(next)advance(next)
+      else stop()
+    },wait+(following?0:repeat?760:310)))
   }
-  function play(){
-    if(notes.length)sound(notes,mode==='melody'?[]:chords,speed,true)
+  function play(chained=false){
+    if(notes.length)sound(notes,mode==='melody'?[]:chords,speed,chained?'next':true)
+  }
+  // Sem pausa nem repetição, a música segue verso a verso até o fim.
+  function advance(el){
+    stop(true)
+    line=el
+    playing=true
+    reveal(el)
+    refresh()
+    play(true)
+  }
+  function ahead(by){
+    const all=getLines(),list=texts()
+    for(let i=all.indexOf(line)+by;i>=0 && i<all.length;i+=by)if(lineNotes(melody,list,i))return all[i]
   }
   function draw(){
     keys.replaceChildren()
@@ -169,9 +194,10 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
     play()
   }
   function step(by){
-    const all=getLines(),list=texts()
-    for(let i=all.indexOf(line)+by;i>=0 && i<all.length;i+=by)
-      if(lineNotes(melody,list,i)){reveal(all[i]);choose(all[i]);return}
+    const el=ahead(by)
+    if(!el)return
+    reveal(el)
+    choose(el)
   }
   function toggle(open){
     stop()

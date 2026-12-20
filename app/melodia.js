@@ -16,12 +16,21 @@ export const frequency=midi=>440*2**((midi-69)/12)
 
 // Um verso pode se repetir com outra melodia. Conte a ocorrência na cifra.
 // Se ela tiver mais repetições que o arquivo, use a última.
-export function lineNotes(melody,texts,index){
+function pick(table,texts,index){
   const key=plain(texts[index])
-  const takes=key?melody.lines[key]:null
+  const takes=key?table?.[key]:null
   if(!takes?.length)return null
   const before=texts.slice(0,index).filter(t=>plain(t)===key).length
   return takes[Math.min(before,takes.length-1)]
+}
+export const lineNotes=(melody,texts,index)=>pick(melody.lines,texts,index)
+
+// Quanto esperar do começo de um verso ao começo do seguinte. Vale o tempo
+// da gravação, com a pausa limitada para um solo não virar silêncio longo.
+// Se os versos não forem vizinhos na gravação, emende com um respiro.
+export function stride(melody,texts,index,next,long){
+  const gap=pick(melody.starts,texts,next)-pick(melody.starts,texts,index)
+  return gap>=long-.15?Math.min(gap,long+2.5):long+.35
 }
 
 // Notas reais, já no tom escolhido. O capo não entra na conta: ele muda a

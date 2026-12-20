@@ -133,6 +133,35 @@ const assert=require('node:assert/strict')
     await p.keyboard.press('p')
     assert.match(await p.textContent('#toast'),/ainda não tem melodia/)
     assert(await p.isHidden('#piano'))
+    // Sem pausar, segue até o último verso e para, virando as páginas.
+    await open('Tempo Perdido')
+    await p.click('#pianoOpen')
+    const walk=await p.evaluate(async()=>{
+      const real=window.setTimeout,q=s=>document.querySelector(s)
+      // Encurte as esperas para não ouvir a música inteira no teste.
+      window.setTimeout=(f,ms,...a)=>real(f,ms/40,...a)
+      const seen=[]
+      const now=()=>q('main .line.tuned')?.dataset.anchor
+      q('#pianoPlay').click()
+      for(let i=0;i<4000;i++){
+        await new Promise(r=>real(r,5))
+        if(now()!==seen.at(-1))seen.push(now())
+        if(q('#pianoPlay').textContent==='Tocar')break
+      }
+      window.setTimeout=real
+      return {seen,end:q('#pianoPlay').textContent,lines:new Set(seen).size}
+    })
+    assert.equal(walk.end,'Tocar')
+    assert.equal(walk.lines,34)
+    assert.equal(walk.seen.length,34)
+    assert(!walk.seen.includes(undefined))
+    // Com Repetir, fica no mesmo verso. Pausar segura onde está.
+    await p.click('main .line >> nth=0')
+    await p.waitForTimeout(200)
+    await p.click('#pianoPlay')
+    const held=await p.evaluate(()=>document.querySelector('main .line.tuned').dataset.anchor)
+    await p.waitForTimeout(6000)
+    assert.equal(await p.evaluate(()=>document.querySelector('main .line.tuned').dataset.anchor),held)
     // Trocar de música fecha o piano. Ele só abre quando pedido.
     await open('Malandragem')
     await p.click('#pianoOpen')
