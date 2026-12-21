@@ -734,7 +734,25 @@ export const lote = {
     {"slug":"the-strokes/you-only-live-once","name":"You Only Live Once","artist":"The Strokes","key":"B","shape":"G","capo":4},
     {"slug":"the-white-stripes/seven-nation-army","name":"Seven Nation Army","artist":"The White Stripes","key":"A"},
     {"slug":"yeah-yeah-yeahs/maps","name":"Maps","artist":"Yeah Yeah Yeahs","key":"G"},
-    {"slug":"adoniran-barbosa/trem-das-onze","name":"Trem das Onze","artist":"Adoniran Barbosa","key":"Am"}
+    {"slug":"adoniran-barbosa/trem-das-onze","name":"Trem das Onze","artist":"Adoniran Barbosa","key":"Am"},
+    {"slug":"pink-floyd/comfortably-numb","name":"Comfortably Numb","artist":"Pink Floyd","key":"Bm"},
+    {"slug":"pink-floyd/time","name":"Time","artist":"Pink Floyd","key":"F#m"},
+    {"slug":"pink-floyd/money","name":"Money","artist":"Pink Floyd","key":"D"},
+    {"slug":"pink-floyd/breathe","name":"Breathe","artist":"Pink Floyd","key":"C"},
+    {"slug":"pink-floyd/another-brick-in-the-wall-part-2","name":"Another Brick In The Wall, Part 2","artist":"Pink Floyd","key":"C"},
+    {"slug":"pink-floyd/hey-you","name":"Hey You","artist":"Pink Floyd","key":"G"},
+    {"slug":"pink-floyd/mother","name":"Mother","artist":"Pink Floyd","key":"G"},
+    {"slug":"pink-floyd/high-hopes","name":"High Hopes","artist":"Pink Floyd","key":"Cm"},
+    {"slug":"pink-floyd/brain-damage","name":"Brain Damage","artist":"Pink Floyd","key":"G"},
+    {"slug":"pink-floyd/eclipse","name":"Eclipse","artist":"Pink Floyd","key":"D"},
+    {"slug":"pink-floyd/us-and-them","name":"Us And Them","artist":"Pink Floyd","key":"C"},
+    {"slug":"pink-floyd/learning-to-fly","name":"Learning To Fly","artist":"Pink Floyd","key":"C"},
+    {"slug":"pink-floyd/coming-back-to-life","name":"Coming Back To Life","artist":"Pink Floyd","key":"C"},
+    {"slug":"pink-floyd/welcome-to-the-machine","name":"Welcome To The Machine","artist":"Pink Floyd","key":"G"},
+    {"slug":"pink-floyd/nobody-home","name":"Nobody Home","artist":"Pink Floyd","key":"C"},
+    {"slug":"pink-floyd/fearless","name":"Fearless","artist":"Pink Floyd","key":"G","specialTuning":"D  G  D  G  B  D"},
+    {"slug":"pink-floyd/pigs-on-the-wing","name":"Pigs On The Wing","artist":"Pink Floyd","key":"G"},
+    {"slug":"pink-floyd/echoes","name":"Echoes","artist":"Pink Floyd","key":"B"}
   ],
   "alternatives": {
     "dazaranha/vagabundo-confesso/simplificada": {"key":"C"},
@@ -1108,6 +1126,13 @@ export const lote = {
     "the-police/every-breath-you-take/simplificada--ggphhz": {"key":"A"},
     "red-hot-chili-peppers/my-friends/simplificada--szswpm": {"key":"C"},
     "black-sabbath/changes/simplificada--zzpps": {"key":"C"},
-    "adoniran-barbosa/trem-das-onze/simplificada": {"key":"Am"}
+    "adoniran-barbosa/trem-das-onze/simplificada": {"key":"Am"},
+    "pink-floyd/breathe/simplificada": {"key":"A"},
+    "pink-floyd/another-brick-in-the-wall-part-2/simplificada": {"key":"Dm"},
+    "pink-floyd/mother/simplificada": {"key":"C"},
+    "pink-floyd/welcome-to-the-machine/simplificada": {"key":"G"},
+    "pink-floyd/echoes/simplificada": {"key":"B"},
+    "pink-floyd/learning-to-fly/simplificada--tzgsw": {"key":"G"},
+    "pink-floyd/coming-back-to-life/simplificada--tzgtt": {"key":"C"}
   }
 }
