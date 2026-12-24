@@ -1,8 +1,10 @@
 import {tally} from './palpite.js'
+import {local as onNotebook} from './nuvem.js'
 
 // Diário da roda. Só grava depois do toque no botão e tudo fica em memória
 // até parar. O arquivo vai para a pasta de gravações deste computador, pelo
-// servidor local. Sem ele, é baixado. Nada sai do aparelho.
+// servidor local, ou para o armazenamento privado do app na nuvem. Se o envio
+// falhar, o arquivo é baixado.
 const icon='<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9"/></svg>'
 
 function dataUrl(blob){
@@ -15,7 +17,7 @@ function dataUrl(blob){
 }
 
 async function keep(name,file){
-  if(!['127.0.0.1','localhost'].includes(location.hostname))return false
+  if(!/^https?:$/.test(location.protocol))return false
   try{return (await fetch('/gravacoes/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:file})).status===201}
   catch{return false}
 }
@@ -70,6 +72,7 @@ export function fileName({inicio,musicas}){
 
 // Se alguém esquecer ligado, a gravação para e salva sozinha.
 export const LIMIT=30*60
+const away=()=>!onNotebook(location.hostname)
 
 export function createRecorder({rail,toast,begin,about=()=>({})}){
   let entries=null,origin=0,stream,media,chunks=[],busy=false,clock
@@ -80,7 +83,7 @@ export function createRecorder({rail,toast,begin,about=()=>({})}){
   function label(){
     const seconds=entries?Math.floor((performance.now()-origin)/1000):0
     button.ariaPressed=String(!!entries)
-    button.ariaLabel=button.title=entries?'Parar e salvar a gravação':'Gravar a roda para análise (som e acompanhamento)'
+    button.ariaLabel=button.title=entries?'Parar e salvar a gravação':'Gravar a roda para análise (som e acompanhamento'+(away()?', enviados para a nuvem do Cifras Note)':')')
     button.querySelector('span').textContent=entries?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):''
   }
   function log(tipo,dados={}){
@@ -143,7 +146,7 @@ export function createRecorder({rail,toast,begin,about=()=>({})}){
     media=stream=null
     chunks=[]
     const total=score.certos+score.errados
-    const place=stored?'na pasta de gravações.':'em Downloads.'
+    const place=stored?(away()?'na nuvem.':'na pasta de gravações.'):'em Downloads.'
     toast((full?'30 minutos gravados. A gravação parou e foi salva ':'Gravação salva ')+place+
       (total?' Palpites certos: '+score.certos+' de '+total+'.':''))
   }

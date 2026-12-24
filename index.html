@@ -5,7 +5,7 @@
 <title>Cifras Note</title>
 <meta name="theme-color" content="#161719">
 <script src="app/theme.js"></script>
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" crossorigin="use-credentials" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="imagens/icon-192.png">
 <link rel="icon" href="imagens/icon-192.png">
 <link rel="stylesheet" href="app/style.css">
@@ -131,7 +131,7 @@
   <h2 id="historyTitle">O que a gente toca</h2>
   <div id="historyBody"></div>
   <div class="historyFoot"><label><input type="checkbox" id="historyOn"> Guardar histórico</label><button id="historyClear">Apagar histórico</button></div>
-  <p>Fica só neste navegador, sem áudio nem o que foi falado. Entra no backup.</p>
+  <p>Fica nos seus ajustes, sem áudio nem o que foi falado. Entra no backup.</p>
 </dialog>
 <dialog id="rehearsal" class="sheet">
   <h2>Ensaio</h2>
@@ -155,7 +155,7 @@
     <label>Base opcional para toda a música<input id="base" placeholder="G D Em C"></label>
     <label>Cifra completa<textarea required id="text" rows="6" placeholder="[Verso 1]&#10;G       D&#10;Luz das ondas&#10;[Em]Sol na [C]areia"></textarea></label>
     <input aria-label="Abrir arquivo de texto" id="file" type="file" accept=".txt,text/plain">
-    <p>Cole o texto ou abra um .txt. Cada versão fica salva neste navegador. A original permanece no seletor.</p>
+    <p>Cole o texto ou abra um .txt. Cada versão fica nos seus ajustes. A original permanece no seletor.</p>
     <div id="error" role="alert"></div>
     <div class="actions"><button type="button" id="cancel">Cancelar</button><button id="submit">Salvar e abrir</button></div>
   </form>

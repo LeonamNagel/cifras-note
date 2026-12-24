@@ -10,6 +10,7 @@ from pathlib import Path
 PORTA = 4184
 ORIGENS = {f'http://{nome}:{PORTA}' for nome in ('127.0.0.1', 'localhost')}
 GRAVACOES = Path(os.environ.get('CIFRAS_GRAVACOES') or Path(__file__).resolve().parent / 'gravacoes')
+PUBLICO = {'index.html', 'manifest.webmanifest', 'sw.js', 'app', 'imagens', 'cifras', 'melodias'}
 LIMITE = 200 * 1024 * 1024
 # Tom, capo, oitava, favoritos e músicas importadas. O navegador pode apagar o
 # que guarda, e outro endereço começa vazio. Esta cópia fica no disco.
@@ -31,10 +32,17 @@ class Pagina(SimpleHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-cache')
         super().end_headers()
 
-    # O app não lê estas pastas. Não as sirva.
+    # Só responde pelo endereço local. Outro nome apontado para cá é um site
+    # tentando ler o computador. E só sai o que o app lê.
+    def daqui(self):
+        return f"http://{self.headers.get('Host')}" in ORIGENS
+
     def send_head(self):
+        if not self.daqui():
+            self.send_error(403)
+            return None
         pedido = Path(self.translate_path(self.path)).relative_to(Path.cwd())
-        if pedido.parts and (pedido.parts[0].startswith('.') or pedido.parts[0].lower() in ('gravacoes', 'originais', 'dados')):
+        if pedido.parts and pedido.parts[0] not in PUBLICO:
             self.send_error(404)
             return None
         return super().send_head()
@@ -48,6 +56,8 @@ class Pagina(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.split('?')[0] != '/dados/ajustes.json':
             return super().do_GET()
+        if not self.daqui():
+            return self.responder(403)
         try:
             corpo = (DADOS / 'ajustes.json').read_bytes()
         except FileNotFoundError:
@@ -92,13 +102,11 @@ class Pagina(SimpleHTTPRequestHandler):
     # Só o próprio app grava: os ajustes e as gravações da roda, sem sobrescrever nenhuma.
     def do_POST(self):
         self.close_connection = True
-        if self.headers.get('Origin') not in ORIGENS or f"http://{self.headers.get('Host')}" not in ORIGENS:
+        if self.headers.get('Origin') not in ORIGENS or not self.daqui():
             return self.responder(403)
         if self.path == '/dados/ajustes.json':
             return self.gravar_dados()
         nome = re.fullmatch(r'/gravacoes/(roda-[\dT-]{10,25}(?:[a-z0-9-]{1,110})?\.json)', self.path)
-        if self.headers.get('Origin') not in ORIGENS or f"http://{self.headers.get('Host')}" not in ORIGENS:
-            return self.responder(403)
         if not nome or self.headers.get('Content-Type') != 'application/json':
             return self.responder(404)
         tamanho = self.headers.get('Content-Length', '')

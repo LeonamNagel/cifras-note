@@ -21,12 +21,25 @@ export function imported(item){
   const {id,name,artist,key,loop,version,raw,slug}=item
   return {id,name,artist,key,loop,version,raw,slug,sections}
 }
-async function load(item,path,meta){
-  const url=fileFor(path)
+// Na nuvem, todas as cifras vêm num pacote só, em vez de um pedido para cada.
+// O endereço dele muda com o conteúdo. No servidor local não há pacote.
+export const packUrl=typeof document==='undefined'?null:document.querySelector('meta[name=pacote]')?.content
+let packing=null,texts=null
+function pack(){
+  if(!packUrl)return Promise.resolve(null)
+  return packing??=fetch(packUrl).then(r=>r.ok?r.json():null).then(data=>texts=data,()=>null)
+    .then(data=>{if(!data)packing=null;return data})
+}
+async function single(url){
   try{
     const response=await fetch(url,{signal:AbortSignal.timeout?.(8000)})
-    if(!response.ok || response.headers.get('content-type')?.includes('html'))return
-    const raw=await response.text()
+    if(response.ok && !response.headers.get('content-type')?.includes('html'))return await response.text()
+  }catch{}
+}
+async function load(item,path,meta){
+  const url=fileFor(path),name=url.split('/').pop()
+  try{
+    const raw=texts?.[name] ?? await single(url) ?? (await pack())?.[name]
     if(!raw || raw.includes('�'))return
     const sections=playable(raw)
     if(!sections.some(s=>s.chords || s.lines.some(l=>/\[[A-G]/.test(l))))return
@@ -73,13 +86,23 @@ export async function loadExtras(item){
 }
 export async function fillCatalog(songs,first,update){
   const rest=catalog.filter(item=>item!==first)
+  // Com o pacote, nada mais espera a rede. Devolva a vez à tela a cada fatia.
+  const packed=!!await pack()
+  let since=performance.now()
+  const breathe=async()=>{
+    if(!packed || performance.now()-since<10)return
+    await (globalThis.scheduler?.yield?.() ?? new Promise(resolve=>setTimeout(resolve)))
+    since=performance.now()
+  }
   for(let i=0;i<rest.length;i+=5){
     const batch=await Promise.all(rest.slice(i,i+5).map(loadItem))
     songs.push(...batch.filter(Boolean))
-    if(i%20===0)update()
+    if(i%(packed?200:20)===0)update()
+    await breathe()
   }
   update()
   for(let i=0;i<songs.length;i+=5){
+    await breathe()
     await Promise.all(songs.slice(i,i+5).filter(s=>!s.id && s.slug!==first.slug).map(loadExtras))
   }
   update()

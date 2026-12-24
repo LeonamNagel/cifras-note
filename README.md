@@ -17,6 +17,7 @@ O app usa HTML, CSS e módulos JS. Os TXT ficam fora do Git. Sem eles, a instala
 - `cifras/`: textos que o app mostra. Fora do Git
 - `originais/`: cópia intocada de cada download, com a origem. Fora do Git
 - `gravacoes/`: gravações da roda. Fora do Git
+- `nuvem/`: Worker e banco da versão hospedada no Cloudflare
 - `ferramentas/`: downloads, auditoria e laboratório de voz
 - `testes/`: testes automáticos
 - `extensao/`: extensão do Chrome que acompanha a voz no site do Cifra Club
@@ -159,7 +160,7 @@ Ao fim de um verso, o destaque já passa ao próximo, em outro tom, antes de a v
 
 Com várias pessoas cantando, o leitor prefere os versos próximos. Se alguém canta atrasado, o destaque fica onde está. Depois de um salto, volta ao trecho anterior se dois versos seguidos só fizerem sentido lá.
 
-Para analisar uma roda de verdade, toque no círculo discreto à direita da barra de seções, presente também no Palco. Ele liga a voz e grava o som do microfone, o texto reconhecido, a posição e os seus toques. Se o destaque errar, toque no verso certo ou use as setas. Toque de novo para parar. O arquivo leva data, artista e música no nome, como `roda-2026-12-20T11-26-07--armandinho--a-ilha.json`, e vai direto para `gravacoes/`. Ele começa com um resumo: músicas abertas, versão, tom, capo, duração, trechos sem texto reconhecido e placar dos palpites. Se o servidor for outro, ele é baixado em Downloads. Se alguém esquecer ligado, a gravação para e é salva sozinha em 30 minutos. Trocar de música não interrompe: o arquivo registra cada música aberta. Também anota cada palpite, se acertou e com quanto tempo de antecedência, e mostra o placar ao salvar. Enquanto grava, o tempo aparece em vermelho. O arquivo contém a voz de quem está por perto: avise a roda e não o coloque no Git.
+Para analisar uma roda de verdade, toque no círculo discreto à direita da barra de seções, presente também no Palco. Ele liga a voz e grava o som do microfone, o texto reconhecido, a posição e os seus toques. Se o destaque errar, toque no verso certo ou use as setas. Toque de novo para parar. O arquivo leva data, artista e música no nome, como `roda-2026-12-20T11-26-07--armandinho--a-ilha.json`, e vai direto para `gravacoes/`. Ele começa com um resumo: músicas abertas, versão, tom, capo, duração, trechos sem texto reconhecido e placar dos palpites. Na versão hospedada, ele vai para o armazenamento privado do app e `ferramentas/publicar.mjs` o traz para `gravacoes/`. Se o envio falhar, ele é baixado em Downloads. Se alguém esquecer ligado, a gravação para e é salva sozinha em 30 minutos. Trocar de música não interrompe: o arquivo registra cada música aberta. Também anota cada palpite, se acertou e com quanto tempo de antecedência, e mostra o placar ao salvar. Enquanto grava, o tempo aparece em vermelho. O arquivo contém a voz de quem está por perto: avise a roda e não o coloque no Git.
 
 O leitor usa a versão A, escolhida após o teste de canto com violão. O [laboratório de voz](docs/laboratorio-voz.md) explica as decisões e como reproduzir os testes.
 
@@ -218,3 +219,17 @@ A afinação relativa à padrão usa semitons. `tuning: -1` indica meio tom abai
 O pianinho toca amostras do [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3), de Alexander Holm, sob a licença [Creative Commons Atribuição 3.0](https://creativecommons.org/licenses/by/3.0/). Foram usadas as cópias em MP3 do [Tone.js](https://github.com/Tonejs/audio/tree/master/salamander): 22 notas, uma a cada três semitons, de Lá 1 a Dó 7. Cada uma foi reduzida a 6 segundos, em mono e 64 kbps, com o silêncio inicial removido e o final esmaecido, somando cerca de 1 MB em `app/piano/`. As notas intermediárias usam a amostra mais próxima, com a altura ajustada. O service worker guarda as amostras para uso sem internet. Enquanto elas carregam, o piano usa um som sintetizado de reserva.
 
 O som serve para aprender a melodia, inclusive em outro tom. Por isso cada nota da melodia leva, por baixo do piano, um tom suave e sem vibrato que dura a nota inteira, como a voz. A melodia passa quase sem eco e mais alta. Os acordes ficam mais baixos e ao fundo.
+
+## Na nuvem
+
+O app pode ficar hospedado no Cloudflare, atrás do login do Cloudflare Access. As cifras são de terceiros: não publique sem login. Os downloads continuam no computador.
+
+```bash
+node ferramentas/publicar.mjs
+```
+
+O comando confere se o login está na frente do endereço, monta `nuvem/site/` com o app, as cifras e as melodias, publica e traz as gravações novas. Sem o login, ele para antes de enviar. A montagem junta todas as cifras num pacote, marca a versão no `sw.js` e escreve os cabeçalhos de segurança. O app publicado abre do cache e troca inteiro na abertura seguinte a uma publicação. `originais/`, `gravacoes/` e `dados/` nunca sobem. Com `--gravacoes`, só baixa as gravações.
+
+Os dados da conta ficam em `nuvem/conta.json`, fora do Git, com os campos `nome`, `endereco`, `equipe`, `aud`, `conta`, `kv` e `d1`. Na primeira vez, crie o banco com `nuvem/banco.sql`, publique com `--vazio`, ligue o Access no endereço e só então publique tudo.
+
+Os ajustes são separados por pessoa e sincronizam entre os aparelhos dela. Só o que mudou é enviado. Sem rede, a mudança espera no navegador. Cada gravação pode ter até 25 MB, com 20 por dia e 300 MB no total por pessoa.

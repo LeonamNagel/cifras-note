@@ -18,3 +18,9 @@ roda-*.json
 
 # Ajustes guardados pelo app (tom, capo, favoritos, músicas importadas)
 /dados/
+
+# Site montado para publicar e dados da conta na nuvem
+/nuvem/site/
+/nuvem/conta.json
+/nuvem/wrangler.json
+/nuvem/.wrangler/

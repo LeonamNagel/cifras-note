@@ -97,7 +97,7 @@ function sectionBlock(section,index){
   const {title,chords,times,lines,note,exception}=section
   const el=document.createElement('article')
   el.dataset.kind=sectionKind(title)
-  const repeat=times ? '<b>'+times+'×</b>' : ''
+  const repeat=times ? '<b>'+Number(times)+'×</b>' : ''
   if(!lines.length && !chords && !note && !exception){
     el.innerHTML='<div class="cue">'+escape(title)+repeat+'</div>'
     return el

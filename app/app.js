@@ -363,7 +363,7 @@ function versions(){
     }
     list.append(btn)
   }
-  $('#source').textContent=song.id?'Importada neste navegador.':song.raw?'Cifra local do Cifra Club.':'Guia harmônico com trechos.'
+  $('#source').textContent=song.id?'Importada por você.':song.raw?'Cifra local do Cifra Club.':'Guia harmônico com trechos.'
   const issues=problems(source(base))
   if(issues.length)$('#source').append(' Revisar antes de tocar. '+issues.join('. '))
   const link=$('#origin')
@@ -762,7 +762,7 @@ $('#save').onsubmit=e=>{
   importer.close()
   select()
   const issues=problems(source(base))
-  // A importação privada fica neste navegador. Confira cada página aqui,
+  // A importação privada fica nos ajustes da pessoa. Confira cada página aqui,
   // sem escrever o texto no catálogo compartilhado.
   for(const frame of pages){
     main.style.setProperty('--cols',frame.columns.length)

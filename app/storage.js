@@ -1,5 +1,6 @@
-import {imported} from './catalog.js'
+import {imported,packUrl} from './catalog.js'
 import {validPlays} from './tocadas.js'
+import {createSync,local} from './nuvem.js'
 const $=s=>document.querySelector(s)
 const validId=id=>typeof id==='string' && /^[\w/-]+$/.test(id)
 const record=v=>!!v && typeof v==='object' && !Array.isArray(v)
@@ -66,21 +67,45 @@ async function bring(){
     localStorage.setItem(changed,String(data.saved))
   }catch{}
 }
+// Fora deste computador, os ajustes vão para a nuvem, separados por pessoa.
+const cloud=syncing && !local(location.hostname)?createSync({storage:localStorage,ask:(...args)=>fetch(...args),login:enter,restart:()=>location.reload()}):null
+const patience=3000
+// O login venceu. O app abre do cache, então é preciso ir até a tela de entrada.
+function enter(){
+  const last=Number(sessionStorage.getItem('nuvem:entrada')) || 0
+  if(Date.now()-last<60000)return
+  sessionStorage.setItem('nuvem:entrada',String(Date.now()))
+  location.replace('/entrar')
+}
+function upload(now=false){
+  clearTimeout(pending)
+  pending=null
+  if(now)cloud.send(true)
+  else pending=setTimeout(()=>{pending=null;cloud.send()},patience)
+}
 if(syncing){
-  await bring()
+  await (cloud || {bring}).bring()
+  if(cloud?.pending())upload()
   const native=Storage.prototype
   for(const name of ['setItem','removeItem']){
     const original=native[name]
     native[name]=function(key,...rest){
       original.call(this,key,...rest)
       if(this===localStorage && String(key).startsWith('cifras:')){
+        if(cloud){cloud.mark(String(key));return upload()}
         original.call(this,changed,String(Date.now()))
         send()
       }
     }
   }
-  addEventListener('pagehide',()=>{if(pending)send(true)})
-  document.addEventListener('visibilitychange',()=>{if(document.hidden && pending)send(true)})
+  const leave=()=>{if(pending)(cloud?upload:send)(true)}
+  addEventListener('pagehide',leave)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()})
+  if(cloud){
+    addEventListener('online',()=>{if(cloud.pending())upload()})
+    // Outra aba entrou com outra pessoa: esta não pode seguir com os dados antigos.
+    addEventListener('storage',e=>{if(e.key==='nuvem:quem' && e.oldValue && e.newValue!==e.oldValue)location.reload()})
+  }
 }
 export function restore(data,storage){
   if(data?.format!=='cifras-note-1'||!record(data.entries))throw Error('Backup inválido.')
@@ -150,8 +175,13 @@ export function setupStorage(toast){
         }
       })
       await navigator.serviceWorker.ready
+      if(packUrl){
+        const packs=await caches.open('cifras-pacote-v1')
+        if(!await packs.match(packUrl))await packs.add(packUrl)
+        for(const old of await packs.keys())if(old.url!==new URL(packUrl,location.href).href)await packs.delete(old)
+      }
       const cache=await caches.open('cifras-txt-v1')
-      for(const f of files)await cache.put(f.file,new Response(f.raw,{headers:{'Content-Type':'text/plain; charset=utf-8'}}))
+      if(!packUrl)for(const f of files)await cache.put(f.file,new Response(f.raw,{headers:{'Content-Type':'text/plain; charset=utf-8'}}))
       status.textContent='Disponível offline · '+files.length+' cifras e versões neste aparelho. Voz depende do navegador.'
       status.dataset.ready='true'
     }catch{status.textContent='Modo offline indisponível. Abra por HTTPS ou localhost e confira o espaço livre.'}

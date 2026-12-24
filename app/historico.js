@@ -15,7 +15,7 @@ function node(tag,text='',cls=''){
   return el
 }
 
-// Fica só neste navegador. Não guarda áudio nem o texto reconhecido.
+// Fica nos ajustes da pessoa. Não guarda áudio nem o texto reconhecido.
 export function setupHistory({songs,toast}){
   const dialog=$('#history'),body=$('#historyBody'),keep=$('#historyOn')
   let on=read('historyOn',true)!==false,started=false,warned=false
