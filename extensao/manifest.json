@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Cifras Note no Cifra Club",
+  "version": "0.1.0",
+  "description": "Ouve o canto, destaca o verso e rola a cifra.",
+  "minimum_chrome_version": "139",
+  "permissions": ["storage"],
+  "content_scripts": [{
+    "matches": ["https://www.cifraclub.com.br/*"],
+    "js": ["carregar.js"],
+    "css": ["destaque.css"]
+  }],
+  "web_accessible_resources": [{
+    "matches": ["https://www.cifraclub.com.br/*"],
+    "resources": ["*.js", "nucleo/*.js"]
+  }]
+}

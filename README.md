@@ -19,6 +19,7 @@ O app usa HTML, CSS e módulos JS. Os TXT ficam fora do Git. Sem eles, a instala
 - `gravacoes/`: gravações da roda. Fora do Git
 - `ferramentas/`: downloads, auditoria e laboratório de voz
 - `testes/`: testes automáticos
+- `extensao/`: extensão do Chrome que acompanha a voz no site do Cifra Club
 - `docs/`: ideias, pauta do luau e laboratório de voz
 
 `index.html`, `sw.js` e `manifest.webmanifest` ficam na entrada porque o navegador os procura ali.
@@ -52,6 +53,20 @@ A voz é opcional. Em **… → Configurar voz**, escolha processamento exclusiv
 4. **Emendar pela saída.** O Luau procura de três a oito acordes iguais entre o final e a entrada, na mesma ordem, afinação e capo. Ainda cabe ao músico conferir ritmo e duração.
 5. **Tirar o andamento com a mão.** A média dos últimos toques no bpm permite ensaiar na velocidade da roda sem saber o número de antemão.
 6. **Separar fila e diário.** O arquivo de repertórios permite levar a sequência a outra máquina sem incluir anotações, histórico e favoritos.
+
+## Extensão para o Cifra Club
+
+Para tocar uma música que não está no app, direto no site, só no Chrome do computador.
+
+1. Abra `chrome://extensions` e ligue **Modo do desenvolvedor**.
+2. Clique em **Carregar sem compactação** e escolha a pasta `extensao/`.
+3. Abra uma cifra no Cifra Club e clique em **Voz**, no canto direito. Permita o microfone.
+
+O verso cantado acende e fica perto do topo. Rolar a página pausa o movimento até a voz reconhecer o próximo verso. Com a voz ligada, clique em um verso para levar a posição até ele. A voz só procura dali em diante, então clique também para repetir um refrão que a cifra não escreve de novo.
+
+Em **…** fica o idioma, deduzido pela letra e guardado por música. Cada idioma tem um pacote de voz. Se faltar, a extensão oferece **Baixar** ou **Usar online**. Online, o áudio vai para o serviço de voz do navegador, só depois dessa escolha, que fica guardada por idioma.
+
+`extensao/nucleo/` é cópia de módulos de `app/`. Depois de mudar `match.js`, `palpite.js` ou `parser.js`, rode `node ferramentas/montar-extensao.mjs` e recarregue a extensão. `node testes/check-extensao.cjs` confere tudo com página e fala simuladas. Se o site mudar, a leitura da página está em `extensao/leitura.js`.
 
 ## Verificação
 
