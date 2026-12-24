@@ -158,6 +158,10 @@ footer{height:clamp(64px,10vh,92px)}
 #changes .chords{margin:5px 0 10px;line-height:1.7}
 #changes{max-height:20vh;overflow:auto}
 #toast{position:fixed;z-index:100;bottom:12vh;left:50%;transform:translateX(-50%);color:var(--on-toast);background:var(--toast);padding:10px 16px;border-radius:12px;font-size:15px;width:max-content;max-width:92vw;pointer-events:none}
+#newVersion{position:fixed;z-index:90;bottom:12vh;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;width:max-content;max-width:94vw;padding:7px 7px 7px 16px;border:1px solid var(--border);border-radius:14px;background:var(--raised);font-size:15px;box-shadow:0 8px 24px var(--shadow)}
+#newVersion button:first-of-type{color:var(--on-gold);background:var(--gold);font-weight:600}
+#newVersion button:last-of-type{padding:0 10px;border:0;background:none;font-size:20px;color:var(--muted)}
+.stage #newVersion{display:none}
 @media(prefers-reduced-motion:no-preference){
   button{transition:background-color .13s,color .13s}
   dialog[open]{animation:appear .13s ease-out}

@@ -45,6 +45,7 @@
 .recording #phoneTune::after{content:'';position:absolute;top:7px;left:calc(50% + 14px);width:9px;height:9px;border-radius:50%;background:var(--danger)}
 [data-phone] .keys #phoneBar{display:none}
 [data-phone] #toast{bottom:auto;top:52px;text-align:center}
+[data-phone] #newVersion{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 
 #phoneSheet{width:100%;max-width:none;margin:auto 0 0;border:0;border-radius:26px 26px 0 0;padding:20px 18px 24px;max-height:90dvh;overflow:auto}
 #phoneSheet .close{width:48px;height:48px;padding:0}

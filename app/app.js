@@ -1,3 +1,4 @@
+import './versao.js'
 import {createLibrary} from './library.js'
 import {songId,write,asked,startCatalog,loadExtras,fillCatalog} from './catalog.js'
 import {arrange,chordList,easyCapo} from './harmony.js'
