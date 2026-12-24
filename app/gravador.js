@@ -1,4 +1,3 @@
-import {tally} from './palpite.js'
 import {local as onNotebook} from './nuvem.js'
 
 // Diário da roda. Só grava depois do toque no botão e tudo fica em memória
@@ -49,7 +48,7 @@ export function summary(entries){
   return {inicio:local(entries[0]?.data),duracao:seconds(end),
     musicas:songs.map(s=>({...s,de:seconds(s.de),ate:seconds(s.ate)})),
     toques:count('toque'),escutasNovas:entries.filter(e=>e.tipo==='escuta' && e.motivo).length,
-    semTexto:gaps,palpites:tally(entries)}
+    semTexto:gaps}
 }
 const seconds=ms=>Math.round(ms/100)/10
 // Hora do relógio de quem gravou, e não a de Londres.
@@ -122,8 +121,7 @@ export function createRecorder({rail,toast,begin,about=()=>({}),quiet=()=>false}
   async function finish(){
     clearInterval(clock)
     const full=performance.now()-origin>=LIMIT*1000
-    const score=tally(entries)
-    log('fim',{limite:full,palpites:score})
+    log('fim',{limite:full})
     const saved=entries
     entries=null
     label()
@@ -147,10 +145,8 @@ export function createRecorder({rail,toast,begin,about=()=>({}),quiet=()=>false}
     }
     media=stream=null
     chunks=[]
-    const total=score.certos+score.errados
     const place=stored?(away()?'na nuvem.':'na pasta de gravações.'):'em Downloads.'
-    toast((full?'30 minutos gravados. A gravação parou e foi salva ':'Gravação salva ')+place+
-      (total?' Palpites certos: '+score.certos+' de '+total+'.':''))
+    toast((full?'30 minutos gravados. A gravação parou e foi salva ':'Gravação salva ')+place)
   }
   async function press(){
     if(busy)return

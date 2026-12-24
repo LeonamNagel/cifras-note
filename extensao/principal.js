@@ -5,10 +5,8 @@ import {createEar,packageState,install,supported} from './voz.js'
 import {createPanel,names} from './painel.js'
 
 let pre=null,source='',rows=[],tracker=null,lang='pt-BR',held=false,lock=null,song='',attempt=0
-const verse=new Highlight(),ahead=new Highlight()
-ahead.priority=-1
+const verse=new Highlight()
 CSS.highlights.set('cifras-verso',verse)
-CSS.highlights.set('cifras-palpite',ahead)
 const saved=await chrome.storage.local.get({idiomas:{},online:{}})
 const save=()=>chrome.storage.local.set(saved)
 
@@ -28,25 +26,22 @@ function scroll(index){
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
   scrollBy({top:distance,behavior:calm?'auto':'smooth'})
 }
-function mark(highlight,index){
-  highlight.clear()
-  if(index>=0)highlight.add(rows[index].range)
+function mark(index){
+  verse.clear()
+  if(index>=0)verse.add(rows[index].range)
 }
 
 function follow(position=-1){
   tracker?.reset()
-  mark(verse,-1)
-  mark(ahead,-1)
+  mark(-1)
   tracker=createTracker(rows.map(row=>row.text),{lang,kinds:rows.map(row=>row.kind),
     view:()=>Math.max(0,rows.findIndex(row=>box(row).top>0)),
     move(index){
       // A rolagem manual vale até a voz reconhecer o próximo verso.
       held=false
-      mark(verse,index)
+      mark(index)
       scroll(index)
-    },
-    showGuess:index=>mark(ahead,index),
-    hideGuess:()=>mark(ahead,-1)
+    }
   })
   if(position>=0)tracker.seek(position)
 }
@@ -66,8 +61,7 @@ function stop(){
   attempt++
   ear.stop()
   tracker?.reset()
-  mark(verse,-1)
-  mark(ahead,-1)
+  mark(-1)
   lock?.release().catch(()=>{})
   lock=null
   panel.state('Voz',false)

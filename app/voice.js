@@ -159,13 +159,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       recover=createRecovery(lines)
       foreign=createForeign(lines)
       crowd=createCrowd(lines)
-      const own=rows
-      guess=createGuess(lines,{log,breaks:rows.map(row=>row.rest),
-        // A marca do próximo verso não move a tela. Quem move é a voz.
-        show(index){own[index].el.classList.add('guess')},
-        hide(index){own[index].el.classList.remove('guess')},
-        stall:renew
-      })
+      guess=createGuess(lines,{breaks:rows.map(row=>row.rest),stall:renew})
     }
     page=index
     describe()

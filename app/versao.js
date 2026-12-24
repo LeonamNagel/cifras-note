@@ -40,6 +40,9 @@ if(workers){
   for(const name of ['pointerdown','keydown','wheel'])addEventListener(name,()=>{touched=true},{capture:true,passive:true})
   // Na primeira visita não havia versão anterior para trocar.
   if(workers.controller)workers.addEventListener('controllerchange',()=>{ready=true;settle()})
+  // Recarregar com Cmd+Shift+R traz a versão nova sem guardá-la. Guarde já, ou a
+  // próxima abertura volta para a antiga.
+  else workers.getRegistration().then(found=>found?.update()).catch(()=>{})
   document.addEventListener('visibilitychange',()=>{
     // O app instalado pode ficar dias aberto. Ao voltar, procure novidade.
     if(document.hidden)settle()

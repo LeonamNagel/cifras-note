@@ -68,7 +68,7 @@ async function open(b,width,height,userAgent){
     const m=document.querySelector('main').getBoundingClientRect(),el=document.querySelector('main .singing'),r=el?.getBoundingClientRect()
     const parts=['#rail','main','#phoneBar'].map(s=>document.querySelector(s).getBoundingClientRect())
     const lines=[...document.querySelectorAll('main .line')]
-    return {text:el && lyric(el),at:r && (r.top-m.top)/m.height,visible:[...document.querySelectorAll('main :is(.singing,.guess)')].some(l=>{const q=l.getBoundingClientRect();return q.top>=m.top && q.bottom<=m.bottom}),
+    return {text:el && lyric(el),at:r && (r.top-m.top)/m.height,visible:[...document.querySelectorAll('main .singing')].some(l=>{const q=l.getBoundingClientRect();return q.top>=m.top && q.bottom<=m.bottom}),
       seen:lines.filter(l=>{const q=l.getBoundingClientRect();return q.top>=m.top && q.bottom<=m.bottom}).length,
       find:document.querySelector('#phoneFind').textContent,mic:document.querySelector('#phoneMic').textContent,
       wide:document.documentElement.scrollWidth>innerWidth || lines.some(l=>l.getBoundingClientRect().right>m.right+1),

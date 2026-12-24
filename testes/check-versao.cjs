@@ -36,7 +36,7 @@ const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.jso
   })
   let b
   try{
-    await Promise.all(['1','2','3','4'].map(publish))
+    await Promise.all(['1','2','3','4','5'].map(publish))
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
     b=await chromium.launch({channel:'chrome'})
     const p=await b.newPage({viewport:{width:390,height:844}})
@@ -55,6 +55,19 @@ const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.jso
     await p.waitForFunction(()=>navigator.serviceWorker.controller)
     await p.waitForTimeout(500)
     assert.equal(loads,1,'a primeira visita não recarrega')
+
+    // Cmd+Shift+R abre a versão nova por fora do que está guardado. Ela também
+    // precisa ficar guardada, ou a próxima abertura traz a antiga de volta.
+    site='5'
+    const cdp=await p.context().newCDPSession(p),loaded=p.waitForEvent('load')
+    await cdp.send('Page.reload',{ignoreCache:true})
+    await loaded
+    await version('5')
+    await p.waitForFunction(()=>navigator.serviceWorker.controller,null,{timeout:6000})
+    await p.reload()
+    assert.equal(await p.evaluate(()=>document.documentElement.dataset.teste),'5','a recarga forte vale para a próxima abertura')
+    await p.waitForTimeout(500)
+    loads=1
 
     site='2'
     await p.reload()

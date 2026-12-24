@@ -238,14 +238,12 @@ footer{height:clamp(64px,10vh,92px)}
 #startVoice{background:var(--gold);color:var(--on-gold);font-weight:600}
 /* Só cresce para os lados: acima e abaixo cobriria o acorde vizinho. */
 .line:is(.singing,.marked){background:var(--verse);box-shadow:4px 0 var(--verse),-4px 0 var(--verse),-7px 0 var(--past)}
-/* O próximo verso, na hora de entrar, ganha só um risco fino ao lado. */
-.line.guess:not(.singing){box-shadow:-5px 0 var(--bg),-7px 0 var(--track)}
-.line:is(.singing,.guess) [data-chord]:is(:hover,:focus-visible){background:none}
+.line.singing [data-chord]:is(:hover,:focus-visible){background:none}
 main{position:relative;overflow:clip;overflow-clip-margin:10px}
 .column.outgoing{position:absolute;top:0;pointer-events:none}
 .column.outgoing:before{display:none}
 footer.carry{background:var(--verse)}
-#preview .line:is(.singing,.guess){box-shadow:none;outline:none;background:none}
+#preview .line.singing{box-shadow:none;outline:none;background:none}
 main.listening .line{cursor:pointer}
 main.listening,#back{touch-action:manipulation}
 

@@ -47,8 +47,7 @@ const url='http://127.0.0.1:4184/'
         const m=document.querySelector('main').getBoundingClientRect(),el=document.querySelector('main .singing')
         const rect=el?.getBoundingClientRect(),lines=[...document.querySelectorAll('main .line')]
         const col=document.querySelector('main .column').getBoundingClientRect()
-        const guess=document.querySelector('main .guess')
-        return {text:el && lyric(el),guess:guess && lyric(guess),at:rect && (rect.top-m.top)/m.height,count:document.querySelectorAll('.singing').length,
+        return {text:el && lyric(el),at:rect && (rect.top-m.top)/m.height,count:document.querySelectorAll('.singing').length,
           seen:lines.filter(l=>{const r=l.getBoundingClientRect();return r.top>=m.top-1 && r.bottom<=m.bottom+1}).length,
           size:parseFloat(getComputedStyle(document.querySelector('main')).fontSize),
           top:col.top-m.top,bottom:col.bottom-m.bottom,wide:lines.some(l=>l.scrollWidth>l.clientWidth+2)}
@@ -89,7 +88,6 @@ const url='http://127.0.0.1:4184/'
         s=await state()
         assert.equal(s.text,text,'acompanha o verso '+i)
         assert.equal(s.count,1)
-        assert.equal(s.guess,null,'o próximo verso não acende antes da hora')
         assert.ok(s.at>=-.01 && s.at<.97,'verso visível '+s.at)
         // A letra só sobe quando a voz chega ao verso.
         if(Math.abs(s.at-.25)<.01)quarter++

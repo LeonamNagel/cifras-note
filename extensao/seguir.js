@@ -9,13 +9,13 @@ export const expand=text=>spoken.reduce((result,[from,to])=>result.replace(from,
 
 // view: primeiro verso visível, usado enquanto não há posição.
 export function createTracker(source,{lang='pt-BR',kinds=[],view=()=>0,move=()=>{},
-  showGuess=()=>{},hideGuess=()=>{},now=()=>performance.now(),later,cancel}={}){
+  now=()=>performance.now(),later,cancel}={}){
   const normal=lang==='en-US'?expand:text=>text
   const lines=source.map(normal)
   const align=createMatcher(lines),recover=createRecovery(lines),crowd=createCrowd(lines)
   // Só o reconhecedor em português troca o inglês por sons parecidos.
   const foreign=lang==='pt-BR'?createForeign(lines):()=>null
-  const guess=createGuess(lines,{show:showGuess,hide:hideGuess,now,...(later && {later,cancel})})
+  const guess=createGuess(lines,{now,...(later && {later,cancel})})
   let cursor=-1,proposal=null,shadow=null,advanced=null,consumed=null
   let lastMove=0,interval=0,lastWord=0,lastFinal='',finalAt=0
   let recent='',firstResult=0,pending=[],ignored=[],discard=-1,seekAt=-Infinity,held=new Map()
