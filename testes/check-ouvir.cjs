@@ -81,6 +81,29 @@ async function desktop(b){
   assert.deepEqual(errors,[])
   await c.close()
 }
+// Os botões do vídeo ficam numa linha só, dentro do painel, com qualquer tom.
+async function narrow(b){
+  const {c,p,go,covered,shot,errors}=await visit(b,{viewport:{width:746,height:652}},true)
+  await go('king-ben-e/stand-by-me')
+  await p.click('#listenOpen')
+  await p.waitForSelector('#listenVideo iframe')
+  for(const width of [700,746,900,1024,1101,1279,1280]){
+    await p.setViewportSize({width,height:652})
+    for(let i=0;i<3;i++){
+      const bad=await p.evaluate(()=>{
+        const v=document.querySelector('#listen').getBoundingClientRect(),row=document.querySelector('.listenRow:has(#listenClose)')
+        const all=[...row.children].map(e=>e.getBoundingClientRect()).filter(r=>r.width),mid=r=>r.top+r.height/2
+        return all.some(r=>Math.abs(mid(r)-mid(all[0]))>2 || r.right>v.right+1) || all.some((r,i)=>i && r.left<all[i-1].right-1) || document.querySelector('#listenTone').scrollWidth>document.querySelector('#listenTone').clientWidth+1
+      })
+      assert(!bad,'botões do vídeo fora da linha em '+width+' no '+await p.textContent('#listenTone'))
+      await p.click('#listenSharp')
+    }
+    assert(!await covered(),width+': o vídeo cobre a cifra')
+    if(width===746)await shot('estreita')
+  }
+  assert.deepEqual(errors,[])
+  await c.close()
+}
 async function phone(b,size,name){
   const {c,p,go,status,covered,shot,errors}=await visit(b,{viewport:size,isMobile:true,hasTouch:true,deviceScaleFactor:2},false)
   await go('cidade-negra/girassol')
@@ -103,7 +126,7 @@ async function phone(b,size,name){
 ;(async()=>{
   const b=await chromium.launch({channel:'chrome',args:['--mute-audio']})
   try{
-    await Promise.all([desktop(b),phone(b,{width:390,height:844},'celular'),phone(b,{width:844,height:390},'deitado')])
+    await Promise.all([desktop(b),narrow(b),phone(b,{width:390,height:844},'celular'),phone(b,{width:844,height:390},'deitado')])
     console.log('ouvir ok')
   }catch(e){console.error(e);process.exitCode=1}
   await b.close()

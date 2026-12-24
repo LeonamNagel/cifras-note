@@ -26,6 +26,12 @@
   #room{flex-direction:row}
   #listen{width:clamp(250px,27vw,360px);max-height:none;border-top:0;border-left:1px solid var(--edge);padding:14px}
 }
+/* Na janela estreita do computador, o botão de fechar não cai para outra linha. */
+@media(max-width:1279px){
+  html:not([data-phone]) .listenRow:has(#listenClose){flex-wrap:nowrap;gap:4px}
+  html:not([data-phone]) .listenRow:has(#listenClose) button{flex:none;width:32px;padding:0}
+  html:not([data-phone]) #listenTone{min-width:0;flex:0 1 84px;white-space:normal;line-height:1.15}
+}
 /* No celular, os botões precisam caber no dedo. */
 [data-phone] #listen{padding:8px 14px 10px}
 [data-phone] #listen button{height:44px;min-width:44px}
