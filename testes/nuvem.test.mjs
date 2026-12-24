@@ -213,6 +213,7 @@ test('só publica com o login na frente de tudo',async()=>{
   assert.equal(await guarded(account,async()=>new Response('oi')),false)
   assert.equal(await guarded(account,async()=>gate('https://outro.com/')),false)
   assert.equal(await guarded(account,async url=>url.includes('/cifras/')?new Response('',{status:404}):gate(team)),false)
+  assert.equal(await guarded(account,async url=>url.startsWith(site)?gate(team):new Response('oi')),false,'o domínio próprio também precisa do login')
   assert.equal(config({nome:'x'},true).assets,undefined)
   assert.equal(config({nome:'x'}).preview_urls,false)
   assert.equal(recording.test('../roda-2026-12-20T14-26-07.json'),false)

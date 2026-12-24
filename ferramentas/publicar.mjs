@@ -84,12 +84,14 @@ export function config(account,empty=false){
     kv_namespaces:[{binding:'GRAVACOES',id:account.kv}],
     d1_databases:[{binding:'AJUSTES',database_name:'cifras-note',database_id:account.d1}]}
 }
-// As cifras são de terceiros. Sem o login na frente, nada sobe.
+// O domínio próprio foi ligado ao Worker no painel e abre o mesmo site.
+const DOMAIN='https://cifrasnote.leonamnagel.com.br'
+// As cifras são de terceiros. Sem o login na frente de todos os endereços, nada sobe.
 export async function guarded(account,ask=fetch){
-  for(const file of ['/','/app/app.js','/cifras/teste.txt','/melodias/indice.json','/dados/ajustes.json']){
-    const response=await ask(account.endereco+file,{redirect:'manual',headers:{'User-Agent':'cifras-note-publicar/1.0'}})
+  for(const address of [account.endereco,DOMAIN])for(const file of ['/','/app/app.js','/cifras/teste.txt','/melodias/indice.json','/dados/ajustes.json']){
+    const response=await ask(address+file,{redirect:'manual',headers:{'User-Agent':'cifras-note-publicar/1.0'}})
     const to=response.headers.get('Location')
-    if(response.status!==302 || !to || new URL(to,account.endereco).origin!==account.equipe)return false
+    if(response.status!==302 || !to || new URL(to,address).origin!==account.equipe)return false
   }
   return true
 }
@@ -181,11 +183,11 @@ async function main(flags){
   if(!github)await saveContent(account)
   if(flags.includes('--conteudo'))return
   if(!github && !await inStep())throw Error('O código daqui não é igual ao da main do GitHub. O conteúdo já foi guardado. Envie ou traga as mudanças e rode de novo.')
-  if(!account.aud || !await guarded(account))throw Error('O login não está na frente de '+account.endereco+'. Nada foi enviado.')
+  if(!account.aud || !await guarded(account))throw Error('O login não está na frente de '+account.endereco+' e '+DOMAIN+'. Nada foi enviado.')
   const count=await build(root,site,github?await loadContent(account):root)
   await run(['deploy'])
-  if(!await guarded(account))throw Error('ATENÇÃO: o site está no ar sem login. Desligue o endereço workers.dev no painel agora.')
-  console.log('Publicado em '+account.endereco+': '+count.cifras+' cifras e '+count.melodias+' melodias.')
+  if(!await guarded(account))throw Error('ATENÇÃO: o site está no ar sem login. Desligue o endereço workers.dev e o domínio próprio no painel agora.')
+  console.log('Publicado em '+DOMAIN+': '+count.cifras+' cifras e '+count.melodias+' melodias.')
   if(!github)await fetchRecordings(account)
 }
 if(process.argv[1]===fileURLToPath(import.meta.url))main(process.argv.slice(2)).catch(error=>{console.error(error.message);process.exitCode=1})

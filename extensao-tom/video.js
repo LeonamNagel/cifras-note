@@ -1,7 +1,7 @@
 // Roda dentro do player embutido. O Cifras Note manda o tom, e o som do vídeo
 // passa pelo Rubber Band antes de sair.
-const CASA='https://cifras-note.leonamnagel.workers.dev'
-const nossa=origem=>origem===CASA||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origem)
+const CASAS=['https://cifrasnote.leonamnagel.com.br','https://cifras-note.leonamnagel.workers.dev']
+const nossa=origem=>CASAS.includes(origem)||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origem)
 
 let semitons=0,no,contexto,video,ligando,pagina
 
