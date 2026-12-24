@@ -376,3 +376,21 @@ export function createCrowd(lines){
     return best
   }
 }
+
+// Um trecho repetido pode voltar com uma palavra trocada, como "Try and make" e
+// "Try to make". Uma palavra não basta para pular até a repetição. Se o verso
+// atual, ou o próximo, vem depois do mesmo verso e é quase igual, fique nele.
+// Só uma palavra que ele não tem, como "por" em "minha, minha, por um dia", libera.
+export function createTwins(lines){
+  const rows=lines.map(words)
+  return (cursor,index,text)=>{
+    const heard=words(text)
+    for(const near of [cursor,cursor+1]){
+      if(near<1 || index<=near+1 || rows[near-1].join(' ')!==rows[index-1].join(' '))continue
+      const shared=rows[index].filter(word=>rows[near].includes(word)).length
+      const own=rows[index].some(word=>word.length>2 && !rows[near].includes(word) && heard.includes(word))
+      if(!own && shared>=Math.max(rows[near].length,rows[index].length)*.6)return near
+    }
+    return index
+  }
+}

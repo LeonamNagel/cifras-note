@@ -1,4 +1,4 @@
-import {createMatcher,createRecovery,createForeign,createCrowd} from './match.js'
+import {createMatcher,createRecovery,createForeign,createCrowd,createTwins} from './match.js'
 import {createGuess} from './palpite.js'
 import {android,mobile,settled} from './escuta.js'
 
@@ -119,7 +119,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   let seekAt=-Infinity,held=new Map(),consumed=null
   let shadow=null,advanced=null,tapped=-1
   let heardFrom=0,renewal,failures=0
-  let align,recover,foreign,crowd,kinds,guess,proposal,lastMove=0,lastWord=0,interval=0
+  let align,recover,foreign,crowd,sooner,kinds,guess,proposal,lastMove=0,lastWord=0,interval=0
   function status(text){
     button.querySelector('span').textContent=text
     button.ariaPressed=String(!!recognizer)
@@ -159,6 +159,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       recover=createRecovery(lines)
       foreign=createForeign(lines)
       crowd=createCrowd(lines)
+      sooner=createTwins(lines)
       guess=createGuess(lines,{breaks:rows.map(row=>row.rest),stall:renew})
     }
     page=index
@@ -313,7 +314,9 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     // A mesma fala não pode avançar dois versos iguais em inglês.
     const spoken=fresh.trim().split(/\s+/)
     const used=consumed?.origin===origin?consumed.count:0
-    const pronounced=foreign(cursor,spoken.slice(used).join(' '),limit)
+    // O que já levou a este verso não leva também ao próximo, quase igual.
+    const counted=Math.max(used,advanced?.origin===origin?advanced.count:0)
+    const pronounced=foreign(cursor,spoken.slice(counted).join(' '),limit)
     if(pronounced && (!candidate || candidate.index<=cursor || pronounced.index<=candidate.index || !candidate.certain))candidate=pronounced
     else if(used>=spoken.length && candidate?.index>cursor)return
     if(!candidate || candidate.index===cursor && !candidate.certain){
@@ -338,7 +341,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       // dele adiante. Nesse caso, mantenha a posição.
       else if(align(Math.max(0,cursor-4),fresh,{first:0,last:cursor,kinds,confidence})){proposal=null;return}
     }
-    const {index,certain}=candidate
+    const {certain}=candidate,index=sooner(cursor,candidate.index,fresh)
     const row=rows[index]
     const visible=flow ? index>=first && index<=last : row.visible.has(page)
     if(!visible && (!auto || !jump || index===cursor))return

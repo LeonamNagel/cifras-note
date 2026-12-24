@@ -1,4 +1,4 @@
-import {createMatcher,createRecovery,createForeign,createCrowd} from './nucleo/match.js'
+import {createMatcher,createRecovery,createForeign,createCrowd,createTwins} from './nucleo/match.js'
 import {createGuess} from './nucleo/palpite.js'
 
 // Mesmas decisões do app em app/voice.js, para uma música em rolagem contínua.
@@ -12,7 +12,7 @@ export function createTracker(source,{lang='pt-BR',kinds=[],view=()=>0,move=()=>
   now=()=>performance.now(),later,cancel}={}){
   const normal=lang==='en-US'?expand:text=>text
   const lines=source.map(normal)
-  const align=createMatcher(lines),recover=createRecovery(lines),crowd=createCrowd(lines)
+  const align=createMatcher(lines),recover=createRecovery(lines),crowd=createCrowd(lines),sooner=createTwins(lines)
   // Só o reconhecedor em português troca o inglês por sons parecidos.
   const foreign=lang==='pt-BR'?createForeign(lines):()=>null
   const guess=createGuess(lines,{now,...(later && {later,cancel})})
@@ -105,7 +105,9 @@ export function createTracker(source,{lang='pt-BR',kinds=[],view=()=>0,move=()=>
     // A mesma fala não pode avançar dois versos iguais em inglês.
     const tokens=fresh.trim().split(/\s+/)
     const used=consumed?.origin===origin?consumed.count:0
-    const pronounced=foreign(cursor,tokens.slice(used).join(' '),limit)
+    // O que já levou a este verso não leva também ao próximo, quase igual.
+    const counted=Math.max(used,advanced?.origin===origin?advanced.count:0)
+    const pronounced=foreign(cursor,tokens.slice(counted).join(' '),limit)
     if(pronounced && (!candidate || candidate.index<=cursor || pronounced.index<=candidate.index || !candidate.certain))candidate=pronounced
     else if(used>=tokens.length && candidate?.index>cursor)return
     if(!candidate || candidate.index===cursor && !candidate.certain){
@@ -120,7 +122,7 @@ export function createTracker(source,{lang='pt-BR',kinds=[],view=()=>0,move=()=>
       if(local?.certain)candidate=local
       else if(align(Math.max(0,cursor-4),fresh,{first:0,last:cursor,kinds,confidence})){proposal=null;return}
     }
-    const {index,certain}=candidate
+    const {certain}=candidate,index=sooner(cursor,candidate.index,fresh)
     const visible=index>=first && index<=last
     // Um salto longo ou incerto pede a confirmação de mais palavras.
     const continuation=proposal && index>proposal.index && index<=proposal.index+4 && time-proposal.time<10000

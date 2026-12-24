@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createMatcher,createSearch,createRecovery,createForeign,createCrowd,match,words} from '../app/match.js'
+import {createMatcher,createSearch,createRecovery,createForeign,createCrowd,createTwins,match,words} from '../app/match.js'
 
 // Frases próprias para testar o alinhamento sem microfone, rede nem acervo.
 const lines=[
@@ -159,4 +159,14 @@ test('vozes entrelaçadas avançam só com palavras novas dos próximos versos',
   for(const heard of ['','rasga a noite sem estrelas','canta','cadê a cerveja','meu caminho passa longe'])
     assert.equal(crowd(0,heard),null,heard)
   assert.equal(crowd(-1,lines[1]),null)
+})
+
+test('trecho repetido com uma palavra trocada não pula para a repetição',()=>{
+  const sooner=createTwins(['Vem dançar comigo','Não quero ficar só','Tente e faça desta vida','Outro verso qualquer',
+    'Não quero ficar só','Tente a faça desta vida','Não quero ficar só','Tente e faça desta vida agora'])
+  assert.equal(sooner(1,5,'tente a'),2,'o próximo verso vem antes da repetição')
+  assert.equal(sooner(2,5,'tente a faça'),2,'já está nele')
+  assert.equal(sooner(2,7,'desta vida agora'),7,'uma palavra que só a repetição tem libera')
+  assert.equal(sooner(1,3,'outro verso'),3)
+  assert.equal(sooner(-1,5,'tente'),5)
 })
