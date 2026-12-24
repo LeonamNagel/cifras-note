@@ -1,5 +1,5 @@
 import {createLibrary} from './library.js'
-import {songId,write,startCatalog,loadExtras,fillCatalog} from './catalog.js'
+import {songId,write,asked,startCatalog,loadExtras,fillCatalog} from './catalog.js'
 import {arrange,chordList,easyCapo} from './harmony.js'
 import {setupGuitar} from './guitar.js'
 import {setupTuner} from './afinador.js'
@@ -69,7 +69,11 @@ function currentSession(){
   }catch{}
   return read('cifras:session',{})
 }
-const session=currentSession()
+// O link de uma música vale uma vez. Sem ele no endereço, recarregar a página
+// volta ao verso em que a pessoa está.
+const link=asked(location.search)
+const session=link?{id:link}:currentSession()
+if(new URLSearchParams(location.search).has('musica'))history.replaceState(null,'',location.pathname+location.hash)
 const {saved,first,initial,loaded}=await startCatalog(session)
 const songs=[loaded,...saved]
 let base=initial || loaded
@@ -841,6 +845,7 @@ onresize=()=>{
 if(read('cifras:version:'+songId(loaded),'').startsWith('simplificada'))await loadExtras(loaded)
 if(isPhone())far(true)
 select(session.id===songId(base)?session.position:null)
+if(link)browse.record(base)
 const storage=setupStorage(toast)
 if(!loaded.variants.some(v=>v.variant.startsWith('simplificada')))await loadExtras(loaded)
 await fillCatalog(songs,first,()=>{

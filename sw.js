@@ -21,7 +21,10 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
 self.addEventListener('fetch',event=>{
   const req=event.request
   if(req.method!=='GET')return
-  const asset=paths.has(req.url.split('#')[0])
+  // O link de uma música abre a mesma página: o que vem depois de ? fica com o app.
+  const root=self.registration.scope
+  const key=req.mode==='navigate' && req.url.startsWith(root+'?')?root:req
+  const asset=key===root || paths.has(req.url.split('#')[0])
   const txt=req.url.startsWith(self.registration.scope+'cifras/')&&req.url.endsWith('.txt')
   const tune=req.url.startsWith(self.registration.scope+'melodias/')&&req.url.endsWith('.json')
   const pack=req.url.startsWith(self.registration.scope+'cifras/pacote-')
@@ -43,7 +46,7 @@ self.addEventListener('fetch',event=>{
   event.respondWith((async()=>{
     const cache=await caches.open(asset?shell:tune?'cifras-melodias-v1':'cifras-txt-v1')
     if(navigator.onLine===false || version&&!tune){
-      const hit=await cache.match(req)
+      const hit=await cache.match(key)
       if(hit)return hit
     }
     try{
@@ -52,10 +55,10 @@ self.addEventListener('fetch',event=>{
       // O login da nuvem venceu: deixe o navegador ir para a tela de entrada.
       if(response.type==='opaqueredirect')return response
       if(response.ok){
-        if(asset||tune||version)await cache.put(req,response.clone()).catch(()=>{})
+        if(asset||tune||version)await cache.put(key,response.clone()).catch(()=>{})
         return response
       }
-      return await cache.match(req) || response
-    }catch{return await cache.match(req) || Response.error()}
+      return await cache.match(key) || response
+    }catch{return await cache.match(key) || Response.error()}
   })())
 })

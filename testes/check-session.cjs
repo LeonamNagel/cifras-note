@@ -50,6 +50,22 @@ async function state(page){
     await a.reload()
     assert.deepEqual(await state(a),expected)
     console.log('Retomada offline confirmada')
+    const opened=async page=>[(await page.title()).split(' ')[0],new URL(page.url()).search]
+    for(const offline of [false,true]){
+      await context.setOffline(offline)
+      const c=await context.newPage()
+      await c.goto(url+'?musica=armandinho/semente')
+      await ready(c)
+      assert.deepEqual(await opened(c),['Semente',''])
+      const kept=await state(c)
+      await c.reload()
+      assert.deepEqual(await state(c),kept)
+      await c.goto(url+'?musica=ninguem/nada')
+      await ready(c)
+      assert.deepEqual(await opened(c),['Semente',''])
+      await c.close()
+    }
+    console.log('Link direto abre a música, com e sem internet')
     await a.click('#tools')
     await a.click('#add')
     await a.setInputFiles('#file',{name:'falha.txt',mimeType:'text/plain',buffer:Buffer.from([255])})

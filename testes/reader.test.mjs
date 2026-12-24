@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {parse} from '../app/parser.js'
-import {imported} from '../app/catalog.js'
+import {imported,asked} from '../app/catalog.js'
 import {restore} from '../app/storage.js'
 
 test('retirar um riff preserva o baixo na sílaba e a saída fora das repetições',()=>{
@@ -44,4 +44,13 @@ test('backup feito no meio de um verso dividido restaura a sessão',()=>{
     assert.deepEqual(JSON.parse(store.get('cifras:favorites')),['a'])
   }
   for(const position of ['3','3-2-','3-2-1-0'])assert.throws(()=>restore(backup(position),storage))
+})
+
+test('o endereço abre só uma música que existe',()=>{
+  assert.equal(asked('?musica=armandinho/semente',[]),'armandinho/semente')
+  assert.equal(asked('?musica=armandinho%2Fsemente',[]),'armandinho/semente')
+  assert.equal(asked('?musica=minha',[{id:'minha'}]),'minha')
+  assert.equal(asked('?musica=ninguem/nada',[]),null)
+  assert.equal(asked('?musica=armandinho/semente',null),'armandinho/semente')
+  assert.equal(asked('',[]),null)
 })

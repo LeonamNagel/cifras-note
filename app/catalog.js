@@ -53,6 +53,14 @@ export async function loadItem(item){
   if(!variants.length)return
   return {...variants[0],variants}
 }
+// Música pedida pelo endereço, como em ?musica=artista/nome. Uma que não
+// existe aqui não vale, e o app abre onde a pessoa parou.
+export function asked(search,library=read('library',[])){
+  const id=new URLSearchParams(search).get('musica')
+  if(!id)return null
+  const own=Array.isArray(library) && library.some(item=>item?.id===id)
+  return own || catalog.some(item=>songId(item)===id)?id:null
+}
 export async function startCatalog(session){
   const saved=[]
   const library=read('library',[])
