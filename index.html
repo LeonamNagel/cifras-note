@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="app/guia.css">
 <link rel="stylesheet" href="app/distancia.css">
 <link rel="stylesheet" href="app/piano.css">
+<link rel="stylesheet" href="app/celular.css">
 <header>
   <strong><svg viewBox="0 0 40 42"><path fill="currentColor" stroke="none" d="M2 11C4 -2 36 -2 38 11Q40 24 24 39Q20 43 16 39Q0 24 2 11"/><path stroke="#161616" stroke-width="3" d="M11 16v4m6-10v16m6-13v10m6-8v5"/></svg>Cifras<span>Note</span></strong>
   <button class="picker" id="songs" aria-haspopup="dialog" aria-keyshortcuts="/" title="Buscar música (/)"><img src="imagens/praia.svg" alt=""><b id="title">Abrindo repertório…</b><i data-icon="search"></i></button>
@@ -71,6 +72,24 @@
   <div id="preview"></div>
   <nav><button id="back" aria-label="Voltar" data-icon="left"></button><output></output><button id="next" aria-label="Avançar" data-icon="right"></button></nav>
 </footer>
+<nav id="phoneBar" aria-label="Controles">
+  <button id="phoneFind"></button>
+  <button id="phoneMic" aria-pressed="false"><i data-icon="mic"></i><span>Ligar voz</span></button>
+  <button id="phoneTune"><i data-icon="tune"></i><span>Ajustes</span></button>
+</nav>
+<dialog id="phoneSheet" class="sheet" aria-labelledby="phoneTitle">
+  <h2 id="phoneTitle">Ajustes</h2>
+  <div class="phoneRow">Tamanho da letra<div><button id="phoneLess" aria-label="Diminuir letra">A−</button><b id="phoneSize" aria-live="polite"></b><button id="phoneMore" aria-label="Aumentar letra">A+</button></div></div>
+  <div class="phoneRow">Luz da tela<div id="phoneLight" role="group" aria-label="Luz da tela"><button value="dark">Escuro</button><button value="amber">Âmbar</button><button value="light">Claro</button></div></div>
+  <div class="phoneRow">Tom<div><button id="phoneFlat" aria-label="Baixar meio tom">−</button><b id="phoneKey" aria-live="polite"></b><button id="phoneSharp" aria-label="Subir meio tom">+</button></div></div>
+  <div class="phoneRow">Voz nesta música<div id="phoneLang" role="group" aria-label="Idioma da escuta nesta música"><button value="pt-BR">Português</button><button value="en-US">Inglês</button></div></div>
+  <div id="phoneTools">
+    <button value="#pianoOpen"><i data-icon="keys"></i>Piano</button><button value="#openTuner"><i data-icon="tuner"></i>Afinador</button>
+    <button value="#record"><i data-icon="rec"></i><span>Gravar</span></button><button value="#about"><i data-icon="map"></i>Versão</button>
+    <button value="#key"><i data-icon="sound"></i>Capo</button><button value="#practice"><i data-icon="repeat"></i>Ensaio</button>
+    <button value="full"><i data-icon="full"></i>Tela cheia</button><button value="#tools"><i data-icon="more"></i>Mais</button>
+  </div>
+</dialog>
 <dialog id="library" aria-labelledby="libraryTitle">
   <div class="libHead"><h2 id="libraryTitle">Biblioteca</h2><span id="total"></span><button id="closeLib" aria-label="Fechar biblioteca">×</button></div>
   <div class="searchBox"><i data-icon="search"></i><input id="query" type="search" autofocus autocomplete="off" aria-label="Buscar música, artista ou letra" placeholder="Buscar música, artista ou letra"></div>

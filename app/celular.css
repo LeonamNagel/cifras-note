@@ -1,0 +1,71 @@
+/* A tela do celular. Vale para toque e tela pequena, em pé ou deitado. */
+#phoneBar{display:none}
+:root[data-phone]{--phone-raise:#242427;--phone-soft:#b9b5ad}
+:root[data-phone=amber]:has(body){--bg:#000;--bar:#000;--text:#d9b98a;--heading:#a98f6d;--muted:#a98f6d;--gold:#d8913a;--on-gold:#150d04;--gold-strong:#e9b36f;--gold-hover:#33210a;
+  --mark:#33210a;--guess:#2b210c;--soft:#241a10;--soft-edge:#6b4a1f;--surface:#120d08;--raised:#241a10;--hover:#33261a;--field:#0b0805;--edge:#2c2116;--border:#4a3824;
+  --cool:#a98f6d;--track:#2c2116;--past:#6b4a1f;--phone-raise:#1c140c;--phone-soft:#a98f6d;--live:#e79a86;--live-bg:#2c1210;--live-edge:#6e3029;--toast:#d9b98a}
+:root[data-phone=light]{--phone-raise:#efe6d6;--phone-soft:#554d42}
+
+:root[data-phone] body{overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+[data-phone] :is(body>header,body>footer){display:none!important}
+[data-phone] main:empty::before{content:'Abrindo repertório…';margin:auto;color:var(--muted);font-size:17px}
+
+/* Em que parte da música estamos */
+[data-phone] #rail{height:40px;padding:0 16px;gap:12px;border:0;background:var(--bg);cursor:pointer}
+[data-phone] #rail>:not(#map,#markers,#stopBeat,#endLoop){display:none}
+[data-phone] #rail #map{max-width:46%;font-size:14px;color:var(--phone-soft)}
+[data-phone] #map i{display:none}
+[data-phone] #rail #markers{display:flex!important;gap:4px;pointer-events:none}
+[data-phone] #rail :is(#stopBeat,#endLoop){font-size:13px}
+
+[data-phone] main{margin:0;touch-action:none;-webkit-mask-image:linear-gradient(#0000,#000 14px,#000 calc(100% - 34px),#0000);mask-image:linear-gradient(#0000,#000 14px,#000 calc(100% - 34px),#0000)}
+[data-phone] .column{padding:14px 18px 40px;gap:.3em}
+[data-phone] main .line{font-weight:600;line-height:1.14;letter-spacing:-.018em;padding-block:.05em .12em;-webkit-touch-callout:none}
+[data-phone] main h3{font-size:max(14px,.52em);margin-top:.5em;color:var(--phone-soft)}
+[data-phone] main h3 span{display:none}
+[data-phone] main h3::after{opacity:.6}
+.phoneHead b{display:block;font-size:.86em;line-height:1.15;letter-spacing:-.02em}
+.phoneHead small{font-size:max(14px,.5em);white-space:normal;color:var(--phone-soft);margin-top:4px}
+.phoneNext{display:block;height:auto;min-height:64px;margin-top:20px;padding:10px 18px;border:0;border-radius:16px;background:var(--phone-raise);font-size:18px;font-weight:600;text-align:left;white-space:normal}
+
+/* Sem certeza do verso, o destaque vira contorno e nada mais apaga. */
+.waiting main .line.guess:not(.singing),.waiting main:not(:has(.guess)) .line.singing{background:none;box-shadow:none;outline:2px dashed var(--gold);outline-offset:3px;border-radius:.2em}
+
+[data-phone] #phoneBar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;flex:none;padding:6px 14px 10px;background:var(--bg)}
+#phoneBar button{height:58px;padding:0 6px;border:0;border-radius:18px;background:none;flex-direction:column;gap:3px;font-size:13px;color:var(--phone-soft)}
+#phoneBar svg{width:24px;height:24px}
+#phoneBar button:active{background:var(--phone-raise)}
+#phoneBar #phoneFind.back{background:var(--gold);color:var(--on-gold);font-size:14px;font-weight:700}
+#phoneBar #phoneMic{flex-direction:row;gap:9px;min-width:160px;padding:0 18px;border-radius:29px;background:var(--phone-raise);color:var(--text);font-size:16px;font-weight:700}
+#phoneBar #phoneMic[aria-pressed=true]{background:var(--live-bg);color:var(--live);box-shadow:inset 0 0 0 1px var(--live-edge)}
+#phoneMic[aria-pressed=true]::after{content:'';width:10px;height:10px;border-radius:50%;background:var(--danger);animation:ouvindo 1.6s ease-in-out infinite}
+.waiting #phoneBar #phoneMic{background:none;color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
+.waiting #phoneMic::after{background:var(--gold)!important}
+.recording #phoneTune{position:relative}
+.recording #phoneTune::after{content:'';position:absolute;top:7px;left:calc(50% + 14px);width:9px;height:9px;border-radius:50%;background:var(--danger)}
+[data-phone] .keys #phoneBar{display:none}
+[data-phone] #toast{bottom:auto;top:52px;text-align:center}
+
+#phoneSheet{width:100%;max-width:none;margin:auto 0 0;border:0;border-radius:26px 26px 0 0;padding:20px 18px 24px;max-height:90dvh;overflow:auto}
+#phoneSheet .close{width:48px;height:48px;padding:0}
+.phoneRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;min-height:62px;padding:7px 0;border-bottom:1px solid var(--edge);font-size:16px}
+.phoneRow>div{display:flex;align-items:center;gap:6px}
+.phoneRow b{min-width:50px;text-align:center}
+.phoneRow button{min-width:48px;height:48px;border:0;border-radius:14px;font-weight:600;font-size:16px}
+.phoneRow button[aria-pressed=true]{background:var(--gold);color:var(--on-gold)}
+#phoneTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+#phoneTools button{height:68px;padding:0 2px;border:0;border-radius:16px;flex-direction:column;gap:5px;font-size:13px}
+#phoneTools button[aria-pressed=true]{background:var(--live-bg);color:var(--live)}
+
+@media(orientation:landscape){
+  [data-phone] body:not(.keys){padding-right:calc(94px + env(safe-area-inset-right))}
+  [data-phone] #rail{height:30px}
+  [data-phone] .column{padding:8px 22px 30px;gap:.16em}
+  [data-phone] main .line{line-height:1.08;padding-block:.02em .08em}
+  [data-phone] main h3{margin-top:.25em;margin-bottom:.1em}
+  [data-phone] #phoneBar{position:fixed;inset:0 env(safe-area-inset-right) 0 auto;width:94px;padding:8px 8px 8px 0;grid-template:minmax(0,1fr) auto minmax(0,1fr)/minmax(0,1fr)}
+  #phoneBar button{height:100%}
+  #phoneBar #phoneMic{height:auto;min-width:0;flex-direction:column;padding:12px 2px;border-radius:22px;font-size:13px;gap:5px}
+  #phoneSheet{margin:0 0 0 auto;width:min(66%,470px);height:100dvh;max-height:none;border-radius:26px 0 0 26px;padding-block:14px}
+  [data-phone] #toast{top:36px;left:calc(50% - 47px)}
+}

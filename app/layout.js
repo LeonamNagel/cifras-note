@@ -132,7 +132,8 @@ function measure(sections,limit){
   }).filter(block=>block.childElementCount)
   probe.append(...blocks)
   // Reserve a largura do acorde quando ele ultrapassaria a borda da coluna.
-  const right=probe.getBoundingClientRect().right
+  // No celular, a coluna tem recuo: o acorde pode usar metade dele.
+  const right=probe.getBoundingClientRect().right-parseFloat(getComputedStyle(probe).paddingRight)/2
   // A quebra de uma palavra pode deslocar outros acordes. Cada passada
   // só retira concessões de largura. Na terceira, reserve a linha inteira.
   for(let pass=0;pass<3;pass++){

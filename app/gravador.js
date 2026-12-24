@@ -74,7 +74,7 @@ export function fileName({inicio,musicas}){
 export const LIMIT=30*60
 const away=()=>!onNotebook(location.hostname)
 
-export function createRecorder({rail,toast,begin,about=()=>({})}){
+export function createRecorder({rail,toast,begin,about=()=>({}),quiet=()=>false}){
   let entries=null,origin=0,stream,media,chunks=[],busy=false,clock
   const button=document.createElement('button')
   button.id='record'
@@ -93,8 +93,10 @@ export function createRecorder({rail,toast,begin,about=()=>({})}){
   }
   async function start(){
     chunks=[]
-    let audio=true
-    try{
+    // No celular, gravar o som disputaria o microfone com a escuta.
+    const mute=quiet()
+    let audio=!mute
+    if(audio)try{
       // Som cru: palmas e conversa precisam chegar como são na roda.
       stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
       const type='audio/webm;codecs=opus'
@@ -115,7 +117,7 @@ export function createRecorder({rail,toast,begin,about=()=>({})}){
     },1000)
     label()
     begin()
-    toast(audio?'Gravando som e acompanhamento. Se o destaque errar, toque no verso certo.':'Sem acesso ao som. Gravando só o acompanhamento.')
+    toast(mute?'Gravando o acompanhamento, sem som. Se o destaque errar, toque no verso certo.':audio?'Gravando som e acompanhamento. Se o destaque errar, toque no verso certo.':'Sem acesso ao som. Gravando só o acompanhamento.')
   }
   async function finish(){
     clearInterval(clock)

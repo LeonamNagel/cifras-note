@@ -1,5 +1,6 @@
 import {createMatcher,createRecovery,createForeign,createCrowd} from './match.js'
 import {createGuess} from './palpite.js'
+import {android,mobile,settled} from './escuta.js'
 
 const $=selector=>document.querySelector(selector)
 const Recognition=window.SpeechRecognition || window.webkitSpeechRecognition
@@ -107,14 +108,14 @@ function localOptions(){
   }
 }
 
-export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=>{},onGuess=()=>{},toast=()=>{},log=()=>{},recording=()=>false}){
+export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=>{},onGuess=()=>{},toast=()=>{},log=()=>{},recording=()=>false,language=()=>'pt-BR'}){
   const button=$('#voice'), dialog=$('#voiceDialog'), local=localOptions()
   let recognizer,timer,pages,page,rows=[],cursor=-1,auto=true
   let songKey,discard=-1,lastFinal='',finalAt=0
   let recent='',firstResult=0,pending=[],ignored=[]
   let seekAt=-Infinity,held=new Map(),consumed=null
   let shadow=null,advanced=null,tapped=-1
-  let heardFrom=0,renewal
+  let heardFrom=0,renewal,failures=0
   let align,recover,foreign,crowd,kinds,guess,proposal,lastMove=0,lastWord=0,interval=0
   function status(text){
     button.querySelector('span').textContent=text
@@ -193,7 +194,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     cursor=index
     const el=rows[cursor].el
     el.classList.add('singing')
-    onLine(el)
+    onLine(el,manual)
   }
   // Da metade da coluna em diante, o trecho seguinte já aparece: quem toca
   // lê adiante e precisa ver o que vem antes de chegar lá.
@@ -240,7 +241,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     setMode(false)
   }
   function prompt(){
-    const reason=!Recognition?'Este navegador não oferece reconhecimento de fala. Abra o app no Google Chrome.':
+    const reason=!Recognition?'Este navegador não oferece reconhecimento de fala. Abra o app no Google Chrome'+(mobile?' ou, no iPhone, no Safari.':'.'):
       !rows.length?'Esta música não tem versos para acompanhar.':''
     $('#voiceOptions').hidden=$('#startVoice').hidden=!!reason
     $('#voiceError').textContent=reason
@@ -250,7 +251,8 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   }
   function fail(code){
     stop()
-    toast(errors[code] || 'Escuta encerrada. Use o toque ou as setas.')
+    if(code==='service-not-allowed' && mobile)toast('Serviço de voz indisponível. No iPhone, use o Safari e ligue o Ditado nos Ajustes do aparelho.')
+    else toast(errors[code] || 'Escuta encerrada. Use o toque ou as setas.')
   }
   // Depois de um salto, continue conferindo o trecho de onde saiu. Se os
   // versos seguintes só fizerem sentido lá, o salto foi engano: volte.
@@ -406,12 +408,20 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     const wait=Math.max(heardFrom+8000-now,lastWord?lastWord+1500-now:0)
     if(wait>0){renewal=setTimeout(renew,wait);return}
     const previous=recognizer
-    if(!previous || $('dialog[open]'))return
+    // No Android, a escuta já recomeça sozinha a cada fala, e cada recomeço pode apitar.
+    if(!previous || android || $('dialog[open]'))return
     recognizer=null
     clearTimeout(timer)
     previous.abort()
     startPhrase()
     listen('surda')
+  }
+  // No celular, a escuta pode cair por um instante: troca de rede, outro app
+  // ou o serviço ainda ocupado com a escuta anterior. Insista antes de desistir.
+  function again(engine){
+    if(!mobile || failures>=4)return false
+    timer=setTimeout(()=>{if(recognizer===engine)listen()},150*2**failures++)
+    return true
   }
   function listen(reason){
     let engine
@@ -422,7 +432,8 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     consumed=advanced=null
     log('escuta',reason?{motivo:reason}:{})
     if(!reason)status('Iniciando…')
-    engine.lang='pt-BR'
+    // O pacote local só existe em português.
+    engine.lang=local.enabled()?'pt-BR':language()
     if(local.enabled()){
       if(!('processLocally' in engine))return fail('local')
       try{engine.processLocally=true}catch{return fail('local')}
@@ -446,8 +457,9 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       if(recognizer!==engine)return
       const now=performance.now()
       if(lastWord && now-lastWord>10000)startPhrase()
-      const results=Array.from(event.results).slice(firstResult)
+      const results=(android?settled(event.results):Array.from(event.results)).slice(firstResult)
       if(!results.length)return
+      failures=0
       log('fala',{base:firstResult,antes:cursor,resultados:results.map(r=>({final:r.isFinal,
         opcoes:Array.from(r,o=>[o.transcript,Number(o.confidence.toFixed(2))])}))})
       const origin=firstResult
@@ -500,14 +512,22 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       if(recognizer!==engine)return
       log('erro',{codigo:event.error})
       if(event.error==='no-speech'){startPhrase();return}
+      // O aviso de fim chega logo depois e tenta de novo.
+      if(mobile && failures<4 && ['aborted','network'].includes(event.error))return
       fail(local.enabled() && event.error==='service-not-allowed'?'local':event.error)
     }
     engine.onend=()=>{
       if(recognizer!==engine)return
-      if(!started)return fail('network')
-      timer=setTimeout(()=>{if(recognizer===engine)listen()},400)
+      const brief=performance.now()-heardFrom<1000
+      if(!started || mobile && brief){
+        if(!again(engine))fail('network')
+        return
+      }
+      // O Android pode encerrar sem confirmar o que ouviu. A próxima fala continua dali.
+      if(android && pending.length)recent=[recent,...pending.flat()].join(' ').trim().split(/\s+/).slice(-14).join(' ')
+      timer=setTimeout(()=>{if(recognizer===engine)listen()},mobile?120:400)
     }
-    try{engine.start()}catch{fail('audio-capture')}
+    try{engine.start()}catch{if(!again(engine))fail('audio-capture')}
   }
   const preference='cifras:anticipate'
   try{auto=localStorage.getItem(preference)!=='false'}catch{}

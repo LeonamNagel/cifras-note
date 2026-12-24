@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cifras Note no celular</title>
+<meta name="claude:search" content="Mockup interativo de um leitor de cifras para celular, em pé e deitado. A letra grande sobre fundo preto desce sozinha e o verso atual fica destacado em dourado. Botões simulam situações de uma roda de violão, como batuque, frases perdidas, refrão fora de hora e inglês com sotaque. Protótipo de tela, teleprompter de música.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#1a1613;color:#f7f6f2;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h1{margin:0;font-size:clamp(30px,3.4vw,44px);line-height:1.05;letter-spacing:-.025em}
+h2,p{margin:0}
+
+/* A página em volta, só em telas grandes */
+#page{min-height:100%;max-width:1240px;margin:auto;padding:32px 24px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px 48px;align-content:center}
+#head{grid-column:2;align-self:end}
+#head p{color:#cfc8bd;max-width:60ch;margin-top:10px}
+.frame{background:#000;border-radius:44px;padding:10px;box-shadow:0 0 0 1px #4d443a,0 24px 60px #0008}
+.frame .ph{border-radius:34px}
+#tall{grid-row:1/span 3;height:min(86vh,800px);aspect-ratio:400/836}
+#wide{grid-column:2;width:min(100%,700px);aspect-ratio:836/400;border-radius:40px}
+#wide .ph{border-radius:30px}
+#sim{grid-column:2;max-width:700px}
+#sim h2{font-size:17px;margin-bottom:10px}
+.cases{display:flex;flex-wrap:wrap;gap:8px}
+.cases button{min-height:44px;padding:0 16px;border-radius:22px;background:#332c25;font-weight:600}
+.cases button:hover{background:#443a30}
+.cases button[aria-pressed=true]{background:#ffc363;color:#191714}
+.told{margin-top:14px;min-height:78px;color:#e6dfd4}
+.told b{display:block;color:#ffc363;font-weight:600}
+#simBar{display:none}
+
+/* O aplicativo */
+.ph{--bg:#000;--text:#fff;--gold:#ffcf70;--mark:#5b4212;--soft:#b9b5ad;--panel:#17171a;--raise:#29292e;--on:#191714;--dim:.42;--z:1;
+  container-type:size;position:relative;overflow:hidden;width:100%;height:100%;background:var(--bg);color:var(--text)}
+.ph[data-light=amber]{--text:#d9b98a;--gold:#d08a35;--mark:#33210a;--soft:#a1865f;--panel:#120d08;--raise:#241a10;--dim:.5}
+.ph[data-light=day]{--bg:#fffdf8;--text:#000;--gold:#7a3500;--mark:#ffd66b;--soft:#554d42;--panel:#f3ecdf;--raise:#e4d9c6;--on:#fffaf0;--dim:.5}
+.app{height:100%;display:grid;grid-template:44px minmax(0,1fr) 84px/minmax(0,1fr)}
+.strip{display:flex;align-items:center;gap:10px;padding:0 18px;width:100%;height:44px;font-size:14px;color:var(--soft);text-align:left}
+.strip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none;max-width:45%}
+.bars{flex:1;display:flex;gap:4px}
+.bars i{height:4px;border-radius:2px;background:var(--raise)}
+.bars i.done{background:color-mix(in srgb,var(--gold) 45%,var(--bg))}
+.bars i.here{background:var(--gold)}
+.lyrics{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;font-size:calc(7.3cqmin*var(--z));font-weight:600;line-height:1.14;letter-spacing:-.018em;padding:0 10px;
+  mask-image:linear-gradient(#0000,#000 7%,#000 90%,#0000)}
+.lyrics::-webkit-scrollbar{display:none}
+.lyrics::before,.lyrics::after{content:'';display:block;height:26cqh}
+.lyrics::after{height:62cqh}
+.sec{margin:.9em 8px .3em;font-size:max(14px,.52em);color:var(--soft);letter-spacing:0}
+.ln{display:block;width:100%;text-align:left;font-weight:inherit;letter-spacing:inherit;line-height:inherit;padding:.16em 8px .24em;border-radius:.3em;margin-bottom:.1em;transition:background .3s}
+.w,.w span{display:inline-block;vertical-align:bottom}
+.w{white-space:pre}
+.w span::before{content:attr(data-c);display:block;height:1.12em;padding-right:.22em;color:var(--gold);font-size:.8em;font-weight:700}
+.ln.past{opacity:var(--dim)}
+.ln.now{background:var(--mark);box-shadow:inset .2em 0 var(--gold)}
+.hold .ln.now{background:none;box-shadow:none;outline:2px dashed var(--gold);outline-offset:-2px}
+.play{margin:.2em 8px;color:var(--gold);font-weight:700}
+.after{margin:1.4em 8px 0;min-height:64px;width:calc(100% - 16px);padding:10px 18px;border-radius:16px;background:var(--raise);font-size:18px;letter-spacing:0;text-align:left}
+.after small{display:block;color:var(--soft);font-size:14px;font-weight:500}
+
+.bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 14px 8px;gap:8px}
+.bar>button{height:60px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;color:var(--soft);transition:opacity .5s}
+.bar .mic{flex-direction:row;gap:10px;min-width:158px;padding:0 20px;border-radius:30px;font-size:16px;font-weight:700;background:var(--raise);color:var(--text)}
+.mic i{width:10px;height:10px;border-radius:50%;background:var(--soft)}
+.mic[aria-pressed=true]{background:#492529;color:#ffd0d0;box-shadow:inset 0 0 0 1px #a64e55}
+.mic[aria-pressed=true] i{background:#ff7a6b;animation:beat 1.6s ease-in-out infinite}
+.hold .mic[aria-pressed=true]{background:none;color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
+.hold .mic i{background:var(--gold)!important}
+[data-light=day] .mic[aria-pressed=true]{background:#ffdedb;color:#8f1420}
+[data-light=day] .hold .mic[aria-pressed=true]{background:none;color:var(--gold)}
+@keyframes beat{50%{opacity:.25}}
+.calm .bar>button:not(.mic){opacity:.5}
+.bar .back{background:var(--gold);color:var(--on)!important;opacity:1!important;font-weight:700;font-size:14px}
+.toast{position:absolute;left:18px;right:18px;top:52px;padding:12px 16px;border-radius:14px;background:var(--text);color:var(--bg);font-size:15px;text-align:center}
+
+/* Painéis de baixo */
+.shade{position:absolute;inset:0;background:#000a}
+.sheet{position:absolute;inset:auto 0 0;max-height:88%;overflow-y:auto;background:var(--panel);border-radius:26px 26px 0 0;padding:20px 18px 24px}
+.sheet header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.sheet h2{font-size:22px;letter-spacing:-.02em}
+.sheet header button{width:44px;height:44px;border-radius:22px;background:var(--raise);display:grid;place-items:center}
+.sheet input{width:100%;height:52px;border-radius:14px;border:1px solid var(--soft);background:var(--bg);padding:0 16px;margin-bottom:8px}
+.row{display:flex;width:100%;min-height:60px;align-items:center;gap:12px;padding:8px 6px;text-align:left;border-bottom:1px solid var(--raise);font-size:17px;font-weight:600}
+.row small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
+.row em{margin-left:auto;font-style:normal;color:var(--gold);white-space:nowrap}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;border-bottom:1px solid var(--raise);font-size:16px;flex-wrap:wrap;padding:8px 0}
+.set>div{display:flex;gap:6px;align-items:center}
+.set b{min-width:52px;text-align:center}
+.set button{min-width:48px;height:48px;padding:0 14px;border-radius:14px;background:var(--raise);font-weight:600}
+.set button[aria-pressed=true]{background:var(--gold);color:var(--on)}
+.more{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.more button{min-height:76px;border-radius:16px;background:var(--raise);font-size:13px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+
+/* Deitado: a barra vai para o lado do polegar e a letra ganha a altura toda */
+@container (orientation:landscape){
+  .app{grid-template:34px minmax(0,1fr)/minmax(0,1fr) 92px}
+  .strip{height:34px}
+  .lyrics{font-size:calc(7.8cqmin*var(--z));line-height:1.08;padding-left:18px}
+  .ln{padding-block:.06em .14em;margin-bottom:.04em}
+  .sec{margin:.35em 8px .1em}
+  .lyrics::before{height:20cqh}
+  .bar{grid-column:2;grid-row:1/span 2;grid-template:1fr auto 1fr/1fr;padding:8px 8px 8px 0}
+  .bar>button{height:100%;min-height:56px}
+  .bar .mic{flex-direction:column;min-width:0;padding:14px 4px;border-radius:22px;font-size:13px;gap:6px;line-height:1.15;order:-1;grid-row:2}
+  .bar .find{grid-row:1}
+  .bar .tune{grid-row:3}
+  .toast{right:110px;top:40px}
+  .sheet{inset:0 0 0 auto;width:min(66%,460px);max-height:none;border-radius:26px 0 0 26px}
+}
+
+/* No telefone de verdade, o mockup ocupa a tela */
+@media(max-width:599px),(max-height:499px){
+  body{background:#000;overflow:hidden}
+  #page{height:100dvh;min-height:0;max-width:none;padding:0;gap:0;grid-template:auto minmax(0,1fr)/minmax(0,1fr);align-content:stretch}
+  #head,#wide,#sim h2{display:none}
+  #tall{grid-area:2/1;height:auto;aspect-ratio:auto;padding:0;border-radius:0;box-shadow:none}
+  #tall .ph{border-radius:0}
+  #simBar{display:flex;align-items:center;gap:10px;min-height:44px;width:100%;padding:4px 16px;background:#332c25;font-size:14px;line-height:1.25;text-align:left}
+  #simBar span{flex:1;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  #simBar b{flex:none;color:#ffc363}
+  #sim{grid-area:1/1;max-width:none;position:relative;z-index:5}
+  #sim .drop{display:none;position:absolute;top:100%;left:0;right:0;padding:16px;background:#332c25;box-shadow:0 20px 40px #000c;max-height:calc(100dvh - 60px);overflow:auto}
+  #sim.open .drop{display:block}
+  .cases button{background:#4b4137}
+}
+@media(min-width:600px) and (max-width:899px) and (min-height:500px){
+  #page{grid-template-columns:minmax(0,1fr);justify-items:center;padding:24px 16px}
+  #head,#wide,#sim{grid-column:1}
+  #tall{grid-row:auto;height:760px}
+  #head{order:-2;justify-self:start}#sim{order:-1;justify-self:start}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="page">
+  <div id="head">
+    <h1>Cifras Note no celular</h1>
+    <p>A letra desce com a voz, em pé ou deitado. Toque num verso para ir até ele, arraste para ler adiante e escolha abaixo o que acontece na roda. Voz simulada e músicas inventadas.</p>
+  </div>
+  <div class="frame" id="tall"><div class="ph"></div></div>
+  <div class="frame" id="wide"><div class="ph"></div></div>
+  <section id="sim" aria-label="Simulação da roda">
+    <button id="simBar" aria-expanded="false"><span></span><b>Trocar</b></button>
+    <div class="drop"><h2>O que acontece na roda</h2><div class="cases"></div><p class="told" role="status"></p></div>
+  </section>
+</div>
+<script>
+{
+const SONGS=[
+  {name:'Varanda Acesa',by:'Música de exemplo',key:'G',lang:'Português',parts:[
+    ['Introdução','G  D  Em  C'],
+    ['Verso 1',['[G]Deixei a varanda a[D]cesa','Pra [Em]noite saber che[C]gar','[G]Tem pão e café na [D]mesa','E [Em]rede pra descan[C]sar']],
+    ['Refrão',['[C]Canta que a rua res[D]ponde','[G]Bate na palma da [Em]mão','[C]Ninguém pergunta de [D]onde','Vem [G]vindo esse violão']],
+    ['Verso 2',['[G]O vento trouxe a vi[D]zinha','[Em]Com um pandeiro e um sor[C]riso','[G]Quem veio só de pas[D]sinho','[Em]Ficou até sem a[C]viso']],
+    ['Refrão',['[C]Canta que a rua res[D]ponde','[G]Bate na palma da [Em]mão','[C]Ninguém pergunta de [D]onde','Vem [G]vindo esse violão']],
+    ['Final',['[C]Deixei a va[D]randa a[G]cesa']]]},
+  {name:'Porch Light Waltz',by:'Música de exemplo em inglês',key:'D',lang:'Inglês',parts:[
+    ['Verso 1',['[D]I left a light by the [A]window','[Bm]So you could find your way [G]home','[D]The kettle sings when the [A]wind blows',"[Bm]And I don't sing it a[G]lone"]],
+    ['Refrão',['[G]Oh, roll the evening [A]slowly','[D]Roll it over the [Bm]hill','[G]If all the streetlights [A]know me',"[D]They know I'm waiting still"]],
+    ['Verso 2',['[D]We traded songs for the [A]morning','[Bm]And kept the change in a [G]jar','[D]You never gave me a [A]warning','[Bm]You only tuned the gui[G]tar']]]}
+]
+for(const s of SONGS){let n=0;s.lines=[];s.parts=s.parts.map(([title,body])=>{
+  const at=n;if(Array.isArray(body)){s.lines.push(...body);n+=body.length}
+  return {title,body,at,end:n}})}
+
+// Cada passo: espera, o que o microfone ouviu, estado, verso e explicação.
+const CASES=[
+  {name:'Tudo certo',song:0,from:0,steps:[0,1,2,3,4,5,6,7].map(i=>({w:2100,to:i,say:'A voz confirmou o verso e a letra subiu devagar.'}))},
+  {name:'Batucada',song:0,from:3,steps:[{w:1800,to:4,say:'Seguindo normalmente.'},
+    {w:1800,hold:1,heard:'(pandeiro, risada)',say:'Nada reconhecido. A tela fica parada, o verso vira contorno e o resto segue aceso para ler adiante.'},
+    {w:4200,to:6,heard:'pergunta de onde',say:'Meia frase bastou. A letra sobe de uma vez até o verso certo.'},{w:2200,to:7,say:'Seguindo normalmente.'}]},
+  {name:'Perdeu frases',song:0,from:0,steps:[{w:1800,to:1,say:'Seguindo normalmente.'},
+    {w:1800,hold:1,heard:'(barulho)',say:'Quatro versos passaram sem o microfone entender.'},
+    {w:4000,to:6,undo:1,heard:'ninguém pergunta de onde',say:'Achou a roda cinco versos adiante. Se errou, o botão Voltar desfaz com um toque.'},{w:4200,to:7,say:'O verso seguinte confirmou o salto.'}]},
+  {name:'Refrão fora de hora',song:0,from:7,steps:[{w:1800,to:8,say:'Seguindo normalmente.'},
+    {w:2000,hold:1,heard:'ninguém pergunta de onde',say:'Alguém puxou o refrão que só vem depois. Um salto longo espera a próxima frase confirmar.'},
+    {w:3600,to:9,heard:'com um pandeiro e um sorriso',say:'A roda continuou no verso. A tela nem saiu do lugar.'},{w:2200,to:10,say:'Seguindo normalmente.'}]},
+  {name:'Salto errado',song:0,from:3,steps:[{w:1800,to:4,say:'Seguindo normalmente.'},
+    {w:2200,to:12,undo:1,heard:'canta que a rua responde',say:'Confundiu os dois refrões e foi para o segundo. Toque em Voltar, ou espere ele perceber.'},
+    {w:6500,to:5,heard:'bate na palma, ninguém pergunta',say:'As frases seguintes só combinavam com o primeiro refrão. Voltou sozinho.'},{w:2200,to:6,say:'Seguindo normalmente.'}]},
+  {name:'Inglês com sotaque',song:1,from:0,steps:[{w:1800,to:0,heard:'ai léfte a laite bai de uindou',say:'Escrito não combina, mas o som combina com o verso.'},
+    {w:2400,to:1,heard:'sou iu cudi faindi ior uei',say:'Compara pelo som outra vez.'},
+    {w:2400,hold:1,heard:'de… cou… uim',say:'Enrolou demais. Espera, sem chutar.'},
+    {w:3600,to:4,undo:1,heard:'ou rou de ivinin islouli',say:'Reencontrou no refrão, que costuma ser cantado com mais clareza.'},{w:2600,to:5,heard:'rouli ouver de riu',say:'Seguindo normalmente.'}]}
+]
+const I={find:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/>',tune:'<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.500" cy="17" r="2.500"/>',
+  mic:'<path d="M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v3"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',back:'<path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10"/>',
+  keys:'<path d="M4 5h16v14H4zM9.300 5v14M14.700 5v14"/>',fork:'<path d="M8 3v7a4 4 0 0 0 8 0V3M12 14v7"/>',rec:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',sets:'<path d="M4 6h16M4 12h16M4 18h9"/>'}
+const icon=n=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+I[n]+'</svg>'
+const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']
+const move=(c,n)=>c.replace(/[A-G]#?/g,k=>NOTES[(NOTES.indexOf(k)+n+120)%12])
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)]
+const calm=matchMedia('(prefers-reduced-motion:reduce)')
+const st={song:0,at:0,hold:false,mic:true,undo:null,tone:0,z:1,light:'dark',ear:'Automática',which:0,say:'',heard:''}
+let timers=[]
+const apps=$$('.ph').map(make)
+const draw=(o={})=>apps.forEach(a=>a(o))
+
+function line(raw,i){
+  // A quebra de linha acontece entre palavras, com o acorde preso à sílaba.
+  const words=raw.split(' ').map((word,n,all)=>{
+    const bits=word.split(/\[([^\]]+)\]/),out=[]
+    if(bits[0]||bits.length===1)out.push(['',bits[0]])
+    for(let k=1;k<bits.length;k+=2)out.push([bits[k],bits[k+1]])
+    if(n<all.length-1)out.at(-1)[1]+=' '
+    return '<span class="w">'+out.map(([c,t])=>'<span data-c="'+(c?move(c,st.tone):'\u200b')+'">'+(t||' ')+'</span>').join('')+'</span>'
+  }).join('')
+  return '<button class="ln" data-i="'+i+'">'+words+'</button>'
+}
+function make(ph){
+  ph.innerHTML='<div class="app"><button class="strip" aria-label="Partes da música"><span></span><div class="bars"></div></button><div class="lyrics" tabindex="-1"></div>'+
+    '<nav class="bar" aria-label="Controles"><button class="find">'+icon('find')+'Músicas</button><button class="mic">'+icon('mic')+'<span></span><i></i></button><button class="tune">'+icon('tune')+'Ajustes</button></nav></div>'+
+    '<div class="toast" role="status" hidden></div><div class="panel"></div>'
+  const app=$('.app',ph),box=$('.lyrics',ph),find=$('.find',ph),panel=$('.panel',ph),toast=$('.toast',ph)
+  let shown='',free=false,frame,idle,quiet
+  const rest=()=>{app.classList.remove('calm');clearTimeout(idle);idle=setTimeout(()=>app.classList.add('calm'),4000)}
+  function settle(jump){
+    const el=$('.ln[data-i="'+st.at+'"]',box)
+    if(!el||free)return
+    cancelAnimationFrame(frame)
+    const from=box.scrollTop,to=Math.max(0,el.offsetTop-box.offsetTop-box.clientHeight*.26),t0=performance.now()
+    if(jump||calm.matches||document.hidden){box.scrollTop=to;return}
+    const step=t=>{const k=Math.min(1,(t-t0)/750),e=k<.5?4*k**3:1-((-2*k+2)**3)/2;box.scrollTop=from+(to-from)*e;if(k<1)frame=requestAnimationFrame(step)}
+    frame=requestAnimationFrame(step)
+  }
+  function hint(){
+    const back=free||st.undo!==null
+    find.classList.toggle('back',back)
+    find.innerHTML=icon(back?'back':'find')+(free?'Ao verso':back?'Voltar':'Músicas')
+  }
+  function say(text){toast.textContent=text;toast.hidden=false;clearTimeout(quiet);quiet=setTimeout(()=>toast.hidden=true,2600)}
+  function sheet(title,html){
+    panel.innerHTML='<div class="shade"></div><div class="sheet" role="dialog" aria-label="'+title+'"><header><h2>'+title+'</h2><button data-do="close" aria-label="Fechar">'+icon('x')+'</button></header>'+html+'</div>'
+  }
+  const pick=(name,list,now)=>'<div>'+list.map(([v,t])=>'<button data-set="'+name+'" data-v="'+v+'" aria-pressed="'+(String(v)===String(now))+'">'+t+'</button>').join('')+'</div>'
+  const tuning=()=>sheet('Ajustes',
+    '<div class="set">Tamanho da letra<div><button data-do="less" aria-label="Diminuir letra">A−</button><b>'+Math.round(st.z*100)+'%</b><button data-do="more" aria-label="Aumentar letra">A+</button></div></div>'+
+    '<div class="set">Luz da tela'+pick('light',[['dark','Escuro'],['amber','Âmbar'],['day','Claro']],st.light)+'</div>'+
+    '<div class="set">Tom<div><button data-do="flat" aria-label="Meio tom abaixo">−</button><b>'+move(SONGS[st.song].key,st.tone)+'</b><button data-do="sharp" aria-label="Meio tom acima">+</button></div></div>'+
+    '<div class="set">Idioma da escuta'+pick('ear',[['Automática','Automática'],['Português','PT'],['Inglês','EN']],st.ear)+'</div>'+
+    '<div class="more">'+[['keys','Piano'],['fork','Afinador'],['rec','Gravar'],['sets','Versão']].map(([i,t])=>'<button data-tool="'+t+'">'+icon(i)+t+'</button>').join('')+'</div>')
+  const library=()=>{sheet('Músicas','<input type="search" placeholder="Buscar música ou artista" aria-label="Buscar música ou artista"><div class="list"></div>')
+    const list=$('.list',panel),fill=q=>{const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+      list.innerHTML=SONGS.map((s,i)=>plain(s.name+s.by).includes(plain(q))?'<button class="row" data-song="'+i+'"><span>'+s.name+'<small>'+s.by+'</small></span><em>'+(i===st.song?'Tocando':'Tom '+s.key)+'</em></button>':'').join('')||'<p style="padding:20px 6px">Nenhuma música com esse nome.</p>'}
+    fill('');$('input',panel).oninput=e=>fill(e.target.value)}
+  const parts=()=>sheet('Partes da música',SONGS[st.song].parts.filter(p=>p.end>p.at).map(p=>'<button class="row" data-go="'+p.at+'"><span>'+p.title+'<small>'+SONGS[st.song].lines[p.at].replace(/\[[^\]]+\]/g,'')+'</small></span>'+(st.at>=p.at&&st.at<p.end?'<em>Aqui</em>':'')+'</button>').join(''))
+
+  ph.addEventListener('click',e=>{
+    rest()
+    const b=e.target.closest('button'),d=b?.dataset
+    if(e.target.className==='shade'){panel.innerHTML='';return}
+    if(!b)return
+    if(b.classList.contains('find')){
+      if(free){free=false;draw()}
+      else if(st.undo!==null){const back=st.undo;stop();st.at=back;st.say='Salto desfeito com um toque.';st.heard='';draw()}
+      else library()
+    }
+    else if(b.classList.contains('tune'))tuning()
+    else if(b.classList.contains('strip'))parts()
+    else if(b.classList.contains('mic')){st.mic=!st.mic;st.hold=false;stop();st.say=st.mic?'Microfone ligado. Escolha uma situação para simular a roda.':'Microfone desligado. Toque nos versos ou arraste.';st.heard='';draw()}
+    else if(d.i!==undefined||d.go!==undefined){free=false;panel.innerHTML='';stop();st.at=+(d.i??d.go);st.hold=false;st.undo=null;st.say='Você tocou no verso. A voz segue a partir dele.';st.heard='';draw()}
+    else if(d.song!==undefined){free=false;panel.innerHTML='';stop();st.song=+d.song;st.at=0;st.tone=0;st.hold=false;st.undo=null;st.say='Música trocada, com o microfone como estava.';st.heard='';draw({jump:1})}
+    else if(d.set){st[d.set]=d.v;draw({jump:1});tuning()}
+    else if(d.tool)say(d.tool+': abre o que já existe no app.')
+    else if(d.do==='close')panel.innerHTML=''
+    else if(d.do==='less'||d.do==='more'){st.z=Math.min(1.5,Math.max(.7,+(st.z+(d.do==='more'?.1:-.1)).toFixed(1)));draw({jump:1});tuning()}
+    else if(d.do==='flat'||d.do==='sharp'){st.tone+=d.do==='sharp'?1:-1;draw({jump:1});tuning()}
+  })
+  ph.addEventListener('keydown',e=>{if(e.key==='Escape')panel.innerHTML=''})
+  let y=null
+  const loose=()=>{if(!free){free=true;cancelAnimationFrame(frame);hint()}}
+  box.addEventListener('touchstart',e=>y=e.touches[0].clientY,{passive:true})
+  box.addEventListener('touchmove',e=>{if(y!==null&&Math.abs(e.touches[0].clientY-y)>14)loose()},{passive:true})
+  box.addEventListener('wheel',loose,{passive:true})
+  const size=new ResizeObserver(()=>settle(true));size.observe(box)
+  rest()
+
+  return ({jump,reset}={})=>{
+    if(reset)free=false
+    const s=SONGS[st.song],id=st.song+'/'+st.tone
+    ph.dataset.light=st.light
+    ph.style.setProperty('--z',st.z)
+    if(shown!==id){
+      const next=SONGS[(st.song+1)%SONGS.length]
+      box.innerHTML=s.parts.map(p=>'<div class="sec">'+p.title+'</div>'+(Array.isArray(p.body)?p.body.map((l,i)=>line(l,p.at+i)).join(''):'<div class="play">'+move(p.body,st.tone).replace(/ +/g,'&ensp;')+'</div>')).join('')+
+        '<button class="after" data-song="'+(st.song+1)%SONGS.length+'"><small>A seguir</small>'+next.name+'</button>'
+      shown=id;jump=true
+    }
+    for(const el of $$('.ln',box)){const i=+el.dataset.i;el.classList.toggle('now',i===st.at);el.classList.toggle('past',i<st.at);if(i===st.at)el.setAttribute('aria-current','true');else el.removeAttribute('aria-current')}
+    app.classList.toggle('hold',st.hold&&st.mic)
+    const mic=$('.mic',ph);mic.setAttribute('aria-pressed',st.mic);$('span',mic).textContent=!st.mic?'Ligar voz':st.hold?'Esperando':'Ouvindo'
+    const here=s.parts.find(p=>st.at>=p.at&&st.at<p.end)
+    $('.strip span',ph).textContent=here.title
+    $('.bars',ph).innerHTML=s.parts.map(p=>'<i style="flex:'+Math.max(1,p.end-p.at)+'" class="'+(p===here?'here':p.end<=st.at?'done':'')+'"></i>').join('')
+    hint();settle(jump)
+  }
+}
+
+function stop(){timers.forEach(clearTimeout);timers=[];st.which=-1;st.undo=null;tell()}
+function tell(){
+  $$('.cases button').forEach((b,i)=>b.setAttribute('aria-pressed',i===st.which))
+  $('.told').innerHTML=(st.heard?'<b>Ouviu: '+st.heard+'</b>':'')+st.say
+  $('#simBar span').textContent=(st.which<0?'':CASES[st.which].name+': ')+st.say
+}
+function run(n){
+  timers.forEach(clearTimeout);timers=[]
+  const c=CASES[n];Object.assign(st,{which:n,song:c.song,at:c.from,hold:false,undo:null,mic:true,heard:'',say:'Começando…'})
+  draw({reset:1});tell()
+  let t=0
+  c.steps.forEach((p,k)=>{t+=p.w;timers.push(setTimeout(()=>{
+    st.undo=p.undo?st.at:null
+    st.hold=!!p.hold;if(p.to!==undefined)st.at=p.to
+    st.heard=p.heard||(p.to!==undefined?SONGS[st.song].lines[p.to].replace(/\[[^\]]+\]/g,'').toLowerCase():'')
+    st.say=p.say;draw();tell()
+  },t))})
+}
+$('.cases').innerHTML=CASES.map((c,i)=>'<button data-case="'+i+'">'+c.name+'</button>').join('')
+$('.cases').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#sim').classList.remove('open');$('#simBar').setAttribute('aria-expanded',false);run(+b.dataset.case)}
+$('#simBar').onclick=()=>$('#simBar').setAttribute('aria-expanded',$('#sim').classList.toggle('open'))
+document.addEventListener('click',()=>tell())
+run(0)
+}
+</script>
+</body>
+</html>

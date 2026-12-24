@@ -11,6 +11,7 @@ import {playable,withoutTabs} from './parser.js'
 import {inspectSong,compareVersions} from './quality.js'
 import {createVoice} from './voice.js'
 import {createRecorder} from './gravador.js'
+import {setupPhone,isPhone} from './celular.js'
 import {paginate,scroll,progression} from './layout.js'
 
 const $ = selector => document.querySelector(selector)
@@ -28,6 +29,8 @@ const icons = {
   history:'M4 20h16M7 16v-5m5 5V5m5 11V9',
   far:'M3 19 9 5m12 14L15 5M12 5v2m0 4v2m0 4v2',
   keys:'M4 5h16v14H4zM9.3 5v8m5.4-8v8M9.3 13v6m5.4-6v6',
+  tune:'M4 7h9m5 0h2M4 17h2m5 0h9M18 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M11 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+  undo:'M9 7l-5 5 5 5M4 12h11a5 5 0 0 1 0 10',rec:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   tuner:'M4 18a8 8 0 0 1 16 0M12 18l4-8M12 5v2',
 }
 const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`
@@ -93,6 +96,7 @@ const plays=setupHistory({songs,toast})
 const practice=rehearsal({getSong:()=>song,navigate,toast,repeat:i=>{isolated=i;layout()}})
 function upcoming(){
   const next=browse.peek()
+  handheld.next(next)
   const btn=$('#upcoming')
   const last=pages.length && page===pages.length-1 && isolated===null
   const inFooter=last && !footer.hidden && !footer.classList.contains('carry')
@@ -135,10 +139,13 @@ let distance=false,top=0
 const room=()=>Math.max(0,main.firstChild.offsetHeight-main.clientHeight)
 function glide(el,smooth,seen=true){
   if(!distance || !el)return
-  top=Math.max(0,Math.min(room(),el.offsetTop-main.clientHeight/4))
-  const col=main.firstChild
-  col.classList.toggle('gliding',smooth && !calm())
-  col.style.transform='translateY('+-top+'px)'
+  // No celular, quem arrastou para ler adiante não é puxado de volta a cada verso.
+  if(!smooth || !handheld.reading()){
+    top=Math.max(0,Math.min(room(),el.offsetTop-main.clientHeight/4))
+    const col=main.firstChild
+    col.classList.toggle('gliding',smooth && !calm())
+    col.style.transform='translateY('+-top+'px)'
+  }
   if(seen && isolated===null)plays.view(trail.indexOf(el),trail.length)
 }
 // Sem voz, o toque no verso põe o marcador nele. Outro toque no mesmo verso
@@ -214,18 +221,24 @@ const main=$('main'), footer=$('footer')
 main.addEventListener('wheel',e=>{
   if(!distance || e.ctrlKey)return
   e.preventDefault()
-  const step=e.deltaMode===1?e.deltaY*32:e.deltaMode===2?e.deltaY*main.clientHeight:e.deltaY
+  roll(e.deltaMode===1?e.deltaY*32:e.deltaMode===2?e.deltaY*main.clientHeight:e.deltaY)
+},{passive:false})
+// Devolve se a letra andou, para o embalo do dedo parar nas pontas.
+function roll(step){
+  const col=main.firstChild,before=top
+  // Um toque no meio da subida segura a letra onde ela está.
+  if(col.classList.contains('gliding'))top=-new DOMMatrix(getComputedStyle(col).transform).m42
   top=Math.max(0,Math.min(room(),top+step))
-  const col=main.firstChild
   col.classList.remove('gliding')
   col.style.transform='translateY('+-top+'px)'
-},{passive:false})
+  return top!==before
+}
 const fontKey=()=> 'cifras:font:'+(song.id || song.slug)
 let motions=[]
 let sliding=false, listening=false, lastBack=-Infinity
-const recorder=createRecorder({rail:$('#rail'),toast,begin:()=>voice.begin(),
+const recorder=createRecorder({rail:$('#rail'),toast,begin:()=>voice.begin(),quiet:isPhone,
   about:()=>({artista:song.artist || '',musica:song.name,versao:song.variant,tom:song.key || '',forma:song.shape || '',capo:song.capo || 0,
-    slug:song.slug || '',modo:distance?'distância':'colunas'})})
+    slug:song.slug || '',modo:isPhone()?'celular':distance?'distância':'colunas'})})
 const voice=createVoice({
   toast,log:recorder.log,recording:recorder.active,jump(i){
     const back=i<page
@@ -234,11 +247,13 @@ const voice=createVoice({
     slide(back?-1:1)
     requestAnimationFrame(()=>arrive(main.querySelector('.singing')))
   },
-  onLine(el){if(marker)point();track(el);mark(el);glide(el,true)},
+  onLine(el,manual){if(marker)point();handheld.line(el,manual,trail);track(el);mark(el);glide(el,true)},
   // De longe, a letra já sobe com o palpite. Ele não conta como verso tocado.
-  onGuess(el){glide(el,true,false)},
+  onGuess(el){handheld.beat();glide(el,true,false)},
+  language:()=>read('cifras:listen:'+songId(base),'pt-BR'),
   onActive(active){
     listening=active
+    handheld.listening(active)
     if(!active && !marker)mark()
     const mic=$('#stageVoice')
     mic.ariaPressed=String(active)
@@ -258,6 +273,32 @@ const voice=createVoice({
   },
   clearCarry(){
     if(footer.classList.contains('carry'))show()
+  }
+})
+// No celular, o modo Distância é a tela inteira do app, com controles próprios.
+const handheld=setupPhone({main,icon,toast,roll,wake,
+  playing:()=>listening,
+  now:()=>trail.find(el=>el.dataset.anchor===position),
+  home:()=>glide(trail.find(el=>el.dataset.anchor===position),true),
+  go(el){
+    if(voice.seek(el))return
+    point(el);track(el);glide(el,true)
+  },
+  next:()=>browse.next(),
+  info:()=>({name:song.name,artist:song.artist || '',key:song.key || '—',
+    capo:song.capo?'Capo na '+song.capo+'ª casa · forma '+song.shape:song.tuningOffset?'Forma '+song.shape:''}),
+  tune:by=>guitar.move(by),
+  size:by=>by?resizeFont(by):read('cifras:phoneZoom',1),
+  language(value){
+    const key='listen:'+songId(base)
+    if(!value)return read('cifras:'+key,'pt-BR')
+    write(key,value)
+    if(listening){voice.stop();$('#voice').click()}
+  },
+  change(){
+    far(isPhone())
+    if(!isPhone() && document.body.classList.contains('stage'))stage(false)
+    else layout()
   }
 })
 // Mostra o trecho seguinte com o verso atual ainda na tela. Com janelas
@@ -436,9 +477,15 @@ function middle(){
   }
   col.style.paddingInline=''
 }
+// Um pouco mais de vinte letras por linha em pé. Deitado, cabem mais versos.
+function phoneSize(){
+  const side=Math.min(innerWidth,innerHeight)
+  return side*(innerWidth>innerHeight?.078:.073)*read('cifras:phoneZoom',1)
+}
 function layout(){
-  const [min,max]=distance?[28,88]:[16,44]
-  const size=Math.min(max,Math.max(min,distance?farSize():defaultSize()+zoom))
+  const phone=isPhone()
+  const [min,max]=phone?[16,72]:distance?[28,88]:[16,44]
+  const size=Math.min(max,Math.max(min,phone?phoneSize():distance?farSize():defaultSize()+zoom))
   $('#less').disabled=size===min
   $('#more').disabled=size===max
   document.body.style.setProperty('--size',size+'px')
@@ -447,9 +494,10 @@ function layout(){
   if(distance)pages[0].flow=()=>main.querySelector('[data-anchor="'+position+'"]')
   trail=[...new Set(pages.flatMap(p=>p.columns))].flatMap(c=>[...c.querySelectorAll('[data-anchor]')])
   page=pageFor(position)
+  if(phone)handheld.dress(pages[0].columns[0],browse.peek())
   show()
   if(distance){
-    middle()
+    if(!phone)middle()
     glide(main.querySelector('[data-anchor="'+position+'"]'),false)
   }
   if(marker)point(trail.find(el=>el.dataset.anchor===marker))
@@ -541,6 +589,7 @@ function move(by){
 $('#back').onclick=()=>move(-1)
 $('#next').onclick=$('#preview').onclick=e=>{if(!e.target.closest('[data-chord]'))move(1)}
 main.onclick=e=>{
+  handheld.release()
   if(e.target.closest('[data-chord]') || e.defaultPrevented)return
   const line=e.target.closest('.line')
   // Com o piano aberto, o toque no verso toca a melodia dele.
@@ -562,7 +611,8 @@ main.onclick=e=>{
     glide(line,true)
     return
   }
-  move(e.clientX<innerWidth/2?-1:1)
+  // No celular, um esbarrão fora da letra não muda a posição.
+  if(!isPhone())move(e.clientX<innerWidth/2?-1:1)
 }
 onkeydown=e=>{
   if($('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey) return
@@ -587,6 +637,11 @@ onkeydown=e=>{
 }
 function resizeFont(step){
   document.activeElement.blur()
+  if(isPhone()){
+    write('phoneZoom',Math.round(Math.max(.7,Math.min(1.6,read('cifras:phoneZoom',1)+Math.sign(step)*.1))*10)/10)
+    layout()
+    return
+  }
   if(distance){
     write('distanceSize',Math.max(28,Math.min(88,farSize()+step*2)))
     layout()
@@ -601,8 +656,10 @@ $('#more').onclick=()=>resizeFont(2)
 const full=$('#full')
 let lock
 async function wake(){
-  if(!navigator.wakeLock || document.hidden || !document.body.classList.contains('stage'))return
-  try{lock=await navigator.wakeLock.request('screen')}catch{toast('O sistema não permitiu manter a tela ligada.')}
+  if(!navigator.wakeLock || document.hidden || !document.body.classList.contains('stage') && !isPhone())return
+  if(lock && !lock.released)return
+  // No celular, o pedido se repete a cada toque: a falha não precisa de aviso.
+  try{lock=await navigator.wakeLock.request('screen')}catch{if(!isPhone())toast('O sistema não permitiu manter a tela ligada.')}
 }
 function stage(active){
   if(!active)far(false)
@@ -626,6 +683,7 @@ full.onclick=async()=>{
   try{await document.documentElement.requestFullscreen()}catch{}
 }
 function far(active){
+  active=active || isPhone()
   marker=null
   distance=active
   document.body.classList.toggle('distance',active)
@@ -646,12 +704,12 @@ $('#stageVoice').onclick=()=>{
   $('#voice').click()
 }
 $('#reveal').onclick=()=>{document.body.classList.toggle('compact');layout()}
-document.onfullscreenchange=()=>{if(!document.fullscreenElement)stage(false)}
+document.onfullscreenchange=()=>{if(!document.fullscreenElement && !isPhone())stage(false)}
 document.addEventListener('visibilitychange',wake)
 let touch
 main.addEventListener('touchstart',e=>touch=e.touches.length===1?e.touches[0]:null,{passive:true})
 main.addEventListener('touchend',e=>{
-  if(!touch || e.target.closest('[data-chord]'))return
+  if(isPhone() || !touch || e.target.closest('[data-chord]'))return
   const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY
   if(Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)*2){
     e.preventDefault()
@@ -781,6 +839,7 @@ onresize=()=>{
   frame=requestAnimationFrame(layout)
 }
 if(read('cifras:version:'+songId(loaded),'').startsWith('simplificada'))await loadExtras(loaded)
+if(isPhone())far(true)
 select(session.id===songId(base)?session.position:null)
 const storage=setupStorage(toast)
 if(!loaded.variants.some(v=>v.variant.startsWith('simplificada')))await loadExtras(loaded)
