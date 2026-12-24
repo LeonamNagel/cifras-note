@@ -752,7 +752,25 @@ export const lote = {
     {"slug":"pink-floyd/nobody-home","name":"Nobody Home","artist":"Pink Floyd","key":"C"},
     {"slug":"pink-floyd/fearless","name":"Fearless","artist":"Pink Floyd","key":"G","specialTuning":"D  G  D  G  B  D"},
     {"slug":"pink-floyd/pigs-on-the-wing","name":"Pigs On The Wing","artist":"Pink Floyd","key":"G"},
-    {"slug":"pink-floyd/echoes","name":"Echoes","artist":"Pink Floyd","key":"B"}
+    {"slug":"pink-floyd/echoes","name":"Echoes","artist":"Pink Floyd","key":"B"},
+    {"slug":"led-zeppelin/stairway-to-heaven","name":"Stairway To Heaven","artist":"Led Zeppelin","key":"Am"},
+    {"slug":"led-zeppelin/whole-lotta-love","name":"Whole lotta love","artist":"Led Zeppelin","key":"Em"},
+    {"slug":"led-zeppelin/kashmir","name":"Kashmir","artist":"Led Zeppelin","key":"D","specialTuning":"D A D G A D"},
+    {"slug":"led-zeppelin/immigrant-song","name":"Immigrant Song","artist":"Led Zeppelin","key":"E"},
+    {"slug":"led-zeppelin/all-my-love","name":"All My Love","artist":"Led Zeppelin","key":"G"},
+    {"slug":"led-zeppelin/tangerine","name":"Tangerine","artist":"Led Zeppelin","key":"G"},
+    {"slug":"led-zeppelin/dyer-maker","name":"D'Yer Mak'er","artist":"Led Zeppelin","key":"C"},
+    {"slug":"led-zeppelin/thank-you","name":"Thank You","artist":"Led Zeppelin","key":"E"},
+    {"slug":"led-zeppelin/over-the-hills-and-far-away","name":"Over the hills and far away","artist":"Led Zeppelin","key":"G"},
+    {"slug":"led-zeppelin/communication-breakdown","name":"Communication Breakdown","artist":"Led Zeppelin","key":"A"},
+    {"slug":"led-zeppelin/babe-im-gonna-leave-you","name":"Babe I'm Gonna Leave You","artist":"Led Zeppelin","key":"C"},
+    {"slug":"led-zeppelin/going-to-california","name":"Going to California","artist":"Led Zeppelin","key":"D"},
+    {"slug":"led-zeppelin/good-times-bad-times","name":"Good Times, Bad Times","artist":"Led Zeppelin","key":"C"},
+    {"slug":"led-zeppelin/ramble-on","name":"Ramble On","artist":"Led Zeppelin","key":"A","shape":"D","capo":7},
+    {"slug":"led-zeppelin/rock-n-roll","name":"Rock N' Roll","artist":"Led Zeppelin","key":"A"},
+    {"slug":"led-zeppelin/since-ive-been-loving-you","name":"Since I´ve Been Loving You","artist":"Led Zeppelin","key":"A"},
+    {"slug":"led-zeppelin/the-battle-of-evermore","name":"The Battle Of Evermore","artist":"Led Zeppelin","key":"Am"},
+    {"slug":"led-zeppelin/your-time-is-gonna-come","name":"Your Time Is Gonna Come","artist":"Led Zeppelin","key":"G"}
   ],
   "alternatives": {
     "dazaranha/vagabundo-confesso/simplificada": {"key":"C"},
@@ -1133,6 +1151,14 @@ export const lote = {
     "pink-floyd/welcome-to-the-machine/simplificada": {"key":"G"},
     "pink-floyd/echoes/simplificada": {"key":"B"},
     "pink-floyd/learning-to-fly/simplificada--tzgsw": {"key":"G"},
-    "pink-floyd/coming-back-to-life/simplificada--tzgtt": {"key":"C"}
+    "pink-floyd/coming-back-to-life/simplificada--tzgtt": {"key":"C"},
+    "led-zeppelin/stairway-to-heaven/simplificada": {"key":"Am"},
+    "led-zeppelin/whole-lotta-love/simplificada": {"key":"Em"},
+    "led-zeppelin/immigrant-song/simplificada": {"key":"D"},
+    "led-zeppelin/over-the-hills-and-far-away/simplificada": {"key":"G"},
+    "led-zeppelin/all-my-love/simplificada--zwpwtt": {"key":"C"},
+    "led-zeppelin/tangerine/simplificada--tkwtt": {"key":"C"},
+    "led-zeppelin/thank-you/simplificada--zjwhph": {"key":"D"},
+    "led-zeppelin/going-to-california/simplificada--hkjsg": {"key":"D"}
   }
 }
