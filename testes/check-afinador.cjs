@@ -56,7 +56,8 @@ const url=process.env.CIFRAS_URL || 'http://127.0.0.1:4184/'
     await expect('high','A','Alta')
     await p.evaluate(()=>pluck(110.4))
     await expect('high','A','Falta pouco')
-    assert.match(await p.textContent('#tunerDetail'),/\+[67]$/)
+    // A média ainda desce por alguns décimos de segundo antes de parar em +6.
+    await p.waitForFunction(()=>/\+[67]$/.test(document.querySelector('#tunerDetail').textContent))
     await p.evaluate(()=>pluck(110))
     await expect('tuned','A','Afinada')
     if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/afinada.png'})

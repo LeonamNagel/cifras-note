@@ -1,11 +1,13 @@
-// Confere o pianinho no navegador. Precisa do servidor e das melodias locais.
+// Confere o pianinho no navegador. Precisa do servidor local.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
+const {openPage}=require('./inventadas.cjs')
+const url=process.env.CIFRAS_URL || 'http://127.0.0.1:4184/'
 
 ;(async()=>{
   const b=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required']})
   try{
-    const p=await b.newPage({viewport:{width:1440,height:800}})
+    const p=await openPage(b,url,{viewport:{width:1440,height:800}})
     const errors=[]
     p.on('pageerror',e=>errors.push(e.message))
     await p.addInitScript(()=>{
@@ -20,7 +22,7 @@ const assert=require('node:assert/strict')
         return sample.apply(this,a)
       }
     })
-    await p.goto('http://127.0.0.1:4184/')
+    await p.goto(url)
     await p.waitForSelector('body[data-loaded=true]')
     const open=async name=>{
       await p.click('#songs')
