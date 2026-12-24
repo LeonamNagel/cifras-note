@@ -1,0 +1,24 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="referrer" content="strict-origin-when-cross-origin"><title>Teste do tom no YouTube</title>
+<style>body{font:18px system-ui;max-width:760px;margin:32px auto;padding:0 20px;background:#14171c;color:#eee}iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px}.g{display:flex;align-items:center;gap:12px;margin:20px 0}button,input{font:inherit;padding:12px 18px;border:1px solid #556;border-radius:10px;background:#222730;color:inherit}button{cursor:pointer}#x{padding:14px 18px;border-radius:10px;background:#222730;font-weight:700}#x.sim{background:#143d2a}#x.nao{background:#5a1f1f}#t{min-width:7em;text-align:center;font-weight:700;color:#ffd166}input{flex:1;min-width:0}</style>
+<h1>Teste do tom no YouTube</h1>
+<p id="x" role="status">Procurando a extensão…</p>
+<iframe id="v" allow="autoplay; encrypted-media; fullscreen" title="Vídeo do YouTube"></iframe>
+<div class="g"><button id="menos" aria-label="Baixar meio tom">−</button><span id="t">Tom original</span><button id="mais" aria-label="Subir meio tom">+</button><button id="zero">Tom original</button></div>
+<p id="s" role="status">Aperte tocar no vídeo e depois mude o tom.</p>
+<form class="g"><input id="l" aria-label="Link do YouTube" placeholder="Cole outro link do YouTube"><button>Abrir</button></form>
+<script>
+const $=x=>document.getElementById(x),YT='https://www.youtube.com';let n=0,espera
+const abre=id=>$('v').src=`${YT}/embed/${id}`
+let achou=false
+const estado=sim=>{achou=sim;$('x').className=sim?'sim':'nao';$('x').textContent=sim?'Extensão ligada. Pode mudar o tom.':'Extensão não encontrada neste navegador. Instale a pasta extensao-tom em chrome://extensions e recarregue esta página.'}
+$('v').onload=()=>{achou=false;let vezes=0;const chama=()=>{if(achou)return;if(vezes++>7)return estado(false);$('v').contentWindow.postMessage({cifrasNote:'mudar-tom',semitons:n},YT);setTimeout(chama,500)};chama()}
+function manda(){$('t').textContent=n?`${n>0?'+':'−'}${Math.abs(n)} semito${Math.abs(n)>1?'ns':'m'}`:'Tom original';$('v').contentWindow.postMessage({cifrasNote:'mudar-tom',semitons:n},YT)
+ clearTimeout(espera);espera=setTimeout(()=>$('s').textContent='A extensão não respondeu. Confira se ela está ligada e recarregue esta página.',6000)}
+$('menos').onclick=()=>{n=Math.max(-12,n-1);manda()};$('mais').onclick=()=>{n=Math.min(12,n+1);manda()};$('zero').onclick=()=>{n=0;manda()}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();const id=$('l').value.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/)?.[1];if(id){n=0;$('t').textContent='Tom original';abre(id)}else $('s').textContent='Não reconheci esse link.'}
+addEventListener('message',e=>{if(e.origin!==YT||e.source!==$('v').contentWindow||e.data?.cifrasNote!=='tom')return;clearTimeout(espera);if(!achou)estado(true)
+ if(e.data.erro)$('s').textContent=/already connected/.test(e.data.erro)?'Outra extensão já está usando o som deste vídeo. Desligue a Transpose, recarregue a página e tente de novo.':/liberado/.test(e.data.erro)?'Aperte tocar no vídeo, que o tom entra junto.':'Não deu certo: '+e.data.erro
+ else if('semitons'in e.data)$('s').textContent=e.data.semitons?'A extensão está mudando o tom.':'Som original do vídeo.'
+ if(e.data.falhas)console.log('falhas no som',e.data.falhas)})
+abre('Us-TVg40ExM')
+</script></html>

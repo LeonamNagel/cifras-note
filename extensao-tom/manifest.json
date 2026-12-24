@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Cifras Note: tom do vídeo",
+  "version": "0.1.0",
+  "description": "Muda o tom do vídeo do YouTube aberto dentro do Cifras Note.",
+  "minimum_chrome_version": "120",
+  "content_scripts": [{
+    "matches": ["https://www.youtube.com/embed/*", "https://www.youtube-nocookie.com/embed/*"],
+    "js": ["video.js"],
+    "all_frames": true
+  }],
+  "web_accessible_resources": [{
+    "matches": ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/*"],
+    "resources": ["som.js", "rubberband.wasm"]
+  }]
+}

@@ -1,5 +1,6 @@
 import {imported,packUrl} from './catalog.js'
 import {validPlays} from './tocadas.js'
+import {validVideo} from './videos.js'
 import {createSync,local} from './nuvem.js'
 const $=s=>document.querySelector(s)
 const validId=id=>typeof id==='string' && /^[\w/-]+$/.test(id)
@@ -16,6 +17,7 @@ function valid(name,v){
   if(name==='session')return record(v)&&validId(v.id)&&/^\d+-\d+(?:-\d+)?$/.test(v.position)
   if(name==='distanceSize')return Number.isFinite(v)
   if(name.startsWith('piano:'))return Number.isInteger(v)
+  if(name.startsWith('video:'))return validVideo(v)
   if(name==='pianoMode')return ['melody','both','harmony'].includes(v)
   if(name==='theme')return ['light','dark'].includes(v)
   if(name.startsWith('font:'))return Number.isFinite(v)

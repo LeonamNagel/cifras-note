@@ -1,0 +1,32 @@
+/* A cifra cede espaço ao vídeo: nada fica coberto. */
+#room{flex:1;min-height:0;display:flex;flex-direction:column}
+#room>main{min-width:0}
+#listen{flex:none;display:flex;flex-direction:column;gap:10px;padding:10px var(--pad) 12px;background:var(--bar);border-top:1px solid var(--edge);overflow-y:auto;max-height:62%}
+#listenVideo:empty{display:none}
+#listenVideo iframe{display:block;width:100%;aspect-ratio:16/9;max-height:34dvh;border:0;border-radius:10px;background:#000}
+.listenRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#listen button{height:36px;font-size:14px;padding:0 12px}
+#listenTone{color:var(--gold);font-weight:650;min-width:84px;text-align:center;white-space:nowrap}
+#listen #listenMore{margin-left:auto;background:none;border-color:transparent}
+#listenMore svg{stroke-width:3.5px}
+#listenMore[hidden]+#listenClose{margin-left:auto}
+#listen #listenClose{font-size:22px;background:none;border:0}
+#listen p{margin:0;font-size:14px;line-height:1.35;color:var(--muted)}
+#listenExtra{display:flex;flex-direction:column;gap:10px}
+#listenAdjust{font-size:14px}
+#listenAdjust span{flex:1 1 100%;color:var(--muted)}
+#listenOffset{min-width:104px;text-align:center;font-size:14px}
+#listenForm{display:flex;gap:6px}
+#listenLink{flex:1;min-width:0;height:36px;padding:0 10px;font:16px system-ui;color:var(--text);background:var(--field);border:1px solid var(--border);border-radius:8px}
+#listen a{font-size:14px}
+#listen #listenError:empty,#listen #listenStatus:empty{display:none}
+#listen #listenError{color:var(--alert)}
+#rail #listenOpen[aria-pressed=true]{color:var(--gold)}
+@media(min-width:900px),(orientation:landscape){
+  #room{flex-direction:row}
+  #listen{width:clamp(250px,27vw,360px);max-height:none;border-top:0;border-left:1px solid var(--edge);padding:14px}
+}
+/* No celular, os botões precisam caber no dedo. */
+[data-phone] #listen{padding:8px 14px 10px}
+[data-phone] #listen button{height:44px;min-width:44px}
+[data-phone] #listenLink{height:44px}

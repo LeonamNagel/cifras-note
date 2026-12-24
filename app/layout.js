@@ -309,9 +309,11 @@ export function scroll(song){
 }
 export function paginate(song,sliding=false,reserveFooter=false){
   const {main,footer}=prepare(song)
-  const maxCols=innerWidth<550?1:innerWidth<1200?2:3
+  // Com o vídeo aberto ao lado, a cifra tem menos largura.
+  const wide=innerWidth-(document.querySelector('#listen:not([hidden])') && innerWidth>=900?Math.min(360,innerWidth*.27):0)
+  const maxCols=wide<550?1:wide<1200?2:3
   const choices=maxCols===3?[2,3]:[maxCols]
-  if(maxCols===2 && innerWidth<900)choices.push(1)
+  if(maxCols===2 && wide<900)choices.push(1)
   let best
   for(const multiple of reserveFooter?[true]:[false,true]){
     footer.hidden=!multiple
