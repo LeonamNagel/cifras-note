@@ -66,9 +66,22 @@ const url='http://127.0.0.1:4184/'
       const inset=await p.evaluate(()=>parseFloat(getComputedStyle(document.querySelector('main .column')).paddingLeft))
       assert.ok(inset>width*.05 && inset<width*.2,'letra afastada da borda '+inset)
 
-      // O microfone liga pelo menu compacto, sem abrir os controles.
-      await p.click('#stageVoice')
+      // O microfone já liga junto com o modo Distância.
       await p.waitForSelector('#stageVoice[aria-pressed=true]')
+      // O trackpad rola a letra e o próximo verso cantado traz a tela de volta.
+      const shift=()=>p.evaluate(()=>new DOMMatrix(getComputedStyle(document.querySelector('main .column')).transform).m42)
+      const resting=await shift()
+      await p.mouse.move(width/2,height/2);await p.mouse.wheel(0,300);await p.waitForTimeout(100)
+      assert.ok(await shift()<resting-200,'trackpad rola a letra')
+      await p.mouse.wheel(0,-300);await p.waitForTimeout(100)
+      // Seta para baixo e para cima pulam blocos inteiros.
+      const block=()=>p.evaluate(()=>document.querySelector('main [data-anchor="'+JSON.parse(sessionStorage.getItem('cifras:session')).position+'"]')?.dataset.section)
+      await p.keyboard.press('ArrowDown');await settled()
+      assert.equal(await block(),'1')
+      await p.keyboard.press('ArrowDown');await settled()
+      assert.equal(await block(),'2')
+      for(let i=0;i<4;i++){await p.keyboard.press('ArrowUp');await settled()}
+      assert.equal(await block(),'0')
       const list=await verses()
       let quarter=0
       for(const [i,text] of list.entries()){
@@ -170,7 +183,7 @@ const url='http://127.0.0.1:4184/'
       await p.fill('#query','Curta');await p.keyboard.press('Enter')
       await p.keyboard.press('d')
       await p.waitForSelector('body.distance')
-      await p.keyboard.press('Shift')
+      await p.waitForSelector('#stageVoice[aria-pressed=true]')
       await p.waitForTimeout(500)
       await sing('vento no mar')
       s=await state()

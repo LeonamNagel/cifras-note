@@ -99,7 +99,7 @@ async function conferirOrigem(nome, song, original=pasta, local=acervo) {
       const address = song && principal(song)
       const correct = !song || (version && version!=='main'
         ? [address+version+'.html',address+version+'/'].includes(url)
-        : url===address)
+        : url===address || !!outras[song.slug] && url===address+outras[song.slug]+'.html')
       const {tuning=0,specialTuning} = afinacaoFonte(afinacao)
       if (song && (!correct || key !== song.key || shape && shape !== song.shape ||
           specialTuning !== (song.specialTuning||undefined) || tuning !== (song.tuning||0) || (capo ? Number.parseInt(capo,10) : 0) !== (song.capo || 0)))
@@ -111,6 +111,8 @@ async function conferirOrigem(nome, song, original=pasta, local=acervo) {
   return resultado
 }
 
+// Músicas cuja versão principal no site é só tablatura. O app usa outra como principal.
+const outras = require('./luau-versoes.json')
 const limite = 3
 const origem = 'https://www.cifraclub.com.br/'
 const principal = musica => origem + musica.slug + '/'
@@ -154,6 +156,15 @@ async function lerBloco(pagina, parser) {
     anterior = texto
   }
   throw new Error('Cifra instável após três leituras')
+}
+
+// O app mostra só letra e acordes. Uma cifra que depende da tablatura passa
+// na validação, mas chega vazia à tela.
+function tocavel(texto, {playable}) {
+  const linhas = playable(texto).flatMap(s => s.lines)
+  const acordes = linhas.filter(l => /\[[A-G]/.test(l)).length
+  const letra = linhas.filter(l => (l.replace(/\[[^\]]+\]/g,'').match(/\p{L}{2,}/gu)?.length || 0) >= 2).length
+  return acordes >= 8 && letra >= 10 && acordes >= letra*.2
 }
 
 function metadados(body) {
@@ -315,7 +326,7 @@ async function main() {
   auditar()
 }
 
-module.exports = {afinacaoFonte,validar,lerBloco,conferirOrigem,metadados,abrir,extrair,guardar,versoes,
+module.exports = {afinacaoFonte,validar,tocavel,lerBloco,conferirOrigem,metadados,abrir,extrair,guardar,versoes,
   baixarVersoes,principal,existente,pasta,acervo,auditar}
 
 if (require.main === module) main().catch(erro => {

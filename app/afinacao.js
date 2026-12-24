@@ -62,8 +62,9 @@ export function detectPitch(input,inputRate){
     if(lag>=shortest && match[lag]>0 && match[lag]>match[lag-1] && match[lag]>=match[lag+1])peaks.push(lag)
   }
   const best=Math.max(0,...peaks.map(i=>match[i]))
-  // Palmas, conversa e violões juntos não têm um período claro.
-  if(best<.88)return null
+  // Palmas, conversa e violões juntos não têm um período claro. O microfone do
+  // notebook suja a corda, então a exigência não pode ser alta demais.
+  if(best<.82)return null
   const summit=i=>{
     const before=match[i-1],after=match[i+1],bend=before-2*match[i]+after
     return i+(bend?(before-after)/(2*bend):0)
@@ -121,14 +122,15 @@ export function createTracker(strings){
     const sorted=[...recent].sort((a,b)=>a-b),cut=Math.floor(sorted.length/4)
     const middle=sorted.slice(cut,sorted.length-cut)
     const cents=middle.reduce((sum,c)=>sum+c,0)/middle.length
-    // Logo após o toque a corda soa aguda e desce. Espere ela assentar.
-    const settled=recent.length>5 && middle.at(-1)-middle[0]<2
+    // Logo após o toque a corda soa aguda e desce. Espere ela assentar, mas
+    // aceite o tremor de alguns centésimos que o microfone do notebook traz.
+    const settled=recent.length>=5 && middle.at(-1)-middle[0]<12
     // Para confirmar, a corda fica um instante no ponto. Depois há uma folga
     // maior, para a palavra "afinada" não piscar.
-    if(Math.abs(cents)>(tuned?5:3)){since=null;tuned=false}
+    if(Math.abs(cents)>(tuned?9:5)){since=null;tuned=false}
     else if(freq && (settled || tuned)){
       since??=now
-      if(now-since>=500)tuned=true
+      if(now-since>=400)tuned=true
     }
     return {index:current,cents,note,tuned,fading:now-heard>400}
   }

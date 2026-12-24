@@ -38,7 +38,7 @@ export function setupTuner({pause,resume}){
     }
     if(!state)say(locked===null?'Toque uma corda de cada vez':'Toque a corda escolhida')
     else if(state.tuned)say('Afinada')
-    else if(Math.abs(state.cents)<=3)say('Quase lá, deixe soar')
+    else if(Math.abs(state.cents)<=5)say('Quase lá, deixe soar')
     else if(Math.abs(state.cents)<=10)say(state.cents<0?'Falta pouco, aperte devagar':'Falta pouco, solte devagar')
     else say(state.cents<0?'Baixa, aperte a corda':'Alta, solte a corda')
   }

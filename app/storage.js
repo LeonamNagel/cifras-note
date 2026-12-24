@@ -23,6 +23,65 @@ function valid(name,v){
   if(name.startsWith('practice:'))return record(v)&&strings(v.notes)&&record(v.hard)&&Array.isArray(v.chords)&&v.chords.every(x=>typeof x==='string')
   return ['anticipate','easyCapo','localVoice','historyOn'].includes(name)&&typeof v==='boolean'
 }
+// Cópia em disco, em dados/ajustes.json, feita pelo servidor local. O navegador
+// pode apagar o que guarda, e abrir por outro endereço começa vazio. Na
+// abertura, o disco completa e atualiza o navegador. Depois, cada mudança vai
+// para o disco. Os testes automáticos não tocam no arquivo de verdade.
+const disk='dados/ajustes.json', changed='disco:alterado'
+const syncing=typeof document!=='undefined' && typeof location!=='undefined' && /^https?:$/.test(location.protocol) && !navigator.webdriver
+let pending=null,ready=false
+function snapshot(){
+  const entries={}
+  for(const k of Object.keys(localStorage))if(k.startsWith('cifras:'))entries[k]=localStorage.getItem(k)
+  return JSON.stringify({format:'cifras-note-disco-1',saved:Date.now(),entries})
+}
+function send(now=false){
+  // Sem ter lido o disco, enviar apagaria o que só existe lá.
+  if(!ready)return
+  clearTimeout(pending)
+  const go=()=>{
+    pending=null
+    const body=snapshot()
+    fetch(disk,{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:body.length<60000}).catch(()=>{})
+  }
+  if(now)go()
+  else pending=setTimeout(go,600)
+}
+async function bring(){
+  try{
+    const response=await fetch(disk,{cache:'no-store',signal:AbortSignal.timeout?.(1500)})
+    if(response.status===404){ready=true;return send()}
+    if(!response.ok)return
+    const data=await response.json()
+    if(data?.format!=='cifras-note-disco-1' || !record(data.entries))return
+    ready=true
+    // O navegador mudou depois da última cópia, por exemplo com o servidor
+    // desligado: ele vence, e do disco só entra o que falta nele.
+    const newer=(Number(localStorage.getItem(changed)) || 0)>(Number(data.saved) || 0)
+    for(const [k,v] of Object.entries(data.entries)){
+      if(!k.startsWith('cifras:') || typeof v!=='string')continue
+      if(!newer || localStorage.getItem(k)===null)localStorage.setItem(k,v)
+    }
+    if(newer)return send()
+    localStorage.setItem(changed,String(data.saved))
+  }catch{}
+}
+if(syncing){
+  await bring()
+  const native=Storage.prototype
+  for(const name of ['setItem','removeItem']){
+    const original=native[name]
+    native[name]=function(key,...rest){
+      original.call(this,key,...rest)
+      if(this===localStorage && String(key).startsWith('cifras:')){
+        original.call(this,changed,String(Date.now()))
+        send()
+      }
+    }
+  }
+  addEventListener('pagehide',()=>{if(pending)send(true)})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden && pending)send(true)})
+}
 export function restore(data,storage){
   if(data?.format!=='cifras-note-1'||!record(data.entries))throw Error('Backup inválido.')
   const entries=Object.entries(data.entries)

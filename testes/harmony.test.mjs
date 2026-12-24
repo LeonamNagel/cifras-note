@@ -88,10 +88,12 @@ const extensions={
   'C7(#5)':[0,4,8,10], 'C7/5+':[0,4,8,10], 'C7M(5+)':[0,4,8,11], 'Cm5+':[0,3,8],
   'C7/13':[0,4,7,9,10], 'C7(9/13)':[0,2,4,7,9,10], 'C7(9-/13-)':[0,1,4,7,8,10], 'C7(4/13)':[0,5,7,9,10],
   'CM7/9':[0,2,4,7,11], 'Cm7M(9)':[0,2,3,7,11], 'Cm7+(9)':[0,2,3,7,11], 'C6(9-)':[0,1,4,7,9], 'C4(6/9)':[0,2,5,7,9], 'C9-':[0,1,4,7],
-  'C5+(9/11)':[0,2,4,5,8], 'Cm6-(11)':[0,3,5,7,8], 'Cm(13-)':[0,3,7,8]
+  'C5+(9/11)':[0,2,4,5,8], 'Cm6-(11)':[0,3,5,7,8], 'Cm(13-)':[0,3,7,8],
+  'C11(13)':[0,4,5,7,9], 'C6(4)':[0,4,5,7,9], 'C6(9/11)':[0,2,4,5,7,9], 'C5+(9)':[0,2,4,8], 'C5(11)':[0,5,7],
+  'C5(7/11)':[0,5,7,10], 'C5-':[0,4,6], 'C5-(9/13)':[0,2,4,6,9]
 }
-// Grafias ambíguas na fonte. O app mostra o nome, sem inventar um desenho.
-const ambiguous=new Set(['Gm7/7','Bm7/4m','D-'])
+// Grafias ambíguas na fonte ou com seis notas, sem forma em todo tom. O app mostra o nome, sem inventar um desenho.
+const ambiguous=new Set(['Gm7/7','Bm7/4m','D-','D#m5','C#m5','Bm5','F7M(2/4+)'])
 test('tensões, suspensões e alterações do luau mantêm seus intervalos',()=>{
   for(const [chord,notes] of Object.entries(extensions)){
     assert.deepEqual(tones(chord).notes,new Set(notes),chord)

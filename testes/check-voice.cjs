@@ -160,7 +160,7 @@ async function anticipate(p){
     const middle=await rows(p,1).evaluateAll(a=>a.map(el=>[el.dataset.anchor,lyric(el)]))
     for(const [i,[id,text]] of middle.entries()){
       await sing(p,text)
-      const early=i>=middle.length-2
+      const early=i>=Math.floor(middle.length/2)
       await expectLine(p,id,early?0:1)
       assert.equal(await number(p),window+(early?1:0))
     }

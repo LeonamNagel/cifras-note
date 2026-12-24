@@ -20,10 +20,58 @@ async function keep(name,file){
   catch{return false}
 }
 
+// O resumo abre o arquivo. Quem analisa sabe qual música, versão e tom
+// estavam na tela, e onde o reconhecimento falhou, sem ler o diário todo.
+const DEAF=6000
+export function summary(entries){
+  const end=entries.at(-1)?.t || 0
+  const songs=[],gaps=[]
+  let current=null,last=null,verse=-1
+  const heard=t=>{
+    if(last!==null && t-last>DEAF)gaps.push({de:seconds(last),ate:seconds(t),verso:verse})
+    last=t
+  }
+  for(const entry of entries){
+    if(entry.tipo==='musica' && entry.chave!==current?.chave){
+      if(current)current.ate=entry.t
+      const {chave,ficha={},versos=[]}=entry
+      songs.push(current={chave,...ficha,versos:versos.length,de:entry.t,ate:end})
+    }
+    if(entry.tipo==='escuta' && last===null)last=entry.t
+    if(entry.tipo==='fala')heard(entry.t)
+    if(entry.tipo==='voz desligada'){heard(entry.t);last=null}
+    if(entry.tipo==='posicao')verse=entry.verso
+  }
+  if(last!==null)heard(end)
+  const count=type=>entries.filter(e=>e.tipo===type).length
+  return {inicio:local(entries[0]?.data),duracao:seconds(end),
+    musicas:songs.map(s=>({...s,de:seconds(s.de),ate:seconds(s.ate)})),
+    toques:count('toque'),escutasNovas:entries.filter(e=>e.tipo==='escuta' && e.motivo).length,
+    semTexto:gaps,palpites:tally(entries)}
+}
+const seconds=ms=>Math.round(ms/100)/10
+// Hora do relógio de quem gravou, e não a de Londres.
+function local(date){
+  const time=new Date(date)
+  return new Date(time-time.getTimezoneOffset()*60000).toISOString().slice(0,19)
+}
+const plain=text=>text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
+// roda-2026-12-20T11-26-07--armandinho--a-ilha.json. Com várias músicas, vale
+// a que ficou mais tempo na tela.
+export function fileName({inicio,musicas}){
+  const length=new Map()
+  for(const song of musicas)length.set(song.chave,(length.get(song.chave) || 0)+song.ate-song.de)
+  const key=[...length].sort((a,b)=>b[1]-a[1])[0]?.[0]
+  const main=musicas.find(song=>song.chave===key)
+  const title=main?[main.artista,main.musica].filter(Boolean).map(plain).filter(Boolean).join('--').slice(0,90):''
+  const others=new Set(musicas.map(song=>[song.artista,song.musica].join())).size-1
+  return 'roda-'+inicio.replaceAll(':','-')+(title?'--'+title:'')+(title && others>0?'--mais-'+others:'')+'.json'
+}
+
 // Se alguém esquecer ligado, a gravação para e salva sozinha.
 export const LIMIT=30*60
 
-export function createRecorder({rail,toast,begin}){
+export function createRecorder({rail,toast,begin,about=()=>({})}){
   let entries=null,origin=0,stream,media,chunks=[],busy=false,clock
   const button=document.createElement('button')
   button.id='record'
@@ -36,7 +84,9 @@ export function createRecorder({rail,toast,begin}){
     button.querySelector('span').textContent=entries?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):''
   }
   function log(tipo,dados={}){
-    if(entries && entries.length<200000)entries.push({t:Math.round(performance.now()-origin),tipo,...dados})
+    if(!entries || entries.length>=200000)return
+    if(tipo==='musica')dados={...dados,ficha:about()}
+    entries.push({t:Math.round(performance.now()-origin),tipo,...dados})
   }
   async function start(){
     chunks=[]
@@ -78,9 +128,10 @@ export function createRecorder({rail,toast,begin}){
     })
     stream?.getTracks().forEach(track=>track.stop())
     const blob=chunks.length?new Blob(chunks,{type:media?.mimeType || 'audio/webm'}):null
-    const data={formato:'cifras-roda-1',entradas:saved,som:blob && await dataUrl(blob)}
+    const digest=summary(saved)
+    const data={formato:'cifras-roda-1',resumo:digest,entradas:saved,som:blob && await dataUrl(blob)}
     const file=new Blob([JSON.stringify(data)],{type:'application/json'})
-    const name='roda-'+saved[0].data.slice(0,19).replaceAll(':','-')+'.json'
+    const name=fileName(digest)
     const stored=await keep(name,file)
     if(!stored){
       const link=document.createElement('a')

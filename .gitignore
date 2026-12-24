@@ -15,3 +15,6 @@ node_modules/
 # Gravações da roda, com a voz das pessoas
 /gravacoes/
 roda-*.json
+
+# Ajustes guardados pelo app (tom, capo, favoritos, músicas importadas)
+/dados/

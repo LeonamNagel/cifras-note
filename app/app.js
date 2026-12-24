@@ -172,6 +172,26 @@ function stride(by){
   track(target)
   glide(target,true)
 }
+// De longe, seta para cima e para baixo pulam um bloco inteiro: estrofe,
+// refrão ou ponte. Subindo várias vezes, chega ao começo da música.
+function leap(by){
+  const blocks=[]
+  for(const el of trail){
+    if(blocks.at(-1)?.[0].dataset.section===el.dataset.section)blocks.at(-1).push(el)
+    else blocks.push([el])
+  }
+  const now=main.querySelector('[data-anchor="'+position+'"]') ||
+    trail.find(el=>el.offsetTop>=top+main.clientHeight/4-1) || trail[0]
+  const at=blocks.findIndex(block=>block.includes(now))
+  const target=blocks[Math.max(0,at+by)]
+  if(!target)return by>0 && stride(1)
+  const line=target.find(el=>el.matches('.line')) || target[0]
+  recorder.log('bloco',{sentido:by,secao:Number(line.dataset.section)})
+  if(listening && voice.seek(line))return
+  if(marker)point(line)
+  track(line)
+  glide(target[0],true)
+}
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 function refollow(){
   mark()
@@ -189,10 +209,23 @@ function track(el){
   }
 }
 const main=$('main'), footer=$('footer')
+// De longe, o trackpad e a roda do mouse também rolam a letra, para conferir
+// algo ou puxar um pouco. O próximo verso cantado traz a tela de volta.
+main.addEventListener('wheel',e=>{
+  if(!distance || e.ctrlKey)return
+  e.preventDefault()
+  const step=e.deltaMode===1?e.deltaY*32:e.deltaMode===2?e.deltaY*main.clientHeight:e.deltaY
+  top=Math.max(0,Math.min(room(),top+step))
+  const col=main.firstChild
+  col.classList.remove('gliding')
+  col.style.transform='translateY('+-top+'px)'
+},{passive:false})
 const fontKey=()=> 'cifras:font:'+(song.id || song.slug)
 let motions=[]
 let sliding=false, listening=false, lastBack=-Infinity
-const recorder=createRecorder({rail:$('#rail'),toast,begin:()=>voice.begin()})
+const recorder=createRecorder({rail:$('#rail'),toast,begin:()=>voice.begin(),
+  about:()=>({artista:song.artist || '',musica:song.name,versao:song.variant,tom:song.key || '',forma:song.shape || '',capo:song.capo || 0,
+    slug:song.slug || '',modo:distance?'distância':'colunas'})})
 const voice=createVoice({
   toast,log:recorder.log,recording:recorder.active,jump(i){
     const back=i<page
@@ -217,27 +250,41 @@ const voice=createVoice({
     back.title=back.ariaLabel=active?'Reiniciar página · duas vezes para voltar':'Voltar'
   },
   setMode(active){
-    if(sliding===active)return
-    sliding=active
-    if(!distance)layout()
+    voiceSliding=active
+    slideMode()
   },
   advance(line){
-    lastBack=-Infinity
-    const current=pages[page]
-    if(!pages[page+1])return
-    const outgoing=current.columns[0]
-    const single=current.columns.length===1
-    page++
-    position=single?pages[page].start:line.dataset.anchor
-    show(single?line:null)
-    if(single)return
-    slide(1,outgoing)
-    arrive(line)
+    turnAhead(line)
   },
   clearCarry(){
     if(footer.classList.contains('carry'))show()
   }
 })
+// Mostra o trecho seguinte com o verso atual ainda na tela. Com janelas
+// vizinhas, as colunas andam uma para o lado. Com uma coluna, o verso vai
+// para o rodapé.
+function turnAhead(line){
+  lastBack=-Infinity
+  const current=pages[page]
+  if(!pages[page+1])return
+  const outgoing=current.columns[0]
+  const single=current.columns.length===1
+  page++
+  position=single?pages[page].start:line.dataset.anchor
+  show(single?line:null)
+  if(single)return
+  slide(1,outgoing)
+  arrive(line)
+}
+// As janelas vizinhas valem com a voz acompanhando ou com o piano aberto:
+// nos dois, a tela anda sozinha e o próximo trecho precisa aparecer antes.
+let voiceSliding=false,pianoShown=false
+function slideMode(){
+  const active=voiceSliding || pianoShown
+  if(sliding===active)return
+  sliding=active
+  if(!distance)layout()
+}
 // O movimento mostra para que lado a música andou. Com janelas vizinhas, a
 // coluna que sai é conservada apenas durante a animação.
 function slide(direction,outgoing){
@@ -498,6 +545,8 @@ main.onclick=e=>{
   const line=e.target.closest('.line')
   // Com o piano aberto, o toque no verso toca a melodia dele.
   if(piano.opened() && line?.dataset.anchor){
+    // O verso escolhido vira a posição: ao ir para a Distância, a tela vem nele.
+    track(line)
     piano.choose(line)
     return
   }
@@ -526,6 +575,11 @@ onkeydown=e=>{
   if(zoomKey){e.preventDefault();$(zoomKey).click();return}
   if(e.key==='/'){e.preventDefault();browse.open();return}
   if(e.key===' ' && e.target.matches('button:focus-visible')) return
+  if(distance && ['ArrowUp','ArrowDown'].includes(e.key)){
+    e.preventDefault()
+    leap(e.key==='ArrowUp'?-1:1)
+    return
+  }
   if([' ','ArrowRight','ArrowLeft','PageUp','PageDown'].includes(e.key)){
     e.preventDefault()
     if(!e.repeat) move(['ArrowLeft','PageUp'].includes(e.key)?-1:1)
@@ -583,6 +637,9 @@ $('#distance').onclick=()=>{
   far(!distance)
   if(distance && !document.body.classList.contains('stage'))full.click()
   else layout()
+  // De longe, as mãos estão no violão. A escuta já começa ligada.
+  // Com o piano aberto, o alto-falante confundiria a escuta: ela espera ele fechar.
+  if(distance && !listening && !piano.opened() && (window.SpeechRecognition || window.webkitSpeechRecognition))$('#voice').click()
 }
 $('#stageVoice').onclick=()=>{
   $('#stageVoice').blur()
@@ -623,8 +680,19 @@ const piano=setupPiano({
     if(target!==page){page=target;show()}
     track(el)
     glide(el,true,false)
+    if(distance || !pages[page+1])return
+    // Da metade da última coluna em diante, o trecho seguinte já aparece,
+    // para dar tempo de ler adiante.
+    const columns=pages[page].columns,at=columns.findIndex(c=>c.contains(el))
+    const lines=at<0?[]:[...columns[at].querySelectorAll('.line')]
+    if(at===columns.length-1 && lines.indexOf(el)>=Math.floor(lines.length/2))turnAhead(el)
   },
-  tune:guitar.move,resize:layout,toast,
+  tune:guitar.move,toast,
+  resize(){
+    pianoShown=piano.opened()
+    sliding=voiceSliding || pianoShown
+    layout()
+  },
   pause(){
     const active=listening
     if(active)voice.stop()

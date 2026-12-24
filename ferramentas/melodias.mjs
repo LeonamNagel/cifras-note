@@ -1,11 +1,13 @@
-// Monta a melodia da voz a partir de um karaokê em MIDI, verso a verso.
+// Monta a melodia da voz a partir de um MIDI, verso a verso.
 // Os arquivos baixados e o resultado ficam só neste computador.
 // Uso: node ferramentas/melodias.mjs artista/musica [...]      procura, baixa e monta
 //      node ferramentas/melodias.mjs artista/musica arquivo.mid  usa um arquivo seu
+// Para procurar em uma coleção já baixada, veja colecao-midi.mjs.
 import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
-import {readMidi,voiceOf} from './midi.mjs'
+import {readMidi,voiceOf,voicesOf} from './midi.mjs'
+import {fit,spread,toneOf} from './encaixe.mjs'
 import {plain,fileFor,chordsOf} from '../app/melodia.js'
 import {arrange,transpose,tones} from '../app/harmony.js'
 import {playable,isChord} from '../app/parser.js'
@@ -75,8 +77,8 @@ export function build(midi,versions){
     // O tom do karaokê pode ser outro. Compare o baixo com o baixo de cada
     // acorde e a melodia com as notas do acorde, nos doze tons.
     const real=arrange(version)
-    const score=Array(12).fill(0)
-    let weight=0
+    const score=Array(12).fill(0),around=Array(12).fill(0)
+    let weight=0,spans=0
     let chord=null
     for(const {row,spot,kept} of matched){
       const changes=chordsOf(row)
@@ -91,6 +93,20 @@ export function build(midi,versions){
         weight+=2
         for(let s=0;s<12;s++)if(mod(low.midi+s)===spec.bass)score[s]+=2
       }
+      // O acompanhamento inteiro desempata quando o baixo não basta.
+      changes.forEach((change,i)=>{
+        const till=Math.min(changes[i+1]?.time ?? sung[owner[spot.end-1]].at+.5,change.time+4)
+        if(!change.tones?.size || till-change.time<.2)return
+        const heard=Array(12).fill(0)
+        for(const n of voice.others){
+          const size=Math.min(n.end,till)-Math.max(n.at,change.time)
+          if(size>0)heard[mod(n.midi)]+=size
+        }
+        const all=heard.reduce((a,b)=>a+b,0)
+        if(!all)return
+        spans++
+        for(let s=0;s<12;s++)for(const t of change.tones)around[s]+=heard[mod(t-s)]/all
+      })
       for(const n of kept){
         const now=changes.findLast(c=>c.time<=n.at+.1) || (changes.length?null:chord)
         if(!now?.tones?.size)continue
@@ -101,9 +117,15 @@ export function build(midi,versions){
       chord=changes.at(-1) || chord
     }
     const order=score.map((v,s)=>({s,v:v/(weight||1)})).sort((a,b)=>b.v-a.v)
-    shift[version.variant]=order[0].s>6?order[0].s-12:order[0].s
-    report[version.variant]={versos:rows.length,achados:matched.length,
-      tom:shift[version.variant],certeza:+order[0].v.toFixed(2),segundo:+order[1].v.toFixed(2)}
+    const group=around.map((v,s)=>({s,v:v/(spans||1)})).sort((a,b)=>b.v-a.v)
+    const signed=n=>n>6?n-12:n
+    // Em 561 arquivos com tom firme, os dois modos concordaram em 558.
+    const weak=order[0].v<.45 || order[0].v-order[1].v<.15
+    const clear=spans>=15 && group[0].v>=.5 && group[0].v-group[1].v>=.12
+    const tom=signed((weak && clear?group:order)[0].s)
+    shift[version.variant]=tom
+    report[version.variant]={versos:rows.length,achados:matched.length,tom,
+      certeza:+order[0].v.toFixed(2),segundo:+order[1].v.toFixed(2),grupo:clear && signed(group[0].s)===tom}
     const seen={}
     for(const {row,kept,first,last} of matched){
       const key=plain(row)
@@ -121,6 +143,157 @@ export function build(midi,versions){
   }
   return {melody:{shift,lines,starts},report}
 }
+// Sem letra no arquivo, a posição de cada verso vem do número de sílabas, das
+// pausas e dos acordes. Só entra o que o encaixe confirma.
+export function buildPlain(midi,versions){
+  const lines={},starts={},shift={},report={}
+  const main=versions[0],voices=voicesOf(midi).filter(v=>v.labelled>=0).slice(0,6)
+  if(!main || !voices.length)return {error:'sem canal de melodia'}
+  const move=v=>(v.capo||0)+(arrange(v).tuningOffset||0)
+  const rows=lyricLines(main)
+  if(rows.length<=3)return {error:'cifra curta demais'}
+  const search=tom=>voices.map(voice=>{
+    const found=fit(voice,rows,move(main),tom)
+    if(!found)return null
+    const used=found.spots.reduce((n,p)=>n+(p?p.last-p.first+1:0),0)/voice.line.length
+    return {voice,found,used,value:found.media+voice.labelled*.4+Math.min(0,used-.7)*2}
+  }).filter(Boolean).sort((a,b)=>b.value-a.value)[0]
+  const round=({found,used})=>({folga:+found.folga.toFixed(2),media:+found.media.toFixed(2),uso:+used.toFixed(2),firmes:+found.firmes.toFixed(2)})
+  // Primeiro o tom pela sequência de acordes. Com ele certo, basta os versos
+  // caírem firmes. Nos testes, uns 87% dos versos aceitos tinham a melodia certa.
+  const tone=toneOf(voices[0],rows,move(main))
+  let best=null,facts=null
+  if(tone?.value>=.55 && tone.margin>=.04){
+    const one=search(tone.tom)
+    if(one){
+      const {found,voice,used}=one,good=found.media>=1.9 && found.firmes>=.9 && used>=.7
+      if(good || voice.labelled>0 && found.media>=1.4 && found.firmes>=.8 && used>=.5){
+        best=one
+        facts={...round(one),sequencia:+tone.margin.toFixed(2),forte:good && found.media>=2 && tone.value>=.6 && tone.margin>=.06}
+      }
+    }
+  }
+  if(!best){
+    best=search(null)
+    if(!best)return {error:'sem acordes para comparar'}
+    facts=round(best)
+    const {voice,found}=best
+    // Contra músicas trocadas, quase nenhuma passa de .45 de folga entre tons.
+    const named=voice.labelled>0
+    const steady=(named?found.folga>=.33:best.used>=.8 && found.folga>=.38) && found.media>=1.9 && found.firmes>=.9
+    if(found.folga<(named?.45:.55) && !steady || found.media<(named?1.4:1.6) || found.firmes<.7 || best.used<(named?.4:.55))
+      return {error:'encaixe duvidoso '+JSON.stringify(facts)}
+  }
+  const {voice,found}=best
+  for(const version of versions){
+    const rows=lyricLines(version)
+    const result=version===main?found:fit(voice,rows,move(version),found.tom)
+    if(!result)continue
+    shift[version.variant]=found.tom
+    const seen={},takes={}
+    rows.forEach((row,i)=>{
+      const key=plain(row),spot=result.spots[i],index=seen[key]=(seen[key] ?? -1)+1
+      takes[key]??=[]
+      takes[key][index]=spot?.sure>=.75?{row,spot}:null
+    })
+    let kept=0
+    for(const [key,list] of Object.entries(takes)){
+      const sure=list.filter(Boolean)
+      kept+=sure.length
+      if(!sure.length || lines[key])continue
+      // Uma repetição sem lugar certo usa a melodia de outra já confirmada.
+      const full=list.map((t,i)=>t || list.slice(0,i).findLast(Boolean) || sure[0])
+      lines[key]=full.map(({row,spot})=>{
+        const notes=voice.line.slice(spot.first,spot.last+1),text=spread(row,notes.length)
+        return notes.map((n,i)=>[+(n.at-notes[0].at).toFixed(3),+(n.end-n.at).toFixed(3),n.midi,text[i]])
+      })
+      starts[key]=full.map(({spot})=>+voice.line[spot.first].at.toFixed(3))
+    }
+    report[version.variant]={versos:rows.length,achados:kept,tom:found.tom,...facts}
+  }
+  const value=report.main || Object.values(report)[0]
+  if(value.achados/value.versos<.6)return {error:'poucos versos firmes '+JSON.stringify(value)}
+  return {melody:{shift,lines,starts,approx:true},report}
+}
+
+// Quando os versos não encaixam, guarde a voz inteira, cortada em frases nas
+// pausas, no tom da cifra. O pianinho toca uma frase após a outra. Serve para
+// consultar a melodia e o tom, mesmo sem saber qual verso é qual.
+export function buildWhole(midi,versions){
+  const main=versions[0],voices=voicesOf(midi).filter(v=>v.labelled>=0).slice(0,6)
+  if(!main || !voices.length)return {error:'sem canal de melodia'}
+  const move=v=>(v.capo||0)+(arrange(v).tuningOffset||0)
+  const rows=lyricLines(main),voice=voices[0]
+  // O tom vem da sequência de acordes do arquivo contra a da cifra. Sem ela
+  // clara, vale o tom em que a voz melhor cai nos versos.
+  let tom=null,how={}
+  const tone=toneOf(voice,rows,move(main))
+  if(tone?.value>=.5 && tone.margin>=.03){
+    tom=tone.tom;how={sequencia:+tone.margin.toFixed(2)}
+  }
+  else{
+    const found=fit(voice,rows,move(main),null)
+    if(!found || found.folga<.15)return {error:'tom incerto '+JSON.stringify({sequencia:tone?+tone.margin.toFixed(2):null,folga:found?+found.folga.toFixed(2):null})}
+    tom=found.tom;how={folga:+found.folga.toFixed(2)}
+  }
+  const phrases=[]
+  let current=null
+  for(const n of voice.line){
+    const gap=current?n.at-current.end:Infinity
+    if(!current || gap>=.45 || current.notes.length>=24 && gap>=.12){
+      current={at:n.at,end:n.end,notes:[]}
+      phrases.push(current)
+    }
+    current.notes.push([+(n.at-current.at).toFixed(3),+(n.end-n.at).toFixed(3),n.midi,''])
+    current.end=Math.max(current.end,n.end)
+  }
+  const list=phrases.filter(p=>p.notes.length>=2).map(p=>({at:+p.at.toFixed(3),notes:p.notes}))
+  if(list.length<4)return {error:'melodia curta demais'}
+  const shift=Object.fromEntries(versions.map(v=>[v.variant,tom]))
+  return {melody:{shift,phrases:list,approx:true,whole:true},report:{main:{frases:list.length,tom,voz:voice.name || voice.voice,...how}}}
+}
+
+// De vários arquivos da mesma música, fica o que tem letra; depois, o que
+// encaixa melhor. Cada arquivo é {name,data}, com alheio quando o nome não
+// traz o artista e a conferência precisa ser mais dura.
+export function choose(files,list){
+  let best=null
+  const reasons=[]
+  for(const file of files){
+    let midi,result
+    try{midi=readMidi(file.data)}catch(e){reasons.push(e.message);continue}
+    result=build(midi,list)
+    if(!result.error){
+      const main=result.report.main || Object.values(result.report)[0]
+      const value=main.achados/main.versos
+      // Poucos versos ou tom duvidoso: é outra música ou outro arranjo.
+      // Com quase toda a letra no lugar a música é essa, e o tom pede menos prova.
+      const firm=main.certeza>=(value<.65?.45:.35) && main.certeza-main.segundo>=.1
+      if(value<.5 || !firm && !(main.grupo && value>=.6))result={error:'encaixe fraco '+JSON.stringify(main)}
+      else result.value=10+value+main.certeza/10
+    }
+    if(result.error){
+      const why=result.error
+      result=buildPlain(midi,list)
+      if(result.error){reasons.push(why+', '+result.error);continue}
+      const main=result.report.main || Object.values(result.report)[0]
+      if(file.alheio && !main.forte && main.folga<(main.firmes>=.95?.6:.7)){reasons.push('pode ser outra música '+JSON.stringify(main));continue}
+      result.value=(main.sequencia?.6+main.sequencia:main.folga)+main.media/3+main.achados/main.versos
+    }
+    if(!best || result.value>best.value)best={...result,file}
+  }
+  return {best,reasons:[...new Set(reasons)]}
+}
+export async function save(slug,melody){
+  await mkdir(output,{recursive:true})
+  await writeFile(join(root,fileFor(slug)),JSON.stringify(melody))
+}
+export async function reindex(){
+  const ready=(await readdir(output)).filter(f=>f.endsWith('.json') && f!=='indice.json')
+  await writeFile(join(output,'indice.json'),JSON.stringify(ready.map(f=>f.slice(0,-5)).sort()))
+  return ready.length
+}
+
 export async function versionsOf(slug){
   const item=[...songs,...repertorio].find(s=>s.slug===slug)
   if(!item)throw Error('música fora do catálogo: '+slug)
@@ -153,7 +326,8 @@ async function search(item){
   const files=[]
   await mkdir(originals,{recursive:true})
   for(const id of ids){
-    const file=join(originals,item.slug.replaceAll('/','--')+'@'+id.replace(/[^\w-]/g,'').slice(0,60)+'.mid')
+    const known=artist.some(w=>id.includes(w))
+    const file=join(originals,item.slug.replaceAll('/','--')+'@'+(known?'':'x-')+id.replace(/[^\w-]/g,'').slice(0,60)+'.mid')
     if(!existsSync(file))await writeFile(file,Buffer.from(await (await get(site+'/download/'+id)).arrayBuffer()))
     files.push(file)
   }
@@ -166,28 +340,14 @@ async function main(args){
   for(const slug of own?[args[0]]:args){
     try{
       const {item,list}=await versionsOf(slug)
-      let best=null
-      const reasons=[]
-      for(const file of own?[own]:await search(item)){
-        let result
-        try{result=build(readMidi(await readFile(file)),list)}catch(e){result={error:e.message}}
-        if(result.error){reasons.push(result.error);continue}
-        const main=result.report.main || Object.values(result.report)[0]
-        const value=main.achados/main.versos
-        // Poucos versos ou tom duvidoso: é outra música ou outro arranjo.
-        if(value<.5 || main.certeza<.45 || main.certeza-main.segundo<.1){
-          reasons.push('encaixe fraco '+JSON.stringify(main))
-          continue
-        }
-        if(!best || value>best.value)best={...result,value}
-      }
-      if(!best){console.log('—',slug,reasons.length?[...new Set(reasons)].join(', '):'nenhum arquivo');continue}
-      await writeFile(join(root,fileFor(slug)),JSON.stringify(best.melody))
-      console.log('OK',slug,JSON.stringify(best.report))
+      const files=[]
+      for(const name of own?[own]:await search(item))files.push({name,data:await readFile(name),alheio:name.includes('@x-')})
+      const {best,reasons}=choose(files,list)
+      if(!best){console.log('—',slug,reasons.join(' | ') || 'nenhum arquivo');continue}
+      await save(slug,best.melody)
+      console.log('OK',slug,best.melody.approx?'sem letra':'com letra',JSON.stringify(best.report))
     }catch(e){console.log('ERRO',slug,e.message)}
   }
-  const ready=(await readdir(output)).filter(f=>f.endsWith('.json') && f!=='indice.json')
-  await writeFile(join(output,'indice.json'),JSON.stringify(ready.map(f=>f.slice(0,-5)).sort()))
-  console.log(ready.length+' músicas com melodia')
+  console.log(await reindex()+' músicas com melodia')
 }
 if(process.argv[1]===import.meta.filename)await main(process.argv.slice(2))

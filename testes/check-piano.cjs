@@ -13,6 +13,12 @@ const assert=require('node:assert/strict')
       window.played=[]
       const start=OscillatorNode.prototype.start
       OscillatorNode.prototype.start=function(at){window.played.push(this.frequency.value);return start.call(this,at)}
+      // As amostras de piano levam a nota de origem e a mudança de velocidade.
+      const sample=AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start=function(...a){
+        if(this.buffer?.root)window.sampled=(window.sampled||0)+1,window.played.push(440*2**((this.buffer.root-69)/12)*this.playbackRate.value)
+        return sample.apply(this,a)
+      }
     })
     await p.goto('http://127.0.0.1:4184/')
     await p.waitForSelector('body[data-loaded=true]')
@@ -62,6 +68,7 @@ const assert=require('node:assert/strict')
     await p.waitForTimeout(100)
     const hz=await p.evaluate(()=>window.played[0])
     assert(Math.abs(12*Math.log2(hz/440)+69-before)<.05)
+    assert(await p.evaluate(()=>window.sampled>0),'o piano tocou sem as amostras')
     // Dois semitons acima: as notas sobem dois semitons.
     await p.click('#key')
     await p.click('.tune-step button:last-child')

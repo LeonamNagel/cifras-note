@@ -5,7 +5,7 @@ export function readMidi(buf){
   const tracks=buf.readUInt16BE(p+10),division=buf.readUInt16BE(p+12)
   if(!division || division&0x8000)throw Error('divisão de tempo não suportada')
   p+=8+buf.readUInt32BE(p+4)
-  const raw=[],texts=[],tempos=[{tick:0,us:500000}]
+  const raw=[],texts=[],names={},tempos=[{tick:0,us:500000}]
   for(let track=0;track<tracks && p<buf.length-8;track++){
     if(buf.toString('latin1',p,p+4)!=='MTrk'){
       p=buf.indexOf('MTrk',p,'latin1')
@@ -28,6 +28,7 @@ export function readMidi(buf){
         const type=buf[i++],size=varlen(),data=buf.subarray(i,i+size)
         i+=size
         if(type===0x51 && size===3)tempos.push({tick,us:data.readUIntBE(0,3)})
+        if(type===3)names[track]=((names[track]||'')+' '+data.toString('latin1')).trim()
         if(type===5 || type===1)texts.push({tick,group:type+':'+track,text:data.toString('latin1')})
         continue
       }
@@ -59,7 +60,7 @@ export function readMidi(buf){
   const words=groups.sort((a,b)=>b.length-a.length)[0] || []
   // Poucos textos são créditos, não letra sincronizada.
   const syllables=words.length<40?[]:words.map(w=>({...w,at:time(w.tick)}))
-  return {notes,syllables,division}
+  return {notes,syllables,division,names}
 }
 
 // A voz é o canal com uma nota em cada sílaba e quase nada fora delas.
@@ -71,19 +72,46 @@ export function voiceOf({notes,syllables,division}){
     const hits=sung.filter(s=>starts.some(t=>Math.abs(t-s.tick)<=division/8)).length
     const middle=list.map(n=>n.midi).sort((a,b)=>a-b)[list.length>>1]
     const recall=hits/sung.length,precision=Math.min(1,hits/starts.length)
-    if(middle<45 || recall<.9 || precision<.6)continue
+    // O canal pode trazer também um solo, ou juntar duas sílabas em uma nota.
+    // Nesses casos só vale se ele soar uma nota por vez.
+    const loose=recall>=.95 && precision>=.42 || recall>=.6 && precision>=.9
+    if(middle<45 || !(recall>=.9 && precision>=.6) && !(loose && single(list,division).length>=list.length*.8))continue
     // Se o baixo acompanha todas as sílabas, o empate fica com o canal mais agudo.
     const value=recall*precision+middle/500
     if(!best || value>best.value)best={voice,recall,precision,value,list}
   }
   if(!best)return null
-  // Uma nota por vez: na mesma entrada vale a mais aguda.
+  return {...best,line:single(best.list,division),others:notes.filter(n=>n.channel!==9 && n.voice!==best.voice)}
+}
+
+// Uma nota por vez: na mesma entrada vale a mais aguda.
+function single(list,division){
   const line=[]
-  for(const n of best.list){
+  for(const n of list){
     const prev=line.at(-1)
     if(prev && n.tick-prev.tick<division/32)line[line.length-1]={...n,at:prev.at,tick:prev.tick}
     else line.push({...n})
   }
   line.forEach((n,i)=>{if(line[i+1])n.end=Math.min(n.end,line[i+1].at)})
-  return {...best,line,others:notes.filter(n=>n.channel!==9 && n.voice!==best.voice)}
+  return line
+}
+
+// Sem letra no arquivo, os canais que podem ser a voz: uma nota por vez, na
+// altura de quem canta. O nome da trilha ajuda quando existe.
+const sungName=/melod|vo[cz]a?[li]?|vocal|voz|voice|sing|cant[oa]|lead ?v|tema|karao/i
+const otherName=/bass|baixo|guit|viol[aã]o|piano|string|drum|bater|back|coro|choir|chorus|harm|solo/i
+export function voicesOf({notes,division,names={}}){
+  // Notas muito graves são efeitos de teclado, não baixo.
+  const pitched=notes.filter(n=>n.channel!==9 && n.midi>=24),found=[]
+  for(const [voice,list] of Object.entries(Object.groupBy(pitched,n=>n.voice))){
+    const line=single(list,division)
+    const middle=list.map(n=>n.midi).sort((a,b)=>a-b)[list.length>>1]
+    const name=names[voice.split(':')[0]] || ''
+    const alone=line.length/list.length
+    // Uma segunda voz cantando junto pode dividir o canal com a principal.
+    if(line.length<60 || middle<48 || middle>84 || alone<.4)continue
+    const labelled=sungName.test(name) && !/back|coro|harm/i.test(name)?1:otherName.test(name)?-1:0
+    found.push({voice,name,line,labelled,alone,others:pitched.filter(n=>n.voice!==voice)})
+  }
+  return found.sort((a,b)=>b.labelled-a.labelled || b.alone-a.alone)
 }

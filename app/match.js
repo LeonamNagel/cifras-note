@@ -114,7 +114,7 @@ export function words(text){
   return tokenize(text).map(token=>token==='vamos'?'vamo':variants.get(token) || token)
 }
 
-const common=new Set('eu ce me te que amor meu minha vida nao gente pra seu sua uma com por mas sem como tao ela ele voce'.split(' '))
+export const common=new Set('eu ce me te que amor meu minha vida nao gente pra seu sua uma com por mas sem como tao ela ele voce'.split(' '))
 function sound(word){
   return word.replace(/ch/g,'x').replace(/ss|c(?=[ei])|z/g,'s').replace(/g(?=[ei])/g,'j')
     .replace(/ou$/,'o').replace(/ndo$/,'no').replace(/([aei])r$/,'$1')
