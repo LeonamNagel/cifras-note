@@ -12,7 +12,11 @@ const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.jso
   const {build}=await import('../ferramentas/publicar.mjs')
   await mkdir(join(folder,'conteudo/cifras'),{recursive:true})
   await mkdir(join(folder,'conteudo/melodias'))
-  await writeFile(join(folder,'conteudo/cifras/armandinho--semente.txt'),'[Parte 1]\n\n[A]barco vento [D]lua rede\n')
+  // Como no site, todas as cifras estão no pacote. Pedir ao servidor centenas que
+  // faltam prenderia a versão antiga.
+  const [{songs},{repertorio},{alternatives}]=await Promise.all(['songs','repertorio','alternatives'].map(name=>import('../app/'+name+'.js')))
+  for(const slug of [...songs,...repertorio].map(s=>s.slug).concat(Object.keys(alternatives)))
+    await writeFile(join(folder,'conteudo/cifras',slug.replaceAll('/','--')+'.txt'),'[Parte 1]\n\n[A]barco vento [D]lua rede\n')
   await writeFile(join(folder,'conteudo/melodias/indice.json'),'[]')
   let site='1'
   // Cada versão muda um arquivo do app, e a marca do sw.js muda junto.
@@ -39,6 +43,10 @@ const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.jso
     p.setDefaultTimeout(15000)
     const errors=[]
     p.on('pageerror',e=>errors.push(e.message))
+    // Com a marca, alguém toca na tela antes de a versão nova terminar de baixar.
+    await p.addInitScript(()=>{
+      if(sessionStorage.getItem('teste:toque'))addEventListener('DOMContentLoaded',()=>dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})))
+    })
     let loads=0
     p.on('load',()=>loads++)
     const version=v=>p.waitForFunction(v=>document.documentElement.dataset.teste===v && document.body?.dataset.loaded==='true',v)
@@ -55,13 +63,13 @@ const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.jso
     assert.equal(loads,3,'troca uma vez só')
 
     // Quem está usando recebe o aviso e continua onde está.
-    await p.evaluate(()=>sessionStorage.removeItem('versao:troca'))
+    await p.evaluate(()=>{sessionStorage.removeItem('versao:troca');sessionStorage.setItem('teste:toque','1')})
     site='3'
     await p.reload()
-    await p.keyboard.press('Shift+Tab')
     await p.click('#newVersion button:last-of-type',{trial:true})
     if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/versao.png'})
     assert.equal(await p.evaluate(()=>document.documentElement.dataset.teste),'2')
+    await p.evaluate(()=>sessionStorage.removeItem('teste:toque'))
     await p.click('#newVersion button:first-of-type')
     await version('3')
 

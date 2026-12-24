@@ -127,6 +127,11 @@ async function check(b,width,height){
   assert.deepEqual(await stored('queue'),[...queue.slice(1),queue[0]])
   await p.locator('#results .trackName').first().click()
   assert.ok(!await p.$eval('#library',d=>d.open),'fora da escolha, o toque abre a música')
+  // Com músicas tocadas há pouco, a Biblioteca ainda abre, com elas no topo.
+  await p.click('#songs')
+  await p.locator('#results .trackName').last().click()
+  await p.click('#songs')
+  assert.deepEqual((await names()).slice(0,2),(await stored('recent')).slice(0,2))
   assert.deepEqual(errors,[])
   await p.close()
 }

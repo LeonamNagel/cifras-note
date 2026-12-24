@@ -603,7 +603,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
       if(sortable && ranked.length>1)mixing('Músicas · '+ranked.length)
       if(top.length){
         list.append(node('h4','Tocadas recentemente'))
-        top.forEach(result)
+        for(const s of top)result(s)
       }
       if(ranked.length>top.length && (top.length || !sortable || ranked.length===1))list.append(node('h4',top.length?'Outras músicas':(q?'Resultados · ':'Músicas · ')+ranked.length))
       for(const {s} of ranked)if(!top.includes(s))result(s)
