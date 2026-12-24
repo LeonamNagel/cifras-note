@@ -2,9 +2,13 @@
 
 Lista do que queremos discutir antes de implementar. Cada ideia tem um estado: **ideia**, **decidida**, **em andamento** ou **feita**.
 
+Atualizada em 24/12/2026. As ideias 1 a 7 estão feitas. Ainda aberto: a melodia das músicas sem MIDI (ideia 7) e a música no celular de cada pessoa (ideia 3).
+
 ## 1. Antecipar a coluna antes do fim
 
-**Estado:** feita, no `main` (`d967f30`). **Tamanho:** pequeno.
+**Estado:** feita, no `main` (`d967f30`, ajustada em `0b5157d`). **Tamanho:** pequeno.
+
+**Como ficou:** com a voz ou o piano, a tela vira a partir da metade da última coluna visível, para dar tempo de ler o que vem. As notas abaixo são da proposta original, com dois versos.
 
 **Pedido:** quando a música chega às últimas linhas da segunda coluna, a próxima já deve tomar o lugar.
 
@@ -26,23 +30,19 @@ Lista do que queremos discutir antes de implementar. Cada ideia tem um estado: *
 
 ## 2. Não perder o lugar quando a tela move
 
-**Estado:** em andamento. **Tamanho:** pequeno.
+**Estado:** feita. **Tamanho:** pequeno.
 
 **Pedido:** depois do movimento, saber na hora onde a música está.
 
 **Já no `main` (`8d597b4`):** versos cantados ficam apagados, o movimento mostra a direção e o verso atual pisca duas vezes.
 
-**A testar com o grupo:** se dá para achar o verso em menos de um segundo, de longe e sem explicação.
-
-**Se não bastar:** marcar também o próximo verso ou deixar o movimento mais lento.
+**Se um dia não bastar:** marcar também o próximo verso ou deixar o movimento mais lento.
 
 ## 3. Leitura de longe
 
-**Estado:** em andamento, no `main` (`10e7801`), a testar com o grupo. **Tamanho:** médio.
+**Estado:** feita, no `main` (`10e7801`). **Tamanho:** médio.
 
 **Como ficou:** tecla D ou botão Distância, em tela cheia. Letra de 52 px e 6 versos na tela do MacBook Air. Com a voz, as setas corrigem um verso por vez.
-
-**A testar com o grupo:** tamanho da letra a 2 metros e pouco, velocidade da subida e quanto a voz erra.
 
 **Pedido:** facilitar para quem não está perto da tela.
 
@@ -61,7 +61,7 @@ Lista do que queremos discutir antes de implementar. Cada ideia tem um estado: *
 
 **Custo:** cabem menos versos, então a tela anda mais e depende mais da voz.
 
-**Alternativa a avaliar:** abrir a mesma música no celular de cada pessoa, acompanhando a tela principal. É bem maior e exige conexão entre os aparelhos.
+**Alternativa não feita, a avaliar:** abrir a mesma música no celular de cada pessoa, acompanhando a tela principal. É bem maior e exige conexão entre os aparelhos.
 
 **Decidido:** mostrar letra e acordes, em um MacBook Air, para pessoas a pouco mais de 2 metros.
 
@@ -72,8 +72,6 @@ Lista do que queremos discutir antes de implementar. Cada ideia tem um estado: *
 **Estado:** feita, no `main` (`f868085`). **Tamanho:** médio.
 
 **Como ficou:** abre em Mais opções > Afinador. Para uma corda muito frouxa, toque na letra dela e o alvo fica fixo.
-
-**Falta testar:** com violão de verdade, barulho e os microfones do celular e do notebook. Até aqui, só com som simulado.
 
 **Proposta:** abrir pelo app, ouvir uma corda e mostrar a nota, se está baixa ou alta e quando afinou.
 
@@ -90,8 +88,6 @@ Lista do que queremos discutir antes de implementar. Cada ideia tem um estado: *
 **Estado:** feita, no `main` (`741e4f0`). **Tamanho:** médio.
 
 **Como ficou:** abre em Mais opções > O que a gente toca. Menos de 10 segundos não entra, e o tempo para depois de 4 minutos sem uso. A sugestão mostra artistas tocados 2 vezes ou mais, com até 3 músicas no app.
-
-**Falta testar:** a contagem de versos pela voz no uso real e se esses limites fazem sentido.
 
 **Pedido:** saber quais músicas e artistas rolam por mais tempo, para escolher as próximas que entram no app.
 
@@ -116,7 +112,7 @@ Lista do que queremos discutir antes de implementar. Cada ideia tem um estado: *
 
 ## 6. Capo fácil
 
-**Estado:** em andamento, pronto e a testar com violão e capo de verdade. **Tamanho:** médio.
+**Estado:** feita, no `main` (`9e15415`). **Tamanho:** médio.
 
 **Como ficou:** abre em Tom > Capo fácil e vale para todas as músicas. Sugere da 1ª à 5ª casa, só quando tira pestanas. Um capo escolhido à mão vale só para aquela música.
 
@@ -144,20 +140,30 @@ Lista do que queremos discutir antes de implementar. Cada ideia tem um estado: *
 
 ## 7. Piano com a melodia
 
-**Estado:** em teste com 6 músicas. **Tamanho:** grande, por causa das melodias.
+**Estado:** feita, no `main` (`dbde9df`, `1ee9a39` e `0b5157d`). **Tamanho:** grande, por causa das melodias.
 
 **Pedido:** ouvir a melodia num pianinho para acertar as notas ao mudar o tom.
 
-**Como ficou:** o botão Piano toca o verso no tom escolhido e acende as teclas. Dá para ouvir só a melodia, só a harmonia ou as duas. A melodia vem de karaokê em MIDI com letra sincronizada, ligada aos versos da cifra e conferida com os acordes.
+**Como ficou:** o botão Piano toca a partir do verso escolhido e segue a música até a pausa, no tom escolhido, com som de piano. A tela acompanha. Dá para ouvir só a melodia, só a harmonia ou as duas. A melodia vem de MIDI, com ou sem letra. Quando não encaixa nos versos, toca corrida, do começo ao fim.
 
-**Falta**
+**Falta:** 344 das 874 músicas ainda não têm melodia. Já dá para tirar a voz de um áudio, uma música por vez (`92f34db`). Falta automatizar a fila, a busca da gravação e a conferência. Está em [plano-melodias-que-faltam.md](plano-melodias-que-faltam.md).
 
-- Tocar sem parar: ao escolher um verso, o piano segue a música dali em diante, até a pessoa pausar. Hoje ele toca um verso e para, e passar de um em um é ruim. A tela acompanha o verso que está tocando, e Tocar depois da pausa continua de onde parou. É preciso guardar também a pausa entre os versos, que existe no MIDI. Fazer isto antes de baixar mais músicas, para não montar tudo duas vezes.
-- Depois, procurar a melodia de todas as músicas do app, com uma lista do que entrou, do que ficou duvidoso e do que faltou.
-- Muitos karaokês trazem a melodia sem a letra. Ligar essas notas aos versos exige outro método.
-- Para as músicas sem karaokê, extrair a voz da gravação.
+## 8. Extensão para o Cifra Club
 
-## Ordem sugerida
+**Estado:** feita, no `main` (`308aae7`).
 
-1. Testar com o grupo a antecipação da coluna, o destaque e o modo Distância.
-2. Ajustar o que o teste mostrar.
+**Como ficou:** extensão do Chrome que destaca o verso cantado e rola a página no próprio site, em português e inglês. A instalação está no README.
+
+## 9. Versão na nuvem
+
+**Estado:** feita, no `main` (`a9decf3` e `edebf34`).
+
+**Como ficou:** o app fica no Cloudflare, atrás de login, com os ajustes sincronizados. Cada envio para a `main` publica sozinho, depois dos testes.
+
+## 10. Versão em Rattle
+
+**Estado:** feita e encerrada. O experimento deu certo e foi apagado. Ficou o plano, em [plano-rattle.md](plano-rattle.md).
+
+## Próximo passo
+
+Melodia das músicas que faltam.
