@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="app/distancia.css">
 <link rel="stylesheet" href="app/piano.css">
 <link rel="stylesheet" href="app/ouvir.css">
+<link rel="stylesheet" href="app/batidas.css">
 <link rel="stylesheet" href="app/celular.css">
 <header>
   <strong><svg viewBox="0 0 40 42"><path fill="currentColor" stroke="none" d="M2 11C4 -2 36 -2 38 11Q40 24 24 39Q20 43 16 39Q0 24 2 11"/><path stroke="#161616" stroke-width="3" d="M11 16v4m6-10v16m6-13v10m6-8v5"/></svg>Cifras<span>Note</span></strong>
@@ -42,6 +43,7 @@
   <button id="distance" aria-pressed="false" title="Ler de longe (D)"><i data-icon="far"></i><span>Distância</span></button>
   <button id="pianoOpen" aria-pressed="false" title="Ouvir a melodia (P)" hidden><i data-icon="keys"></i><span>Piano</span></button>
   <button id="listenOpen" aria-pressed="false" title="Ouvir a música no YouTube (O)"><i data-icon="play"></i><span>Ouvir</span></button>
+  <button id="strumOpen" aria-pressed="false" title="Batida do violão (B)" hidden><i data-icon="strum"></i><span>Batida</span></button>
   <button id="stopBeat" hidden></button>
   <button id="endLoop" hidden>Sair do trecho</button>
   <button id="upcoming" hidden></button>
@@ -89,6 +91,17 @@
   <div id="pianoKeys"></div>
   <p id="pianoEmpty" role="status"></p>
 </section>
+<section id="strum" aria-label="Batida do violão" hidden>
+  <div class="strumBar">
+    <button id="strumPlay">Tocar</button>
+    <select id="strumName" aria-label="Qual batida"></select>
+    <div id="strumPace"><button id="strumSlow" aria-label="Mais devagar">−</button><button id="strumBpm" title="Voltar ao andamento da música" aria-live="polite"></button><button id="strumFast" aria-label="Mais rápido">+</button></div>
+    <select id="strumChord" aria-label="Acorde"></select>
+    <button id="strumClose" aria-label="Fechar batida">×</button>
+  </div>
+  <ol id="strumSteps"></ol>
+  <p id="strumLegend"></p>
+</section>
 <footer hidden>
   <div id="preview"></div>
   <nav><button id="back" aria-label="Voltar" data-icon="left"></button><output></output><button id="next" aria-label="Avançar" data-icon="right"></button></nav>
@@ -105,7 +118,7 @@
   <div class="phoneRow">Tom<div><button id="phoneFlat" aria-label="Baixar meio tom">−</button><b id="phoneKey" aria-live="polite"></b><button id="phoneSharp" aria-label="Subir meio tom">+</button></div></div>
   <div class="phoneRow">Voz nesta música<div id="phoneLang" role="group" aria-label="Idioma da escuta nesta música"><button value="pt-BR">Português</button><button value="en-US">Inglês</button></div></div>
   <div id="phoneTools">
-    <button value="#listenOpen"><i data-icon="play"></i>Ouvir</button><button value="#pianoOpen"><i data-icon="keys"></i>Piano</button><button value="#openTuner"><i data-icon="tuner"></i>Afinador</button>
+    <button value="#listenOpen"><i data-icon="play"></i>Ouvir</button><button value="#pianoOpen"><i data-icon="keys"></i>Piano</button><button value="#strumOpen"><i data-icon="strum"></i>Batida</button><button value="#openTuner"><i data-icon="tuner"></i>Afinador</button>
     <button value="#record"><i data-icon="rec"></i><span>Gravar</span></button><button value="#about"><i data-icon="map"></i>Versão</button>
     <button value="#key"><i data-icon="sound"></i>Capo</button><button value="#practice"><i data-icon="repeat"></i>Ensaio</button>
     <button value="full"><i data-icon="full"></i>Tela cheia</button><button value="#tools"><i data-icon="more"></i>Mais</button>
@@ -150,7 +163,7 @@
   <input type="file" id="restoreFile" accept=".json" hidden>
   <p id="offlineStatus" role="status">Preparando biblioteca…</p>
   <details><summary>Atalhos e controles</summary>
-  <p>/ busca · Shift voz · S seções · E ensaio · P piano · O ouvir · F palco · D distância · − e = tamanho da letra · N próxima música.</p>
+  <p>/ busca · Shift voz · S seções · E ensaio · P piano · O ouvir · B batida · F palco · D distância · − e = tamanho da letra · N próxima música.</p>
   <p>Espaço, setas, Page Up e Page Down viram páginas. Deslize na horizontal ou toque nas laterais. Toque num acorde para ver o desenho.</p>
   <p>Com a voz ligada, toque na letra para retomar dali. Volte uma vez para recomeçar a página ou duas rapidamente para recuar.</p>
   <p>O backup inclui preferências, importações, repertórios e notas pessoais. As cifras baixadas ficam na pasta do projeto.</p></details>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Qual som de batida?</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#101113;color:#f3f1ec;font:17px/1.45 system-ui}
+main{max-width:720px;margin:auto;padding:32px 20px 48px}
+h1{font-size:26px;line-height:1.2;margin:0 0 6px}p{margin:0;color:#b5b1a8}
+h2{font-size:15px;font-weight:600;color:#b5b1a8;margin:28px 0 8px}
+button,select{font:inherit;color:inherit;background:#26282c;border:1px solid #3c3f45;border-radius:10px;min-height:48px;padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid #ffc163;outline-offset:2px}
+#sons{display:grid;gap:8px}
+#sons button{display:grid;grid-template-columns:34px 1fr;align-items:center;text-align:left;padding:10px 14px}
+#sons b{font-size:22px;color:#ffc163}#sons span{font-weight:600}#sons small{grid-column:2;color:#b5b1a8;font-size:15px}
+#sons [aria-pressed=true]{background:#ffc163;border-color:#ffc163;color:#191714}#sons [aria-pressed=true] *{color:inherit}
+.linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#tocar{background:#ffc163;border-color:#ffc163;color:#191714;font-weight:650;min-width:104px}
+ol{display:flex;list-style:none;margin:14px 0 0;padding:0}
+li{flex:1;max-width:62px;text-align:center;border-radius:8px;padding:6px 0;font-size:26px;line-height:1.2}
+li small{display:block;font-size:13px;color:#ffc163;min-height:18px}
+li.on{background:#ffc163;color:#191714}li.on small{color:inherit}
+#agora{margin-top:12px;color:#ffc163;min-height:25px}
+</style>
+<main>
+<h1>Qual som fica melhor para a batida?</h1>
+<p>Toque nas letras para trocar. A batida recomeça a cada troca. Depois me diga a letra.</p>
+<h2>Som</h2><div id="sons"></div>
+<h2>Batida</h2>
+<div class="linha"><button id="tocar">Tocar</button>
+<select id="batida" aria-label="Batida"></select>
+<select id="acorde" aria-label="Acorde"><option>Em</option><option>C</option><option>G</option><option>Am</option></select></div>
+<ol id="passos"></ol><p id="agora" role="status"></p>
+</main>
+<script>
+const formas={Em:[40,47,52,55,59,64],C:[null,48,52,55,60,64],G:[43,47,50,55,59,67],Am:[null,45,52,57,60,64]}
+const batidas=[['Simples, 93 bpm',93,4,'d.du.udu'],['Com 16 passos, 66 bpm',66,4,'d...d.dud...d.du'],['Com abafada, 90 bpm',90,4,'d.xu.uxu'],['Três por tempo, 62 bpm',62,4,'d.ud.ud.ud.u']]
+const hz=m=>440*2**((m-69)/12),caixas=new Map(),$=s=>document.querySelector(s)
+let ctx,saida
+// Laço de Karplus e Strong. brilho e dura mudam o caráter da corda.
+function corda(m,brilho,dura){
+  const r=ctx.sampleRate,p=r/hz(m)-.5,n=Math.floor(p),f=p-n,L=n+1,t=Math.round(r*2.4),o=new Float32Array(t)
+  let s=0;const x=Array.from({length:L},()=>s+=((Math.random()*2-1)-s)*brilho),md=x.reduce((a,b)=>a+b)/L,k=Math.round(n*.18)
+  const l=x.map((v,i)=>v-md-.6*(x[(i+L-k)%L]-md)),g=Math.pow(.001,p/r/dura)
+  let a=0,u=0;for(let i=0;i<t;i++){const b=(a+1)%L,v=l[a],q=v*f+l[b]*(1-f);o[i]=v;l[a]=g*(q+u)*.5;u=q;a=b}
+  return o
+}
+// Soma de harmônicos que se apagam um a um, o agudo antes do grave.
+function harmonicos(m){
+  const r=ctx.sampleRate,t=Math.round(r*2.4),o=new Float32Array(t),f0=hz(m)
+  for(let h=1;h<=14;h++){
+    const f=f0*h*Math.sqrt(1+.00012*h*h);if(f>9000)break
+    const a=Math.sin(Math.PI*h*.21)/h**1.15,q=(1.9-Math.min(1.1,(m-40)*.03))/(1+.38*(h-1)),w=2*Math.PI*f/r
+    for(let i=0;i<t;i++)o[i]+=a*Math.sin(w*i)*Math.exp(-i/r/q*3)*Math.min(1,i/60)
+  }
+  return o
+}
+function guarda(chave,faz){
+  if(!caixas.has(chave)){const d=faz(),b=ctx.createBuffer(1,d.length,ctx.sampleRate);let p=0;for(const v of d)p=Math.max(p,Math.abs(v))
+    b.copyToChannel(d.map(v=>v/p),0);caixas.set(chave,b)}
+  return caixas.get(chave)
+}
+function madeira(){
+  // O corpo do violão: poucas ressonâncias graves e um estalo curto.
+  const r=ctx.sampleRate,n=Math.round(r*.16),b=ctx.createBuffer(1,n,r),d=b.getChannelData(0);d[0]=1
+  for(const [f,a,q] of [[102,.05,.05],[204,.045,.035],[290,.02,.03],[410,.018,.02],[640,.012,.012]])
+    for(let i=0;i<n;i++)d[i]+=a*Math.sin(2*Math.PI*f*i/r)*Math.exp(-i/r/q)
+  const c=ctx.createConvolver();c.normalize=false;c.buffer=b;return c
+}
+const ruido=()=>guarda('ruido',()=>Float32Array.from({length:ctx.sampleRate*.3},()=>Math.random()*2-1))
+const sons={
+  A:{nome:'Corda simples',diz:'O que está no app agora. Brilhante, som de corda de aço.',ganho:.58,nota:m=>guarda('A'+m,()=>corda(m,.55,3.6-Math.min(2.2,(m-40)*.05))),corte:4400},
+  B:{nome:'Corda com caixa de madeira',diz:'A mesma corda, dobrada e passando pelo corpo do violão. Mais cheia.',ganho:.19,corpo:true,dobra:true,palheta:.05,nota:m=>guarda('B'+m,()=>corda(m,.4,3-Math.min(1.8,(m-40)*.045))),corte:3600},
+  C:{nome:'Náilon macio',diz:'Som mais redondo e quieto, lembra violão de náilon.',ganho:.042,corpo:true,nota:m=>guarda('C'+m,()=>harmonicos(m)),corte:3000},
+  D:{nome:'Só o ritmo',diz:'Sem acorde: um chiado de mão nas cordas. Dá para tocar por cima.',ganho:2.1,seco:true}
+}
+let som='A',relogio=null,quadro,fila=[],passo=0,hora=0,soando=[],vez=0
+const vivos=new Set()
+function mao(letra,t){
+  const s=sons[som],sobe=letra==='u',mudo=letra==='x'
+  if(letra==='.')return
+  const liga=(buf,quando,vol,filtro,cai,taxa=1)=>{
+    const n=ctx.createBufferSource(),g=ctx.createGain(),q=ctx.createBiquadFilter();n.buffer=buf;n.playbackRate.value=taxa
+    q.type=filtro[0];q.frequency.value=filtro[1];q.Q.value=filtro[2]||.7
+    g.gain.setValueAtTime(vol,quando);if(cai)g.gain.setTargetAtTime(0,quando+.006,cai)
+    n.connect(q).connect(g).connect(s.corpo?saida.corpo:saida.seco);n.start(quando);if(cai)n.stop(quando+cai*9)
+    vivos.add(n);n.onended=()=>vivos.delete(n)
+    return {quieta(x){g.gain.cancelScheduledValues(x);g.gain.setTargetAtTime(0,x,.012);try{n.stop(x+.1)}catch{}}}
+  }
+  if(s.seco)return void liga(ruido(),t,s.ganho*(mudo?.9:sobe?.45:.75),['bandpass',mudo?900:sobe?4200:2300,1.1],mudo?.018:.04)
+  let cordas=formas[$('#acorde').value].map((m,c)=>({m,c})).filter(x=>x.m!=null)
+  if(sobe)cordas=cordas.slice(-4).reverse()
+  if(s.palheta)liga(ruido(),t,s.palheta,['bandpass',sobe?3800:2600,1],.012)
+  cordas.forEach(({m,c},i)=>{
+    const q=t+i*.011,v=s.ganho*(mudo?.8:sobe?.6:.8)*(1-i*.03),f=['lowpass',mudo?900:s.corte*(sobe?1.2:1)]
+    soando[c]?.forEach(x=>x.quieta(q))
+    soando[c]=[liga(s.nota(m),q,v,f,mudo?.018:0)]
+    if(s.dobra)soando[c].push(liga(s.nota(m),q+.004,v*.55,f,mudo?.018:0,1.0025))
+  })
+}
+const atual=()=>batidas[$('#batida').value]
+function para(){clearInterval(relogio);cancelAnimationFrame(quadro);relogio=null;fila=[];for(const n of vivos)try{n.stop()}catch{};vivos.clear();soando=[]
+  $('#passos .on')?.classList.remove('on');$('#tocar').textContent='Tocar';$('#agora').textContent=''}
+async function toca(){
+  const eu=++vez;para()
+  if(!ctx){ctx=new AudioContext();const c=ctx.createDynamicsCompressor();c.threshold.value=-12;c.connect(ctx.destination);const w=madeira();w.connect(c);saida={seco:c,corpo:w}}
+  await ctx.resume();if(eu!==vez)return
+  const s=sons[som];if(s.nota)formas[$('#acorde').value].forEach(m=>m!=null&&s.nota(m))
+  passo=0;hora=ctx.currentTime+.09
+  const adianta=()=>{const [,bpm,tempos,p]=atual();while(hora<ctx.currentTime+.14){mao(p[passo],hora);fila.push([passo,hora]);hora+=60/bpm*tempos/p.length;passo=(passo+1)%p.length}}
+  adianta();relogio=setInterval(adianta,30)
+  const acende=()=>{let k;while(fila[0]?.[1]<=ctx.currentTime)k=fila.shift();if(k){$('#passos .on')?.classList.remove('on');$('#passos').children[k[0]].classList.add('on')}quadro=requestAnimationFrame(acende)};acende()
+  $('#tocar').textContent='Parar';$('#agora').textContent='Tocando '+som+': '+s.nome
+}
+function desenha(){
+  const [,,tempos,p]=atual(),por=p.length/tempos
+  $('#passos').replaceChildren(...[...p].map((l,i)=>{const e=document.createElement('li'),n=document.createElement('small');e.textContent={d:'↓',u:'↑',x:'×','.':'\u00a0'}[l];n.textContent=i%por?'':i/por+1;e.append(n);return e}))
+  for(const b of $('#sons').children)b.ariaPressed=String(b.value===som)
+}
+for(const [k,s] of Object.entries(sons)){const b=document.createElement('button');b.value=k;b.innerHTML='<b>'+k+'</b><span>'+s.nome+'</span><small>'+s.diz+'</small>';b.onclick=()=>{som=k;desenha();toca()};$('#sons').append(b)}
+batidas.forEach((b,i)=>$('#batida').add(new Option(b[0],i)))
+$('#batida').onchange=()=>{const t=relogio;para();desenha();if(t)toca()}
+$('#acorde').onchange=()=>relogio&&toca()
+$('#tocar').onclick=()=>{if(relogio){vez++;para()}else toca()}
+desenha()
+</script></html>

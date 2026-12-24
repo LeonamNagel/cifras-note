@@ -193,6 +193,7 @@ export function setupPhone({main,icon,toast,roll,wake,playing,now,home,go,next,i
     tool.ariaPressed=String(recording)
     tool.querySelector('span').textContent=recording?'Parar '+record.textContent:'Gravar'
     sheet.querySelector('[value="#pianoOpen"]').disabled=$('#pianoOpen').hidden
+    sheet.querySelector('[value="#strumOpen"]').disabled=$('#strumOpen').hidden
     sheet.querySelector('[value=full]').hidden=!document.fullscreenEnabled
   }
   new MutationObserver(()=>{

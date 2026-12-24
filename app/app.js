@@ -7,6 +7,7 @@ import {setupGuitar} from './guitar.js'
 import {setupTuner} from './afinador.js'
 import {setupPiano} from './piano.js'
 import {setupListen} from './ouvir.js'
+import {setupStrum,loadIndex,videoOf} from './batidas.js'
 import {setupHistory} from './historico.js'
 import {rehearsal} from './rehearsal.js'
 import {setupStorage} from './storage.js'
@@ -35,6 +36,7 @@ const icons = {
   tune:'M4 7h9m5 0h2M4 17h2m5 0h9M18 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M11 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
   undo:'M9 7l-5 5 5 5M4 12h11a5 5 0 0 1 0 10',rec:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   play:'M7 4.5v15l12-7.5z',
+  strum:'M7 4v15m-3-3l3 3 3-3M17 20V5m-3 3l3-3 3 3',
   tuner:'M4 18a8 8 0 0 1 16 0M12 18l4-8M12 5v2',
 }
 const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`
@@ -383,6 +385,7 @@ function select(anchor,keep=false){
   plays.open(song)
   layout()
   piano.load()
+  strum.load()
   listen.load(true)
   document.title=song.name+' · Cifras Note'
 }
@@ -628,7 +631,7 @@ onkeydown=e=>{
   if($('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey) return
   if(e.defaultPrevented || e.target.closest('input,textarea,select,[contenteditable]'))return
   if(e.key==='Escape' && document.body.classList.contains('stage')){full.click();return}
-  const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming',d:'#distance',p:'#pianoOpen',o:'#listenOpen'}[e.key.toLowerCase()]
+  const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming',d:'#distance',p:'#pianoOpen',o:'#listenOpen',b:'#strumOpen'}[e.key.toLowerCase()]
   if(hot && !e.repeat){e.preventDefault();$(hot).click();return}
   // O botão desabilitado no limite também segura o atalho.
   const zoomKey={'-':'#less','_':'#less','=':'#more','+':'#more'}[e.key]
@@ -707,7 +710,7 @@ $('#distance').onclick=()=>{
   else layout()
   // De longe, as mãos estão no violão. A escuta já começa ligada.
   // Com o piano aberto, o alto-falante confundiria a escuta: ela espera ele fechar.
-  if(distance && !listening && !piano.opened() && (window.SpeechRecognition || window.webkitSpeechRecognition))$('#voice').click()
+  if(distance && !listening && !piano.opened() && !strum.opened() && (window.SpeechRecognition || window.webkitSpeechRecognition))$('#voice').click()
 }
 $('#stageVoice').onclick=()=>{
   $('#stageVoice').blur()
@@ -758,7 +761,7 @@ const piano=setupPiano({
   tune:guitar.move,toast,
   resize(){
     pianoShown=piano.opened()
-    if(pianoShown)listen.close()
+    if(pianoShown){listen.close();strum.close()}
     sliding=voiceSliding || pianoShown
     layout()
   },
@@ -770,11 +773,30 @@ const piano=setupPiano({
   resume:()=>{if(!listening)$('#voice').click()}
 })
 // O vídeo e o piano não tocam juntos.
-const listen=setupListen({getSong:()=>song,getId:()=>songId(base),read,write,tune:guitar.move,isPhone,
+const listen=setupListen({getClip:videoOf,getSong:()=>song,getId:()=>songId(base),read,write,tune:guitar.move,isPhone,
   resize(){
-    if(listen.opened() && piano.opened())$('#pianoClose').click()
+    if(listen.opened()){
+      if(piano.opened())$('#pianoClose').click()
+      strum.close()
+    }
     layout()
   }
+})
+// A batida também toca sozinha.
+const strum=setupStrum({getSong:()=>song,toast,
+  resize(){
+    if(strum.opened()){
+      if(piano.opened())$('#pianoClose').click()
+      listen.close()
+    }
+    layout()
+  },
+  pause(){
+    const active=listening
+    if(active)voice.stop()
+    return active
+  },
+  resume:()=>{if(!listening)$('#voice').click()}
 })
 const importer=$('#importer'), target=$('#target'), input=$('#text')
 $('#add').onclick=()=>{
@@ -860,6 +882,7 @@ if(read('cifras:version:'+songId(loaded),'').startsWith('simplificada'))await lo
 if(isPhone())far(true)
 select(session.id===songId(base)?session.position:null)
 if(link)browse.record(base)
+loadIndex().then(()=>{strum.load();listen.load(true)})
 const storage=setupStorage(toast)
 if(!loaded.variants.some(v=>v.variant.startsWith('simplificada')))await loadExtras(loaded)
 await fillCatalog(songs,first,()=>{

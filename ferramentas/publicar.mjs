@@ -34,6 +34,13 @@ export async function build(from=root,to=site,content=from){
     for(const file of files)await cp(path.join(content,name,file),path.join(to,name,file))
     count[name]=files.length
   }
+  // As batidas são um extra: sem elas, o app só não mostra o botão.
+  const beats=path.join(content,'batidas','indice.json')
+  if(await exists(beats)){
+    await mkdir(path.join(to,'batidas'))
+    await cp(beats,path.join(to,'batidas/indice.json'))
+    count.batidas=Object.keys(JSON.parse(await readFile(beats,'utf8'))).length
+  }
   await speed(to)
   return count
 }
@@ -88,7 +95,7 @@ export function config(account,empty=false){
 const DOMAIN='https://cifrasnote.leonamnagel.com.br'
 // As cifras são de terceiros. Sem o login na frente de todos os endereços, nada sobe.
 export async function guarded(account,ask=fetch){
-  for(const address of [account.endereco,DOMAIN])for(const file of ['/','/app/app.js','/cifras/teste.txt','/melodias/indice.json','/dados/ajustes.json']){
+  for(const address of [account.endereco,DOMAIN])for(const file of ['/','/app/app.js','/cifras/teste.txt','/melodias/indice.json','/batidas/indice.json','/dados/ajustes.json']){
     const response=await ask(address+file,{redirect:'manual',headers:{'User-Agent':'cifras-note-publicar/1.0'}})
     const to=response.headers.get('Location')
     if(response.status!==302 || !to || new URL(to,address).origin!==account.equipe)return false
@@ -101,7 +108,7 @@ const read=async args=>(await promisify(execFile)('npx',[...TOOL,...args],{cwd:c
 
 // As cifras e as melodias não estão no GitHub. Ficam num armazenamento privado,
 // que o site não alcança, para dar para publicar sem o computador.
-const CONTENT=[['cifras','.txt'],['melodias','.json']]
+const CONTENT=[['cifras','.txt'],['melodias','.json'],['batidas','indice.json']]
 const plain=/^[\w.-]+$/
 export async function gather(folder,end){
   const texts={}
@@ -126,6 +133,7 @@ async function saveContent(account){
   try{
     let changed=false
     for(const [name,end] of CONTENT){
+      if(name==='batidas' && !await exists(path.join(root,name,end)))continue
       const texts=await gather(path.join(root,name),end),total=Object.keys(texts).length,body=JSON.stringify(texts)
       if(!total || shrunk(total,marks[name]?.total || 0))throw Error('A pasta '+name+'/ tem '+total+' arquivos e a nuvem tem '+(marks[name]?.total || 0)+'. Nada foi trocado.')
       if(marks[name]?.marca===mark(body))continue
@@ -139,12 +147,13 @@ async function saveContent(account){
       await writeFile(path.join(temp,'marcas'),JSON.stringify(marks))
       await store(account,'marcas',path.join(temp,'marcas'))
     }
-    console.log('Conteúdo na nuvem: '+CONTENT.map(([name])=>marks[name].total+' '+name).join(', ')+(changed?'.':', sem mudança.'))
+    console.log('Conteúdo na nuvem: '+CONTENT.filter(([name])=>marks[name]).map(([name])=>marks[name].total+' '+name).join(', ')+(changed?'.':', sem mudança.'))
   }finally{await rm(temp,{recursive:true})}
 }
 async function loadContent(account){
   const folder=await mkdtemp(path.join(tmpdir(),'cifras-site-'))
-  await Promise.all(CONTENT.map(async([name,end])=>spread(await stored(account,name),path.join(folder,name),end)))
+  const marks=await stored(account,'marcas')
+  await Promise.all(CONTENT.filter(([name])=>marks[name]).map(async([name,end])=>spread(await stored(account,name),path.join(folder,name),end)))
   return folder
 }
 // O site segue a main do GitHub, que também muda pelo celular. Publicar daqui

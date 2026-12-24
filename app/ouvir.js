@@ -5,12 +5,12 @@ const $=s=>document.querySelector(s)
 const YT='https://www.youtube.com'
 const step=n=>(n>0?'+':'−')+Math.abs(n)+(Math.abs(n)===1?' semitom':' semitons')
 
-export function setupListen({getSong,getId,read,write,tune,resize,isPhone}){
+export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhone}){
   const panel=$('#listen'),button=$('#listenOpen'),stage=$('#listenVideo'),more=$('#listenMore'),extra=$('#listenExtra')
   let frame=null,playing=null,found=false,trouble='',timer
   const opened=()=>!panel.hidden
   const key=()=>'video:'+getId()
-  const current=()=>videoFor(getSong().slug,getSong().variant,read('cifras:'+key(),null))
+  const current=()=>videoFor(getSong().slug,getSong().variant,read('cifras:'+key(),null),getClip(getSong()))
   const wanted=()=>semitones(getSong().shift,current()?.desvio || 0)
 
   function send(){
@@ -26,6 +26,8 @@ export function setupListen({getSong,getId,read,write,tune,resize,isPhone}){
   }
   function draw(){
     const {key:tone,shift}=getSong(),video=current(),n=wanted()
+    // Só dez vídeos tiveram o tom medido. Nos outros, quem confere é o ouvido.
+    const same=video?.conferir?'Vídeo no tom original. Se não bater com a cifra, acerte em …':'Vídeo no tom original, igual à cifra.'
     $('#listenTone').textContent='Tom '+(tone || '')+(shift?' ('+(shift>0?'+':'−')+Math.abs(shift)+')':'')
     $('#listenSearch').href=searchUrl(getSong())
     $('#listenYouTube').hidden=!video
@@ -37,8 +39,7 @@ export function setupListen({getSong,getId,read,write,tune,resize,isPhone}){
     $('#listenAdjust').hidden=!video
     $('#listenOffset').textContent=video?.desvio?step(video.desvio):'Mesmo tom'
     $('#listenStatus').textContent=!video?'':trouble?trouble:
-      found?n?'Vídeo '+step(n)+', junto com a cifra.':'Vídeo no tom original, igual à cifra.':
-      !n?'Vídeo no tom original, igual à cifra.':
+      found?n?'Vídeo '+step(n)+', junto com a cifra.':same:!n?same:
       found===null?isPhone()?'No celular o vídeo toca no tom original. A cifra pede '+step(n)+'.':
         'Vídeo no tom original. Para ele ir a '+step(n)+', ligue a extensão do Cifras Note no Chrome.':'Ajustando o tom…'
     // Por número, o YouTube barra os vídeos das gravadoras. Por nome, eles tocam.

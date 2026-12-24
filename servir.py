@@ -10,7 +10,7 @@ from pathlib import Path
 PORTA = 4184
 ORIGENS = {f'http://{nome}:{PORTA}' for nome in ('127.0.0.1', 'localhost')}
 GRAVACOES = Path(os.environ.get('CIFRAS_GRAVACOES') or Path(__file__).resolve().parent / 'gravacoes')
-PUBLICO = {'index.html', 'manifest.webmanifest', 'sw.js', 'app', 'imagens', 'cifras', 'melodias'}
+PUBLICO = {'index.html', 'manifest.webmanifest', 'sw.js', 'app', 'imagens', 'cifras', 'melodias', 'batidas'}
 LIMITE = 200 * 1024 * 1024
 # Tom, capo, oitava, favoritos e músicas importadas. O navegador pode apagar o
 # que guarda, e outro endereço começa vazio. Esta cópia fica no disco.
