@@ -1,8 +1,8 @@
 import {excerpt} from '../app/library.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {clean,rank,profile,affinity,overlap,sequence,interleave} from '../app/luau.js'
-import {known,styles,stylesOf} from '../app/estilos.js'
+import {clean,rank,profile,affinity,overlap,sequence,interleave,alike} from '../app/luau.js'
+import {known,styles,stylesOf,moods,moodsOf,moodSongs} from '../app/estilos.js'
 import {songs as guides} from '../app/songs.js'
 import {repertorio} from '../app/repertorio.js'
 
@@ -89,4 +89,28 @@ test('pôr um estilo inteiro na fila intercala os artistas sem perder música',(
     const repeats=list.filter((t,i)=>i && t.artist===list[i-1].artist).length
     assert.equal(repeats,Math.max(0,most*2-1-tracks.length),style)
   }
+})
+
+test('progressões parecidas valem em qualquer tom e a partir de qualquer acorde',()=>{
+  const start=sample('a','G D Em C G D Em C G')
+  const ready=sample('b','C G/B D7 Em C G D Em C')
+  const moved=sample('c','A E F#m D A E F#m D A')
+  const flats=sample('d','Ab Eb Fm Db Ab Eb Fm Db Ab')
+  const passage=sample('e','G D Em A B7 F#m C#m A')
+  const none=sample('f','Dm Dm Dm')
+  const found=alike(start,[none,passage,moved,start,ready,flats])
+  assert.deepEqual(found.map(r=>[r.track.id,r.group]),[['b','ready'],['c','moved'],['d','moved'],['e','passage']])
+  assert.deepEqual(found[1].names,['A','E','F#m','D'])
+  assert.equal(alike(start,[{...ready,capo:2}])[0].group,'moved')
+  assert.deepEqual(alike(start,[sample('g','G D E C G D E C G')]).filter(r=>r.group!=='passage'),[],'menor não é maior')
+  assert.deepEqual(alike(none,[start]),[])
+})
+
+test('cada clima já vem com bastante música, todas do catálogo',()=>{
+  const catalog=[...guides,...repertorio],slugs=new Set(catalog.map(s=>s.slug))
+  assert.deepEqual(moodSongs.filter(slug=>!slugs.has(slug)),[],'estilos.js cita música que não existe')
+  for(const mood of moods)assert.ok(catalog.filter(s=>moodsOf(s).includes(mood)).length>=100,mood)
+  assert.deepEqual(moods.filter(m=>styles.includes(m)),[],'clima e estilo com o mesmo nome confundem')
+  const track={...sample('a','G D C'),moods:['Românticas']}
+  assert.deepEqual(sequence(null,[track,sample('b','G D C')],'Românticas'),[track])
 })

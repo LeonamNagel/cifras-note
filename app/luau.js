@@ -44,13 +44,14 @@ export function profile(song){
   const chords=chordList(song)
   const distinct=[...new Set(chords)]
   const count=distinct.length
-  let shapes
+  let shapes,drawing
   function positionsForSong(){
     return shapes ??= distinct.map(c=>positions(c)[0])
   }
   const pairs=new Set(chords.slice(1).map((c,i)=>chords[i]+' '+c))
   return {id:id(song),artist:artist(song),key:song.key,capo:song.capo || 0,
     tuning:song.specialTuning || song.tuningOffset || 0,count,chords,pairs,
+    get shape(){return drawing ??= shape(chords)},
     get barre(){
       if(song.specialTuning)return ''
       const shapes=positionsForSong()
@@ -77,6 +78,73 @@ export function overlap(a,b){
   return []
 }
 
+// Só a fundamental e se é menor: G7, Gsus4 e G/B contam como G.
+const notes={C:0,D:2,E:4,F:5,G:7,A:9,B:11}
+export function plain(chord){
+  const parts=chord.match(/^([A-G])([#♯b♭]?)(.*)$/)
+  if(!parts)return null
+  const root=(notes[parts[1]]+(/[#♯]/.test(parts[2])?1:/[b♭]/.test(parts[2])?11:0))%12
+  return {root,minor:/^(?:m(?!aj)|-|dim|°|º|ø)/.test(parts[3])}
+}
+const same=(a,b)=>a && b && a.root===b.root && a.minor===b.minor
+const steps=part=>part.map(c=>(c.root-part[0].root+12)%12+(c.minor?'m':'')).join(' ')
+const count=(map,key,weight,part,root)=>{
+  const item=map.get(key) || {names:part.map(c=>c.name),size:part.length,root,weight:0}
+  item.weight+=weight
+  map.set(key,item)
+}
+// O desenho da harmonia, sem depender do tom. Em turns ficam as sequências que
+// se repetem, a partir de qualquer acorde: G D Em C, C G D Em e A E F#m D são a
+// mesma. Em moves ficam as passagens de três acordes. O peso é a parte da
+// música que cada uma ocupa.
+export function shape(chords){
+  const all=[],turns=new Map(),moves=new Map()
+  for(const name of chords){
+    const chord=plain(name)
+    if(chord && !same(all.at(-1),chord))all.push({...chord,name})
+  }
+  for(let i=0;i<all.length;){
+    // A volta mais curta que recomeça igual. A de dois acordes precisa insistir.
+    const size=[2,3,4,5,6].find(n=>same(all[i],all[i+n]) && (n>2 || same(all[i+1],all[i+3])))
+    if(!size){i++;continue}
+    const part=all.slice(i,i+size)
+    const [key,root]=part.map((c,at)=>[steps([...part.slice(at),...part.slice(0,at)]),c.root]).sort(([a],[b])=>a<b?-1:a>b?1:0)[0]
+    count(turns,key,size/all.length,part,root)
+    i+=size
+  }
+  for(let i=0;i+3<=all.length;i++){
+    const part=all.slice(i,i+3)
+    count(moves,steps(part),1/(all.length-2),part,part[0].root)
+  }
+  return {turns,moves}
+}
+function common(mine,other){
+  let score=0,best=0,part=null
+  for(const [key,a] of mine){
+    const b=other.get(key)
+    if(!b)continue
+    // Quase toda música tem um vaivém de dois acordes, então ele vale menos.
+    const value=Math.min(a.weight,b.weight)*(a.size===2?.4:1)
+    score+=value
+    if(value>best){best=value;part={names:b.names,level:a.root===b.root}}
+  }
+  return {score,...part}
+}
+// As músicas que mais se parecem com a atual, em três grupos: a mesma sequência
+// sem mudar tom, capo nem afinação, a mesma sequência em outro tom, e só
+// passagens em comum. Em cada grupo, da mais para a menos parecida.
+const order=['ready','moved','passage']
+export function alike(a,tracks,limit=60){
+  return tracks.filter(b=>b.id!==a.id).map(b=>{
+    const turn=common(a.shape.turns,b.shape.turns),move=common(a.shape.moves,b.shape.moves)
+    const loop=turn.score>=.15
+    const {names,level}=loop?turn:move
+    const ready=!!level && a.capo===b.capo && a.tuning===b.tuning
+    return {track:b,names,score:(loop?1+turn.score:0)+move.score/2,group:!loop?'passage':ready?'ready':'moved'}
+  }).filter(r=>r.names).sort((x,y)=>y.score-x.score).slice(0,limit)
+    .sort((x,y)=>order.indexOf(x.group)-order.indexOf(y.group))
+}
+
 export function affinity(a,b){
   if(!a || a.capo!==b.capo || a.tuning!==b.tuning)return 0
   let shared=0
@@ -88,9 +156,8 @@ export const fits=(t,mode,start)=>!!t.count && !!(
   mode==='easy'?t.difficulty==='easy':
   mode==='favorites'?t.favorite:
   mode==='known'?t.known:
-  mode==='similar'?affinity(start,t)>0:
   mode==='medley'?overlap(start,t).length:
-  mode==='mix' || mode==='random' || t.mood===mode || t.style===mode || t.styles?.includes(mode))
+  mode==='mix' || mode==='random' || t.mood===mode || t.style===mode || t.styles?.includes(mode) || t.moods?.includes(mode))
 
 // Sorteia uma lista inteira sem repetir artista em seguida, enquanto der. Quem
 // tem mais músicas sai mais vezes, para não sobrar tudo junto no final.
@@ -116,8 +183,8 @@ export function interleave(tracks,start,random=Math.random){
   return result
 }
 
-// Ranqueie cada transição de novo. O estilo vem de estilos.js e do que a pessoa
-// marcou. Não infira época ou energia do artista.
+// Ranqueie cada transição de novo. Estilo e clima vêm de estilos.js e do que a
+// pessoa marcou. Não infira a energia pelo artista.
 export function sequence(start,tracks,mode,limit=5){
   const candidates=tracks.filter(t=>t.id!==start?.id && fits(t,mode,start))
   const result=[]
@@ -125,7 +192,7 @@ export function sequence(start,tracks,mode,limit=5){
   while(candidates.length && result.length<limit){
     let best=-Infinity, choice
     for(const t of candidates){
-      const together=mode==='similar' || mode==='medley'
+      const together=mode==='medley'
       const base=together?start:last
       const sameKey=base?.key && base.key===t.key
       const familiar=Number(!!t.favorite)+Number(t.status==='learned')

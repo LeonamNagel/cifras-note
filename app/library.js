@@ -1,5 +1,5 @@
-import {artist,clean,id,rank,profile,overlap,sequence,fits,interleave} from './luau.js'
-import {styles,stylesOf} from './estilos.js'
+import {artist,clean,id,rank,profile,overlap,sequence,fits,interleave,alike} from './luau.js'
+import {styles,stylesOf,moods,moodsOf} from './estilos.js'
 import {wasPlayed} from './tocadas.js'
 import {isChord} from './parser.js'
 
@@ -24,8 +24,6 @@ function select(label,options){
   for(const [value,text] of options)el.add(new Option(text,value))
   return el
 }
-const moods=['Todo mundo canta','Acústico e tranquilo','Reggae e praia','Rock nacional','Nostalgia dos anos 90 e 2000','Românticas']
-const personal=moods.filter(m=>!styles.includes(m))
 const options=values=>values.map(v=>[v,v])
 const unique=values=>[...new Set(values.filter(Boolean))].sort(locales)
 const reads=(read,key)=>{
@@ -61,7 +59,8 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
   let filter='all',byArtist='',active,buttons,profiles=new Map()
   // No Modo Luau, uma parte por vez: a fila, os repertórios ou as sugestões.
   let part='queue',opened=null,adding=null,cleared=null
-  let seen=new Set(),played=null
+  // A lista de sugestões aberta e a ordem de cada uma, que não muda sozinha.
+  let idea=null,order=new Map(),played=null
   // Conta como conhecida a favorita, a aprendida ou a já tocada neste login.
   const familiar=(key,data)=>data.favorite || data.status==='learned' ||
     (played??=new Set(reads(read,'history').filter(wasPlayed).map(p=>p.song))).has(key)
@@ -100,7 +99,9 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
       const {mood,style,energy}=tags[key] || {}
       profiles.set(key,Object.assign(data,{mood,style,energy,favorite:favorites.has(key),
         recent:recent.includes(key),status:read('cifras:practice:'+key,{}).status,
-        styles:[...new Set([...stylesOf(s),style].filter(v=>v && typeof v==='string'))]}))
+        // Reggae e praia e Rock nacional já foram climas. O que foi marcado assim conta como estilo.
+        styles:[...new Set([...stylesOf(s),style,styles.includes(mood) && mood].filter(v=>v && typeof v==='string'))],
+        moods:[...new Set([...moodsOf(s),mood].filter(m=>moods.includes(m)))]}))
       data.known=familiar(key,data)
     }
     return profiles.get(key)
@@ -142,7 +143,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
       filters.append(field)
     }
     filters.append(button('Limpar filtros',()=>{clear();render()}))
-    filters.append(node('small','Dificuldade estimada pelas posições sugeridas e quantidade de acordes. O estilo vem do artista e soma com o que você marcar. O clima é só o que você marcar.'))
+    filters.append(node('small','Dificuldade estimada pelas posições sugeridas e quantidade de acordes. Estilo e clima já vêm sugeridos e somam com o que você marcar.'))
   }
   function clear(){
     for(const key in criteria)delete criteria[key]
@@ -153,7 +154,8 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     return Object.entries(criteria).every(([key,value])=>!value || (
       key==='count'?p.count>0 && p.count<=Number(value):
       key==='capo'?(p.capo?'yes':'no')===value:
-      key==='style'?p.styles.includes(value):p[key]===value))
+      key==='style'?p.styles.includes(value):
+      key==='mood'?p.moods.includes(value):p[key]===value))
   }
   function updateQueue(keys){
     queue=[...new Set(keys)]
@@ -187,13 +189,14 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     list.append(row)
     return row
   }
-  function result(s){
+  // Com next, o ＋ põe a música no começo da fila, logo depois da atual.
+  function result(s,passage='',next=false){
     const pick=()=>{
       toggle(adding,id(s))
       update()
     }
     // Montando um repertório, o toque na música escolhe em vez de abrir.
-    const row=adding?addSong(s,'',pick):addSong(s)
+    const row=adding?addSong(s,'',pick):addSong(s,passage)
     const star=button('',()=>{
       if(favorites.has(id(s)))favorites.delete(id(s))
       else favorites.add(id(s))
@@ -205,6 +208,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     const add=button('',()=>{
       if(adding)return pick()
       if(queue.includes(id(s)))updateQueue(queue.filter(key=>key!==id(s)))
+      else if(next)updateQueue([id(s),...queue])
       else enqueue([id(s)])
       update()
     },'addQueue')
@@ -225,7 +229,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
       add.disabled=id(s)===id(current())
       add.textContent=add.disabled?'♪':queued?'✓':'＋'
       add.ariaPressed=String(queued)
-      add.title=add.ariaLabel=(add.disabled?'Tocando · ':queued?'Remover da fila · ':'Adicionar à fila · ')+s.name
+      add.title=add.ariaLabel=(add.disabled?'Tocando · ':queued?'Remover da fila · ':next?'Tocar a seguir · ':'Adicionar à fila · ')+s.name
     }
     update()
     row.append(star,add)
@@ -237,19 +241,6 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
   setName.maxLength=60
   setName.oninput=()=>setName.setCustomValidity('')
   include.type='checkbox'
-  const mode=node('select')
-  mode.ariaLabel='Tipo de sugestão'
-  for(const [group,list] of [
-    ['Para a roda',[['mix','Mistura da casa'],['known','As que eu já toco'],['easy','Só as fáceis'],['favorites','Favoritas'],['random','Surpreenda-me']]],
-    ['Por estilo',options(styles)],
-    ['Combinar com a música atual',[['similar','Progressões parecidas'],['medley','Medley · mesma passagem']]],
-    ['Clima que você marcou',options(personal)]
-  ]){
-    const box=node('optgroup')
-    box.label=group
-    box.append(...list.map(([value,text])=>new Option(text,value)))
-    mode.append(box)
-  }
   function configure(){
     const key=id(current()),data=tags[key] || {}
     const form=node('dialog','','tagEditor')
@@ -258,6 +249,8 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
       style:node('input'),alias:node('input'),
       energy:select('Energia',[['','Sem marcação'],['1','Tranquila'],['2','Moderada'],['3','Animada']])}
     form.append(node('h2',current().name))
+    const given=[...stylesOf(current()),...moodsOf(current())]
+    if(given.length)form.append(node('small','O app já põe em: '+given.join(', ')+'. O que você marcar aqui soma.'))
     for(const [key,label] of Object.entries({mood:'Clima',style:'Estilo musical',energy:'Energia',alias:'Apelidos para busca'})){
       const wrap=node('label',label)
       fields[key].value=data[key] || ''
@@ -265,6 +258,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
       wrap.append(fields[key])
       form.append(wrap)
     }
+    if(!fields.style.value && styles.includes(data.mood))fields.style.value=data.mood
     const actions=node('div','','actions')
     actions.append(button('Cancelar',()=>form.close()),button('Salvar',()=>{
       tags[key]=Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.value.trim()]))
@@ -325,13 +319,13 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     start.energy=tags[id(now)]?.energy
     const parts=node('div','','parts')
     for(const [name,label] of [['queue','Na fila · '+queue.length],['sets','Repertórios · '+sets.length],['ideas','Sugestões']]){
-      const tab=button(label,()=>{opened=null;luauPart(name)})
+      const tab=button(label,()=>{opened=idea=null;luauPart(name)})
       tab.ariaPressed=String(part===name)
       parts.append(tab)
     }
     list.append(parts)
     if(part==='sets')opened?openedSet(opened):allSets(now)
-    else if(part==='ideas')ideas(now,start)
+    else if(part==='ideas')idea?openedIdea(now,start):allIdeas(now,start)
     else upNext(now,start)
   }
   function upNext(now,start){
@@ -416,42 +410,85 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     if(!set.ids.length)list.append(node('p','Nenhuma música ainda.','empty'))
     ordered(set.ids,keys=>{set.ids=keys;save('sets',sets)},'do repertório')
   }
-  function ideas(now,start){
-    const panel=node('div','','luauTools')
-    mode.onchange=()=>{seen.clear();render(true)}
-    const connecting=['similar','medley'].includes(mode.value)
-    const from=!connecting && peek()?get(find(queue.at(-1)) || peek()):start
-    const data=songs.filter(s=>!queue.includes(id(s)) && id(s)!==start.id).map(get)
-    const all=data.filter(t=>t.id!==from?.id && fits(t,mode.value,from))
-    // “Outras” passa adiante. Quando acabam, a volta recomeça.
-    let fresh=all.filter(t=>!seen.has(t.id))
-    if(!fresh.length){seen.clear();fresh=all}
-    const mix=sequence(from,fresh,mode.value,8)
-    list.append(node('h4',connecting?'Combine com '+now.name:'O app sugere, você põe na fila'))
-    panel.append(mode)
-    if(!connecting && mix.length){
-      const put=keys=>{enqueue(keys);luauPart('queue')}
-      panel.append(button(mix.length===1?'Pôr na fila':'Pôr estas '+mix.length+' na fila',()=>put(mix.map(t=>t.id)),'primary'))
-      if(all.length>mix.length){
-        panel.append(button('Outras',()=>{mix.forEach(t=>seen.add(t.id));render()},'','Ver outras sugestões'))
-        if(!['mix','random'].includes(mode.value))
-          panel.append(button('Pôr todas · '+all.length,()=>put(interleave(all,from).map(t=>t.id)),'','Pôr todas as '+all.length+' na fila, intercalando os artistas'))
+  // As músicas de cada lista. A mistura é uma seleção, as outras vêm inteiras.
+  const connecting=name=>name==='similar' || name==='medley'
+  function tracksFor(name,start){
+    const data=songs.map(get).filter(t=>t.id!==start.id)
+    if(name==='similar')return alike(start,data).map(r=>r.track)
+    return name==='mix'?data:data.filter(t=>fits(t,name,start))
+  }
+  function allIdeas(now,start){
+    const extra=unique(songs.flatMap(s=>get(s).styles)).filter(name=>!styles.includes(name))
+    const groups=[
+      ['Combinar com '+now.name,[['similar','Progressões parecidas'],['medley','Medley, mesma passagem']]],
+      ['Para a roda',[['mix','Mistura da casa'],...options(moods),['easy','Só as fáceis'],['known','As que eu já toco'],['favorites','Favoritas']]],
+      ['Por estilo',options([...styles,...extra])]
+    ]
+    for(const [title,lists] of groups){
+      const rows=[]
+      for(const [name,label] of lists){
+        const tracks=tracksFor(name,start)
+        // Uma lista sem nada não ajuda ninguém.
+        if(!tracks.length)continue
+        const count=new Map()
+        for(const t of tracks)count.set(t.artist,(count.get(t.artist) || 0)+1)
+        const top=[...count].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([artist])=>artist)
+        const row=node('div','','track')
+        const open=button('',()=>{idea={name,label,song:start.id};render()},'trackName')
+        const text=node('b',label)
+        text.append(node('small',name==='similar'?'Mesma sequência de acordes, em qualquer tom':
+          name==='medley'?'O fim desta é o começo da outra':name==='mix'?'Um pouco de tudo, pronta para tocar':top.join(', ')))
+        open.append(text,node('span',name==='mix'?'30':String(tracks.length),'trackKey'))
+        row.append(open)
+        rows.push(row)
       }
+      if(rows.length)list.append(node('h4',title),...rows)
     }
-    panel.append(button('Marcar clima e estilo',configure))
-    list.append(panel)
-    if(mode.value==='similar' && mix.length)list.append(node('small','Uma ou mais trocas de acorde em comum. Toque em “A seguir” para colocar no início da fila.'))
-    if(!mix.length)list.append(node('p',mode.value==='known'?'Marque favoritas, músicas aprendidas no Ensaio, ou toque algumas. Elas aparecem aqui.':personal.includes(mode.value)?'Use “Marcar clima e estilo” nas músicas que combinam com esta noite.':mode.value==='medley'?'Sem outras entradas com os mesmos três ou mais acordes finais, capo e afinação.':'Sem sugestões disponíveis para essa escolha.','empty'))
-    if(mode.value==='medley' && mix.length)list.append(node('small','Fim e início em comum. Confira o ritmo antes de emendar.'))
-    for(const track of mix){
-      const passage=overlap(from,track)
-      const row=addSong(find(track.id),passage.length?passage:track.chords.slice(0,4))
-      row.append(button(mode.value==='medley'?'Emendar':connecting?'A seguir':'Pôr na fila',()=>{
-        if(connecting)updateQueue([track.id,...queue])
-        else enqueue([track.id])
-        render(true)
-      },'addQueue',(connecting?'Tocar a seguir · ':'Pôr na fila · ')+find(track.id).name))
-    }
+    const tools=node('div','','luauTools')
+    tools.append(button('Marcar clima e estilo de '+now.name,configure))
+    list.append(tools)
+  }
+  function openedIdea(now,start){
+    const {name,label}=idea,link=connecting(name)
+    // Quem abriu outra música vê o que combina com ela.
+    if(idea.song!==start.id){order.delete(name);idea.song=start.id}
+    const tracks=new Map(tracksFor(name,start).map(t=>[t.id,t]))
+    if(!order.has(name))order.set(name,(name==='mix'?sequence(start,[...tracks.values()],'mix',30):
+      link?[...tracks.values()]:interleave([...tracks.values()],start)).map(t=>t.id))
+    const keys=order.get(name).filter(key=>tracks.has(key))
+    // O que entrou depois, como uma cifra que acabou de carregar, vai para o fim.
+    if(name!=='mix')keys.push(...[...tracks.keys()].filter(key=>!keys.includes(key)))
+    list.append(node('h4',label+' · '+keys.length))
+    const tools=node('div','','luauTools')
+    const some=link?keys.slice(0,8):keys
+    const put=button(link && keys.length>8?'Pôr as 8 primeiras na fila':'Pôr todas na fila',()=>{enqueue(some);luauPart('queue')},'primary')
+    put.disabled=!keys.length
+    tools.append(button('← Voltar',()=>{idea=null;render()}),put)
+    if(!link)tools.append(button('Misturar',()=>{
+      order.set(name,(name==='mix'?sequence(null,[...tracks.values()],'random',30):interleave([...tracks.values()])).map(t=>t.id))
+      render()
+    }))
+    if(keys.length)tools.append(button('Salvar como repertório',()=>{
+      const title=link?label+' · '+now.name:label
+      let free=title
+      for(let n=2;sets.some(s=>clean(s.name)===clean(free));n++)free=title+' '+n
+      opened={name:free,ids:[...keys]}
+      sets.push(opened)
+      save('sets',sets)
+      idea=null
+      luauPart('sets')
+    }))
+    list.append(tools)
+    if(name==='similar'){
+      const found=alike(start,[...tracks.values()])
+      for(const [title,group] of [['Mesma sequência, já no mesmo tom','ready'],
+        ['Mesma sequência, em outro tom ou capo','moved'],['Passagens em comum','passage']]){
+        const part=found.filter(r=>r.group===group)
+        if(part.length)list.append(node('h4',title+' · '+part.length))
+        for(const {track,names} of part)result(find(track.id),names,true)
+      }
+    }else for(const key of keys)result(find(key),name==='medley'?overlap(start,tracks.get(key)):'',link)
+    if(name==='medley')list.append(node('small','Confira o ritmo antes de emendar.'))
   }
   // Misturar de novo sorteia outra ordem. A escolha fica para a próxima vez.
   function mixing(title){
@@ -615,7 +652,8 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
   }
   function open(tab){
     played=null
-    seen.clear()
+    order.clear()
+    idea=null
     profiles.clear()
     clear()
     setupFilters()
