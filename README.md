@@ -228,8 +228,10 @@ O app pode ficar hospedado no Cloudflare, atrás do login do Cloudflare Access. 
 node ferramentas/publicar.mjs
 ```
 
+A cada envio para a `main`, o Cloudflare roda os testes e publica sozinho com `--github`, sem o computador. As cifras e as melodias não estão no GitHub: vêm de um armazenamento privado. Rode o comando acima depois de baixar músicas novas, para guardar o conteúdo e publicar. Ele só publica se o código daqui for igual ao da `main`.
+
 O comando confere se o login está na frente do endereço, monta `nuvem/site/` com o app, as cifras e as melodias, publica e traz as gravações novas. Sem o login, ele para antes de enviar. A montagem junta todas as cifras num pacote, marca a versão no `sw.js` e escreve os cabeçalhos de segurança. O app publicado abre do cache e troca inteiro na abertura seguinte a uma publicação. `originais/`, `gravacoes/` e `dados/` nunca sobem. Com `--gravacoes`, só baixa as gravações.
 
-Os dados da conta ficam em `nuvem/conta.json`, fora do Git, com os campos `nome`, `endereco`, `equipe`, `aud`, `conta`, `kv` e `d1`. Na primeira vez, crie o banco com `nuvem/banco.sql`, publique com `--vazio`, ligue o Access no endereço e só então publique tudo.
+Os dados da conta ficam em `nuvem/conta.json`, fora do Git, com os campos `nome`, `endereco`, `equipe`, `aud`, `conta`, `kv`, `d1` e `conteudo`. Na publicação automática, o mesmo JSON vem da variável `CIFRAS_CONTA`. Na primeira vez, crie o banco com `nuvem/banco.sql`, publique com `--vazio`, ligue o Access no endereço e só então publique tudo.
 
 Os ajustes são separados por pessoa e sincronizam entre os aparelhos dela. Só o que mudou é enviado. Sem rede, a mudança espera no navegador. Cada gravação pode ter até 25 MB, com 20 por dia e 300 MB no total por pessoa.

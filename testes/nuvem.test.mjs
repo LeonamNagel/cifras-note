@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import worker from '../nuvem/worker.js'
 import {createSync} from '../app/nuvem.js'
-import {build,guarded,config,recording} from '../ferramentas/publicar.mjs'
+import {build,guarded,config,recording,gather,spread,shrunk} from '../ferramentas/publicar.mjs'
 
 const team='https://equipe.cloudflareaccess.com', site='https://cifras.exemplo.workers.dev', AUD='abc'
 const rsa={name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'}
@@ -195,6 +195,17 @@ test('monta só o que o app lê',async()=>{
     await rm(path.join(from,'cifras','a.txt'))
     await assert.rejects(build(from,to),/vazia/)
   }finally{await rm(from,{recursive:true})}
+})
+test('conteúdo guardado volta igual e recusa nome estranho',async()=>{
+  const folder=await mkdtemp(path.join(tmpdir(),'cifras-'))
+  try{
+    const texts={'a--b.txt':'[C]Olá\n','c.txt':'é'}
+    await spread(texts,path.join(folder,'cifras'),'.txt')
+    assert.deepEqual(await gather(path.join(folder,'cifras'),'.txt'),texts)
+    for(const name of ['../x.txt','a/b.txt','.oculto.txt','x.js'])await assert.rejects(spread({[name]:'x'},path.join(folder,'cifras'),'.txt'))
+    assert.equal(shrunk(1000,1309),true)
+    assert.equal(shrunk(1300,1309),false)
+  }finally{await rm(folder,{recursive:true})}
 })
 test('só publica com o login na frente de tudo',async()=>{
   const account={endereco:site,equipe:team},gate=to=>new Response(null,{status:302,headers:{Location:to}})
