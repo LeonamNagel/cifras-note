@@ -4,41 +4,66 @@ import {createGuess,tally} from '../app/palpite.js'
 
 const lines=['Rasga a noite sem estrelas','Canta a lua pela rua','Deixo a casa em silêncio','Deixo a casa em silêncio','Fui buscar tua canoa']
 function setup(options){
-  let time=0,job=null
+  let time=0,jobs=[],last=0
   const entries=[]
-  const guess=createGuess(lines,{...options,log:(tipo,dados)=>entries.push({tipo,...dados}),now:()=>time,
-    later:(fn,ms)=>{job={fn,at:time+ms};return 1},cancel:()=>{job=null}})
+  const guess=createGuess(lines,{...options,log:(tipo,dados)=>entries.push({t:time,tipo,...dados}),now:()=>time,
+    later:(fn,ms)=>{jobs.push({id:++last,fn,at:time+ms});return last},cancel:id=>{jobs=jobs.filter(j=>j.id!==id)}})
   return {guess,entries,wait(ms){
     const end=time+ms
-    while(job && job.at<=end){time=job.at;const {fn}=job;job=null;fn()}
+    for(;;){
+      const job=jobs.filter(j=>j.at<=end).sort((a,b)=>a.at-b.at)[0]
+      if(!job)break
+      jobs=jobs.filter(j=>j!==job)
+      time=job.at
+      job.fn()
+    }
     time=end
-  },result:()=>entries.findLast(e=>e.tipo==='palpite fim')?.resultado}
+  },marks:()=>entries.filter(e=>e.tipo==='palpite'),result:()=>entries.findLast(e=>e.tipo==='palpite fim')?.resultado}
 }
 
-test('palpita no fim do verso e mede o tempo até a voz confirmar',()=>{
-  const {guess,wait,entries}=setup()
+// Versos 0, 1 e 2 entram a cada 3 segundos.
+function steady(options,gaps=[3000,3000]){
+  const all=setup(options)
+  all.guess.at(0)
+  gaps.forEach((gap,i)=>{all.wait(gap);all.guess.at(i+1)})
+  return all
+}
+test('o fim do verso não acende o próximo sem um ritmo regular',()=>{
+  const {guess,wait,marks}=setup()
   guess.at(0)
   guess.hear('rasga a noite')
   assert.equal(guess.index(),-1)
-  guess.hear('rasga a noite sem estrelas')
-  assert.equal(guess.index(),1)
-  wait(1800)
-  guess.at(1)
-  assert.equal(guess.index(),-1)
-  assert.deepEqual(tally(entries),{certos:1,errados:0,semResposta:0,ganhoMediano:1800})
+  guess.hear(lines[0])
+  assert.equal(guess.index(),1,'só espera, por dentro')
+  wait(20000)
+  assert.deepEqual(marks(),[])
+  const uneven=steady({},[3000,5000])
+  uneven.guess.hear(lines[2])
+  uneven.wait(20000)
+  assert.deepEqual(uneven.marks(),[])
 })
-test('com ritmo conhecido, acende antes do fim e sem nova fala',()=>{
-  const {guess,wait,entries}=setup()
-  guess.at(0)
-  wait(3000)
-  guess.at(1)
-  guess.hear('canta a lua')
-  assert.equal(guess.index(),-1)
-  wait(500)
-  assert.equal(guess.index(),-1)
+test('com versos em intervalos iguais, marca na hora de entrar e não antes',()=>{
+  const {guess,wait,entries,marks}=steady()
+  wait(800)
+  guess.hear(lines[2])
+  wait(1400)
+  assert.deepEqual(marks(),[],'o verso acabou, mas o próximo ainda não entra')
   wait(200)
-  assert.equal(guess.index(),2)
-  assert.equal(entries.at(-1).motivo,'ritmo')
+  assert.deepEqual(marks().map(e=>[e.verso,e.t]),[[3,8300]])
+  wait(600)
+  guess.at(3)
+  assert.deepEqual(tally(entries),{certos:1,errados:0,semResposta:0,ganhoMediano:700})
+})
+test('quem segura o verso adia a marca',()=>{
+  const {guess,wait,marks}=steady()
+  wait(1000)
+  guess.hear('deixo a casa em')
+  wait(1200)
+  guess.hear(lines[2])
+  wait(550)
+  assert.deepEqual(marks(),[])
+  wait(100)
+  assert.equal(marks().length,1)
 })
 test('não puxa outro palpite e espera no silêncio',()=>{
   const {guess,wait}=setup()
@@ -58,8 +83,8 @@ test('ruído, conversa e o começo do próximo verso não mudam o palpite',()=>{
   for(const text of ['passa a cerveja aí',lines[0]+' canta a',''])guess.hear(text)
   assert.equal(guess.index(),1)
 })
-test('verso repetido desfaz o palpite, que volta no novo fim',()=>{
-  const {guess,wait,result}=setup()
+test('verso repetido desfaz a espera, que volta no novo fim',()=>{
+  const {guess,wait}=setup()
   guess.at(0)
   guess.hear(lines[0])
   wait(200)
@@ -68,7 +93,6 @@ test('verso repetido desfaz o palpite, que volta no novo fim',()=>{
   wait(2000)
   guess.hear(lines[0]+' rasga a noite')
   assert.equal(guess.index(),-1)
-  assert.equal(result(),'repetiu')
   guess.hear(lines[0]+' '+lines[0])
   assert.equal(guess.index(),1)
 })
@@ -82,17 +106,23 @@ test('verso igual ao anterior só conta as palavras novas',()=>{
   assert.equal(guess.index(),4)
 })
 test('salto, toque, parada e último verso encerram sem sobra',()=>{
-  const {guess,result,entries}=setup()
-  const again=()=>{guess.at(1);guess.hear(lines[1])}
-  again();guess.at(4);assert.equal(result(),'adiante')
-  again();guess.at(0);assert.equal(result(),'atrás')
-  again();guess.at(2,true);assert.equal(result(),'manual')
-  again();guess.reset();assert.equal(result(),'interrompido')
-  guess.hear(lines[1])
-  assert.equal(guess.index(),-1)
+  const marked=()=>{
+    const all=steady()
+    all.guess.hear(lines[2])
+    all.wait(2400)
+    assert.equal(all.marks().length,1)
+    return all
+  }
+  for(const [act,expected] of [[g=>g.at(4),'adiante'],[g=>g.at(0),'atrás'],[g=>g.at(2,true),'manual'],[g=>g.reset(),'interrompido']]){
+    const all=marked()
+    act(all.guess)
+    assert.equal(all.result(),expected)
+    all.wait(60000)
+    assert.equal(all.marks().length,1,'nada sobra agendado')
+  }
+  const {guess}=setup()
   guess.at(4);guess.hear(lines[4])
   assert.equal(guess.index(),-1)
-  assert.equal(tally(entries).errados,2)
 })
 // Batuque e conversa cobrem a voz: o reconhecedor fica sem texto com a roda cantando.
 function rhythm(options){
@@ -102,15 +132,13 @@ function rhythm(options){
   all.guess.at(1)
   return all
 }
-test('sem texto, segue pelo ritmo até um limite e não atravessa trecho de acordes',()=>{
-  const {guess,wait,entries}=rhythm()
-  wait(3000)
-  assert.equal(guess.index(),2)
+test('sem texto, nada corre na tela, e pede uma escuta nova',()=>{
+  let stalls=0
+  const {guess,wait,marks}=steady({stall:()=>stalls++})
   wait(60000)
-  assert.equal(guess.index(),4)
-  guess.at(4)
-  const {certos,errados}=tally(entries)
-  assert.deepEqual([certos,errados],[1,0])
+  assert.ok(marks().length<=1,'no máximo a marca do próximo')
+  assert.ok(stalls>0)
+  assert.ok(guess.index()<=4)
   const pause=rhythm({breaks:[false,false,false,true,false]})
   pause.wait(60000)
   assert.equal(pause.guess.index(),2)

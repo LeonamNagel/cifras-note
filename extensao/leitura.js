@@ -32,17 +32,6 @@ export function readRows(segments){
   return rows
 }
 
-const portuguese=new Set('que não nao eu você voce de do da um uma pra para meu minha com se é por mas em no na os as quando tudo mais'.split(' '))
-const english=new Set("the you and i to my it in me is of that your i'm don't all be on we for with so but when can just know".split(' '))
-export function detectLanguage(lines){
-  let balance=0
-  for(const word of lines.join(' ').toLowerCase().replaceAll('’',"'").match(/[\p{L}']+/gu) || []){
-    if(portuguese.has(word))balance--
-    if(english.has(word))balance++
-  }
-  return balance>0?'en-US':'pt-BR'
-}
-
 // Liga cada verso ao trecho da página em que ele aparece.
 export function readPage(pre){
   const walker=document.createTreeWalker(pre,NodeFilter.SHOW_TEXT),nodes=[]

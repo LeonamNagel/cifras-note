@@ -47,8 +47,8 @@ const url='http://127.0.0.1:4184/'
         const m=document.querySelector('main').getBoundingClientRect(),el=document.querySelector('main .singing')
         const rect=el?.getBoundingClientRect(),lines=[...document.querySelectorAll('main .line')]
         const col=document.querySelector('main .column').getBoundingClientRect()
-        const guess=document.querySelector('main .guess'),ahead=(guess || el)?.getBoundingClientRect()
-        return {text:el && lyric(el),guess:guess && lyric(guess),ahead:ahead && (ahead.top-m.top)/m.height,at:rect && (rect.top-m.top)/m.height,count:document.querySelectorAll('.singing').length,
+        const guess=document.querySelector('main .guess')
+        return {text:el && lyric(el),guess:guess && lyric(guess),at:rect && (rect.top-m.top)/m.height,count:document.querySelectorAll('.singing').length,
           seen:lines.filter(l=>{const r=l.getBoundingClientRect();return r.top>=m.top-1 && r.bottom<=m.bottom+1}).length,
           size:parseFloat(getComputedStyle(document.querySelector('main')).fontSize),
           top:col.top-m.top,bottom:col.bottom-m.bottom,wide:lines.some(l=>l.scrollWidth>l.clientWidth+2)}
@@ -89,10 +89,10 @@ const url='http://127.0.0.1:4184/'
         s=await state()
         assert.equal(s.text,text,'acompanha o verso '+i)
         assert.equal(s.count,1)
-        assert.equal(s.guess,list[i+1] ?? null,'o próximo verso acende ao fim deste')
+        assert.equal(s.guess,null,'o próximo verso não acende antes da hora')
         assert.ok(s.at>=-.01 && s.at<.97,'verso visível '+s.at)
-        // A letra já sobe com o palpite, então a altura fixa é a do próximo verso.
-        if(Math.abs(s.ahead-.25)<.01)quarter++
+        // A letra só sobe quando a voz chega ao verso.
+        if(Math.abs(s.at-.25)<.01)quarter++
         if(i===12 && process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/longe-'+width+'.png'})
       }
       assert.ok(quarter>=list.length-9,'mesma altura no meio da música: '+quarter+' de '+list.length)
@@ -103,7 +103,6 @@ const url='http://127.0.0.1:4184/'
       await settled()
       assert.equal((await state()).text,list[10])
       await p.evaluate(()=>{window.moves=0;let last=-99;document.querySelector('main .column').addEventListener('transitionrun',e=>{
-        // Verso e palpite chegam na mesma fala: pedidos no mesmo instante são um movimento.
         if(e.propertyName!=='transform')return
         if(e.timeStamp-last>50)moves++
         last=e.timeStamp

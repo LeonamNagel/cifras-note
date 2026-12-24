@@ -2,7 +2,7 @@
 #phoneBar{display:none}
 :root[data-phone]{--phone-raise:#242427;--phone-soft:#b9b5ad}
 :root[data-phone=amber]:has(body){--bg:#000;--bar:#000;--text:#d9b98a;--heading:#a98f6d;--muted:#a98f6d;--gold:#d8913a;--on-gold:#150d04;--gold-strong:#e9b36f;--gold-hover:#33210a;
-  --mark:#33210a;--guess:#2b210c;--soft:#241a10;--soft-edge:#6b4a1f;--surface:#120d08;--raised:#241a10;--hover:#33261a;--field:#0b0805;--edge:#2c2116;--border:#4a3824;
+  --mark:#33210a;--verse:#22170a;--soft:#241a10;--soft-edge:#6b4a1f;--surface:#120d08;--raised:#241a10;--hover:#33261a;--field:#0b0805;--edge:#2c2116;--border:#4a3824;
   --cool:#a98f6d;--track:#2c2116;--past:#6b4a1f;--phone-raise:#1c140c;--phone-soft:#a98f6d;--live:#e79a86;--live-bg:#2c1210;--live-edge:#6e3029;--toast:#d9b98a}
 :root[data-phone=light]{--phone-raise:#efe6d6;--phone-soft:#554d42}
 
@@ -29,7 +29,7 @@
 .phoneNext{display:block;height:auto;min-height:64px;margin-top:20px;padding:10px 18px;border:0;border-radius:16px;background:var(--phone-raise);font-size:18px;font-weight:600;text-align:left;white-space:normal}
 
 /* Sem certeza do verso, o destaque vira contorno e nada mais apaga. */
-.waiting main .line.guess:not(.singing),.waiting main:not(:has(.guess)) .line.singing{background:none;box-shadow:none;outline:2px dashed var(--gold);outline-offset:3px;border-radius:.2em}
+.waiting main .line.singing{background:none;box-shadow:none;outline:1px dashed var(--past);outline-offset:3px;border-radius:.2em}
 
 [data-phone] #phoneBar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;flex:none;padding:6px 14px 10px;background:var(--bg)}
 #phoneBar button{height:58px;padding:0 6px;border:0;border-radius:18px;background:none;flex-direction:column;gap:3px;font-size:13px;color:var(--phone-soft)}

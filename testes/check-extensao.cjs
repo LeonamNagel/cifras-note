@@ -68,7 +68,7 @@ const english=['I painted the boat for you','We carried all the lanterns','And y
       assert.equal(await marked(),verse)
       await p.waitForTimeout(500)
     }
-    // O palpite já sobe a letra: o verso cantado fica no quarto do topo ou pouco acima.
+    // A letra sobe com a voz: o verso cantado fica no quarto do topo.
     assert.ok(await top()>185 && await top()<260,'posição '+await top())
     console.log('OK voz, destaque e rolagem')
 

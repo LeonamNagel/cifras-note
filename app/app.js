@@ -1,4 +1,5 @@
 import './versao.js'
+import {detectLanguage} from './idioma.js'
 import {createLibrary} from './library.js'
 import {songId,write,asked,startCatalog,loadExtras,fillCatalog} from './catalog.js'
 import {arrange,chordList,easyCapo} from './harmony.js'
@@ -142,7 +143,7 @@ function arrive(el){
 // procura sempre na mesma altura. No começo e no fim, a música não sobra.
 let distance=false,top=0
 const room=()=>Math.max(0,main.firstChild.offsetHeight-main.clientHeight)
-function glide(el,smooth,seen=true){
+function glide(el,smooth){
   if(!distance || !el)return
   // No celular, quem arrastou para ler adiante não é puxado de volta a cada verso.
   if(!smooth || !handheld.reading()){
@@ -151,7 +152,7 @@ function glide(el,smooth,seen=true){
     col.classList.toggle('gliding',smooth && !calm())
     col.style.transform='translateY('+-top+'px)'
   }
-  if(seen && isolated===null)plays.view(trail.indexOf(el),trail.length)
+  if(isolated===null)plays.view(trail.indexOf(el),trail.length)
 }
 // Sem voz, o toque no verso põe o marcador nele. Outro toque no mesmo verso
 // tira o marcador. A voz começa dali e assume o destaque no primeiro verso.
@@ -244,6 +245,9 @@ let sliding=false, listening=false, lastBack=-Infinity
 const recorder=createRecorder({rail:$('#rail'),toast,begin:()=>voice.begin(),quiet:isPhone,
   about:()=>({artista:song.artist || '',musica:song.name,versao:song.variant,tom:song.key || '',forma:song.shape || '',capo:song.capo || 0,
     slug:song.slug || '',modo:isPhone()?'celular':distance?'distância':'colunas'})})
+// O que a pessoa escolheu para esta música vale mais que a dedução pela letra.
+const listenIn=()=>read('cifras:listen:'+songId(base),null) ||
+  detectLanguage(song.sections.flatMap(s=>s.lines).map(line=>line.replace(/\[[^\]]*\]/g,'')))
 const voice=createVoice({
   toast,log:recorder.log,recording:recorder.active,jump(i){
     const back=i<page
@@ -253,9 +257,7 @@ const voice=createVoice({
     requestAnimationFrame(()=>arrive(main.querySelector('.singing')))
   },
   onLine(el,manual){if(marker)point();handheld.line(el,manual,trail);track(el);mark(el);glide(el,true)},
-  // De longe, a letra já sobe com o palpite. Ele não conta como verso tocado.
-  onGuess(el){handheld.beat();glide(el,true,false)},
-  language:()=>read('cifras:listen:'+songId(base),'pt-BR'),
+  language:listenIn,setLanguage:value=>write('listen:'+songId(base),value),
   onActive(active){
     listening=active
     handheld.listening(active)
@@ -296,7 +298,7 @@ const handheld=setupPhone({main,icon,toast,roll,wake,
   size:by=>by?resizeFont(by):read('cifras:phoneZoom',1),
   language(value){
     const key='listen:'+songId(base)
-    if(!value)return read('cifras:'+key,'pt-BR')
+    if(!value)return listenIn()
     write(key,value)
     if(listening){voice.stop();$('#voice').click()}
   },

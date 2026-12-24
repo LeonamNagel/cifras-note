@@ -1,4 +1,5 @@
-import {readPage,detectLanguage} from './leitura.js'
+import {readPage} from './leitura.js'
+import {detectLanguage} from './nucleo/idioma.js'
 import {createTracker} from './seguir.js'
 import {createEar,packageState,install,supported} from './voz.js'
 import {createPanel,names} from './painel.js'
@@ -44,14 +45,8 @@ function follow(position=-1){
       mark(verse,index)
       scroll(index)
     },
-    showGuess(index){
-      mark(ahead,index)
-      if(!held)scroll(index)
-    },
-    hideGuess(index,result){
-      mark(ahead,-1)
-      if(result==='repetiu' && !held)scroll(tracker.position())
-    }
+    showGuess:index=>mark(ahead,index),
+    hideGuess:()=>mark(ahead,-1)
   })
   if(position>=0)tracker.seek(position)
 }

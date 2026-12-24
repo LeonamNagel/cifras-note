@@ -18,7 +18,7 @@ const contrast=(a,b)=>{const [x,y]=[light(a),light(b)].sort((m,n)=>n-m);return (
 test('os dois temas definem as mesmas cores e mantêm o contraste',()=>{
   assert.deepEqual(Object.keys(themes.light).sort(),Object.keys(themes.dark).sort())
   for(const [name,c] of Object.entries(themes))for(const [front,back,min] of [
-    ['text','bg',12],['gold','bg',5],['text','mark',7],['gold','mark',5],['on-gold','gold',5],
+    ['text','bg',12],['gold','bg',5],['text','mark',7],['gold','mark',5],['text','verse',7],['gold','verse',5],['on-gold','gold',5],
     ['muted','bg',4.5],['muted','bar',4.5],['muted','surface',4.5],['muted','raised',4.5],
     ['live','live-bg',4.5],['alert','surface',4.5],['danger','bar',4.5]
   ])assert.ok(contrast(c[front],c[back])>=min,name+': '+front+' sobre '+back)

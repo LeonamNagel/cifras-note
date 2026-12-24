@@ -430,25 +430,30 @@ async function prediction(p){
   const id=n=>anchor(lines.nth(n)),text=n=>verse(lines.nth(n))
   await lines.nth(0).click()
   await sing(p,(await text(0)).split(' ').slice(0,3).join(' '),false)
-  assert.deepEqual(await guessed(),[],'No meio do verso ainda não há palpite')
+  assert.deepEqual(await guessed(),[],'No meio do verso não há marca')
+  // O fim do verso não acende o próximo: quem canta ainda pode segurar a nota.
   await sing(p,await text(0))
   await expectLine(p,await id(0),0)
-  assert.deepEqual(await guessed(),[await id(1)])
-  const colors=await p.evaluate(()=>['.singing','.guess'].map(s=>getComputedStyle(document.querySelector('main '+s)).backgroundColor))
-  assert.notEqual(colors[0],colors[1],'Cores provisórias diferentes')
-  // Conversa não confirma nem apaga.
+  assert.deepEqual(await guessed(),[])
+  await p.waitForTimeout(700)
   await sing(p,'cadê a cerveja gelada')
-  await expectLine(p,await id(0),0)
-  assert.deepEqual(await guessed(),[await id(1)])
-  // A voz confirma, e o palpite seguinte só vem no fim desse verso.
-  await sing(p,await text(1))
-  await expectLine(p,await id(1),0)
-  assert.deepEqual(await guessed(),[await id(2)])
-  // Pular um verso desfaz o palpite errado.
+  assert.deepEqual(await guessed(),[],'Conversa também não acende')
+  // Com os versos entrando em intervalos iguais, a marca vem na hora do próximo.
+  const step=1600
+  for(const n of [1,2]){
+    await sing(p,await text(n))
+    await expectLine(p,await id(n),0)
+    if(n===1)await p.waitForTimeout(step)
+  }
+  await p.waitForTimeout(step)
   await sing(p,await text(3))
-  await expectLine(p,await id(3),0)
+  assert.deepEqual(await guessed(),[],'Nada antes da hora')
+  await p.waitForFunction(()=>document.querySelector('main .column:not(.outgoing) .guess'),null,{timeout:step})
   assert.deepEqual(await guessed(),[await id(4)])
-  // Um toque tem prioridade e limpa o palpite.
+  await expectLine(p,await id(3),0)
+  const colors=await p.evaluate(()=>['.singing','.guess'].map(s=>getComputedStyle(document.querySelector('main '+s)).backgroundColor))
+  assert.equal(colors[1],'rgba(0, 0, 0, 0)','A marca do próximo não tem fundo')
+  // Um toque tem prioridade e limpa a marca.
   await lines.nth(1).click()
   await expectLine(p,await id(1),0)
   assert.deepEqual(await guessed(),[])
@@ -464,12 +469,42 @@ async function prediction(p){
   assert.equal(await p.locator('.guess').count(),0,'Parar a voz limpa o palpite')
 }
 
+// O idioma da escuta sai da letra, vale por música e pode ser trocado.
+async function idiom(p){
+  const lang=()=>p.evaluate(()=>engines.at(-1).lang)
+  assert.equal(await lang(),'pt-BR')
+  // O preparo do teste roda de novo ao recarregar. Este vem depois dele.
+  await p.addInitScript(()=>{
+    const list=JSON.parse(localStorage.getItem('cifras:library'))
+    const raw='[Verse]\n'+['I painted the little boat for you','We walked along the river in the rain',
+      'You gave me the lantern and the map','And my dog was sleeping by the door'].map(v=>'[G]'+v).join('\n')+
+      '\n\nSegunda parte - repete dedilhado\n[G]We can follow the road to the hill'
+    localStorage.setItem('cifras:library',JSON.stringify([...list,{id:'boat',name:'Little boat',raw}]))
+    for(const store of [localStorage,sessionStorage])store.setItem('cifras:session',JSON.stringify({id:'boat',position:'0-0'}))
+  })
+  // A letra em inglês muda a escuta sem ninguém escolher nada.
+  await p.reload()
+  await p.waitForSelector('body[data-loaded=true]')
+  await p.keyboard.press('Shift')
+  assert.equal(await lang(),'en-US')
+  const configure=async value=>{
+    await p.evaluate(()=>document.querySelector('#voiceSettings').click())
+    const before=await p.inputValue('#voiceLang')
+    if(value)await p.selectOption('#voiceLang',value)
+    await p.click(value?'#startVoice':'#cancelVoice')
+    return before
+  }
+  assert.equal(await configure('pt-BR'),'en-US')
+  assert.equal(await lang(),'pt-BR')
+  assert.equal(await configure(),'pt-BR','a escolha fica guardada')
+}
+
 ;(async()=>{
   const browser=await chromium.launch({channel:'chrome'})
   const failures=[]
   try{
     for(const [name,fn,size=desktop,motion='reduce'] of [
-      ['confirmar a entrada na versão A',forecast],['palpite do próximo verso',prediction],['avanço e retomada por clique',forward],['ruído e versos omitidos',noisy],['centralizar',center],['antecipar em três colunas',anticipate],['correção manual',manual],['troca de música',changeSong],['fonte e orientação',resize],
+      ['confirmar a entrada na versão A',forecast],['palpite do próximo verso',prediction],['avanço e retomada por clique',forward],['ruído e versos omitidos',noisy],['centralizar',center],['antecipar em três colunas',anticipate],['correção manual',manual],['troca de música',changeSong],['idioma da escuta',idiom],['fonte e orientação',resize],
       ['parcial contínua com ruído',continuous],['clique durante parcial aberta',openPartial],['volta após salto errado',choir],['voz atrasada no coro',lateSinger],['retomada',resume],['rodapé',p=>turn(p,1,'reduce'),portrait],
       ['duas colunas',p=>turn(p,2,'no-preference'),landscape,'no-preference'],
       ['três colunas',p=>turn(p,3,'no-preference'),desktop,'no-preference'],

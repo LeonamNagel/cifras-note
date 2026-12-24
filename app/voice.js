@@ -13,6 +13,9 @@ const errors={
   local:'Voz local indisponível. Confira o pacote em Configurar voz.'
 }
 
+// "Segunda parte - repete dedilhado" é aviso da cifra, ninguém canta.
+const part=/^\(?(?:primeira|segunda|terceira|quarta|quinta) parte\s*(?:$|[-:)]|com varia)/i
+
 // Cada coluna deslizante está presente em várias páginas. Indexe cada
 // linha uma vez, registrando todas as páginas onde ela pode ser vista.
 function indexMusic(pages){
@@ -26,7 +29,7 @@ function indexMusic(pages){
           const copy=el.cloneNode(true)
           copy.querySelectorAll('b,[data-chord]').forEach(chord=>chord.remove())
           const text=copy.textContent.replaceAll('\u200b','')
-          if(!/\p{L}/u.test(text) || /^Parte \d+ de \d+$/i.test(text)){rest=true;continue}
+          if(!/\p{L}/u.test(text) || part.test(text.trim()) || /^Parte \d+ de \d+$/i.test(text)){rest=true;continue}
           const row={el,text,rest,visible:new Map()}
           rest=false
           entries.push(row)
@@ -108,7 +111,7 @@ function localOptions(){
   }
 }
 
-export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=>{},onGuess=()=>{},toast=()=>{},log=()=>{},recording=()=>false,language=()=>'pt-BR'}){
+export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=>{},toast=()=>{},log=()=>{},recording=()=>false,language=()=>'pt-BR',setLanguage=()=>{}}){
   const button=$('#voice'), dialog=$('#voiceDialog'), local=localOptions()
   let recognizer,timer,pages,page,rows=[],cursor=-1,auto=true
   let songKey,discard=-1,lastFinal='',finalAt=0
@@ -158,16 +161,10 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       crowd=createCrowd(lines)
       const own=rows
       guess=createGuess(lines,{log,breaks:rows.map(row=>row.rest),
-        show(index,alone=false){
-          if(alone)renew()
-          own[index].el.classList.add('guess')
-          onGuess(own[index].el)
-        },
-        hide(index,result){
-          own[index].el.classList.remove('guess')
-          // O palpite errou e a posição é a mesma: a tela volta a ela.
-          if(result==='repetiu')onGuess(own[cursor]?.el)
-        }
+        // A marca do próximo verso não move a tela. Quem move é a voz.
+        show(index){own[index].el.classList.add('guess')},
+        hide(index){own[index].el.classList.remove('guess')},
+        stall:renew
       })
     }
     page=index
@@ -246,6 +243,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     $('#voiceOptions').hidden=$('#startVoice').hidden=!!reason
     $('#voiceError').textContent=reason
     $('#autoTurn').checked=auto
+    $('#voiceLang').value=language()
     if(!reason)local.check()
     dialog.showModal()
   }
@@ -430,10 +428,10 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     heardFrom=performance.now()
     // A contagem de resultados recomeça do zero em cada escuta.
     consumed=advanced=null
-    log('escuta',reason?{motivo:reason}:{})
-    if(!reason)status('Iniciando…')
     // O pacote local só existe em português.
     engine.lang=local.enabled()?'pt-BR':language()
+    log('escuta',{idioma:engine.lang,...(reason?{motivo:reason}:{})})
+    if(!reason)status('Iniciando…')
     if(local.enabled()){
       if(!('processLocally' in engine))return fail('local')
       try{engine.processLocally=true}catch{return fail('local')}
@@ -551,6 +549,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   $('#cancelVoice').onclick=()=>dialog.close()
   $('#startVoice').onclick=()=>{
     auto=$('#autoTurn').checked
+    if($('#voiceLang').value!==language())setLanguage($('#voiceLang').value)
     local.save()
     try{localStorage.setItem(preference,String(auto))}catch{}
     dialog.close()

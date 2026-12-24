@@ -231,5 +231,5 @@ export function setupPhone({main,icon,toast,roll,wake,playing,now,home,go,next,i
   })
   hint()
   show()
-  return {line,beat,listening,release,dress,next:following,reading:()=>free}
+  return {line,listening,release,dress,next:following,reading:()=>free}
 }

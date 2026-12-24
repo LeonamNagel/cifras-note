@@ -3,7 +3,7 @@
 const version=''
 const shell='cifras-shell-'+(version || 'v6')
 const resources=['./','index.html','manifest.webmanifest','imagens/icon-192.png','imagens/icon-512.png','imagens/praia.svg',
-  'app/style.css','app/library.css','app/guitar.css','app/guia.css','app/distancia.css','app/celular.css','app/celular.js','app/escuta.js','app/piano.css','app/piano.js','app/melodia.js','app/theme.js','app/app.js','app/catalog.js','app/alternatives.js','app/parser.js','app/songs.js',
+  'app/style.css','app/library.css','app/guitar.css','app/guia.css','app/distancia.css','app/celular.css','app/celular.js','app/escuta.js','app/idioma.js','app/piano.css','app/piano.js','app/melodia.js','app/theme.js','app/app.js','app/catalog.js','app/alternatives.js','app/parser.js','app/songs.js',
   'app/repertorio.js','app/luau-catalogo.js','app/layout.js','app/library.js','app/luau.js','app/estilos.js','app/voice.js','app/follower.js','app/match.js','app/quality.js','app/harmony.js','app/guitar.js','app/gravador.js','app/palpite.js','app/afinador.js','app/afinacao.js','app/afinador.css','app/historico.js','app/tocadas.js','app/historico.css','app/rehearsal.js','app/storage.js','app/nuvem.js','app/versao.js',
   // Amostras do piano, para o pianinho soar também sem internet.
   'app/piano/A1.mp3','app/piano/C2.mp3','app/piano/Ds2.mp3','app/piano/Fs2.mp3','app/piano/A2.mp3','app/piano/C3.mp3','app/piano/Ds3.mp3','app/piano/Fs3.mp3','app/piano/A3.mp3','app/piano/C4.mp3','app/piano/Ds4.mp3','app/piano/Fs4.mp3','app/piano/A4.mp3','app/piano/C5.mp3','app/piano/Ds5.mp3','app/piano/Fs5.mp3','app/piano/A5.mp3','app/piano/C6.mp3','app/piano/Ds6.mp3','app/piano/Fs6.mp3','app/piano/A6.mp3','app/piano/C7.mp3']

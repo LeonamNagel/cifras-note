@@ -2,7 +2,7 @@
 // módulos que ela divide com o app. Rode depois de mudar um deles.
 import {copyFile,mkdir} from 'node:fs/promises'
 
-export const shared=['match.js','palpite.js','parser.js']
+export const shared=['match.js','idioma.js','palpite.js','parser.js']
 export const from=name=>new URL('../app/'+name,import.meta.url)
 export const to=name=>new URL('../extensao/nucleo/'+name,import.meta.url)
 

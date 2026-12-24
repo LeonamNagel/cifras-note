@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {shared,from,to} from '../ferramentas/montar-extensao.mjs'
-import {readRows,detectLanguage} from '../extensao/leitura.js'
+import {readRows} from '../extensao/leitura.js'
+import {detectLanguage} from '../app/idioma.js'
 import {createTracker,expand} from '../extensao/seguir.js'
 
 const lines=['Rasga a noite sem estrelas','Canta a lua pela rua','Deixo a casa em silêncio','Vento forte na janela',
@@ -37,6 +38,7 @@ test('lê os versos sem acordes, títulos, tablatura e repetições',()=>{
 test('deduz o idioma pela letra',()=>{
   assert.equal(detectLanguage(lines),'pt-BR')
   assert.equal(detectLanguage(['I painted the boat and you','walked with me to the river']),'en-US')
+  assert.equal(detectLanguage(['You and I will go','Na na na na na','Na na na na na, hey']),'en-US')
   assert.equal(detectLanguage([]),'pt-BR')
 })
 test('segue os versos e ignora conversa',()=>{

@@ -1,14 +1,14 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 /* Cores só aqui. --gold serve a acordes e destaques, --soft a itens
-   selecionados e --mark apenas ao verso cantado. --guess é o próximo verso,
-   aceso antes de a voz confirmar. Aprovado o palpite, iguale a --mark. */
+   selecionados e --mark a trechos marcados. --verse é o fundo do verso cantado: discreto,
+   só para achar o lugar sem apressar ninguém. */
 :root{
   color-scheme:dark;--pad:clamp(14px,2.6vw,56px);
   --bg:#101113;--bar:#161719;--tint:#211e19;--surface:#1e1f22;--raised:#2a2b2f;--hover:#3a3b40;--field:#141518;
   --text:#f7f6f2;--heading:#d3d4d8;--muted:#b5b7be;--cool:#aebfc6;--edge:#343538;--border:#4b4c52;
   --gold:#ffc363;--on-gold:#191714;--gold-strong:#ffe1a8;--gold-hover:#514025;
-  --mark:#5b4212;--guess:#4f4a18;--soft:#352d20;--soft-edge:#856432;--track:#37393e;--past:#806341;
+  --mark:#5b4212;--verse:#2c261b;--soft:#352d20;--soft-edge:#856432;--track:#37393e;--past:#806341;
   --alert:#ffb897;--hard:#ff9885;--danger:#ff7a6b;--live:#ffbaba;--live-bg:#492529;--live-edge:#a64e55;
   --toast:#ffe1a9;--on-toast:#171615;--backdrop:#000b;--shadow:#0006
 }
@@ -17,7 +17,7 @@
   --bg:#faf7f0;--bar:#f1ece1;--tint:#f5eddc;--surface:#fffcf5;--raised:#eee7da;--hover:#dfd6c5;--field:#fff;
   --text:#1c1915;--heading:#4a443a;--muted:#5d564b;--cool:#3d5864;--edge:#dcd4c5;--border:#b5aa97;
   --gold:#8a3f00;--on-gold:#fffaf0;--gold-strong:#5f2b00;--gold-hover:#f0d3a0;
-  --mark:#ffd66b;--guess:#f3e07e;--soft:#f8e6c4;--soft-edge:#b98a4a;--track:#cfc6b5;--past:#b98f5f;
+  --mark:#ffd66b;--verse:#f6e9c8;--soft:#f8e6c4;--soft-edge:#b98a4a;--track:#cfc6b5;--past:#b98f5f;
   --alert:#9c2f00;--hard:#c2331d;--danger:#c0271c;--live:#8f1420;--live-bg:#ffdedb;--live-edge:#cf7b80;
   --toast:#2b2620;--on-toast:#fff3dc;--backdrop:#2b262080;--shadow:#4a351840
 }
@@ -164,6 +164,7 @@ footer{height:clamp(64px,10vh,92px)}
 .stage #newVersion{display:none}
 @media(prefers-reduced-motion:no-preference){
   button{transition:background-color .13s,color .13s}
+  .line{transition:background-color .35s,box-shadow .35s}
   dialog[open]{animation:appear .13s ease-out}
   @keyframes appear{from{opacity:.1;translate:0 5px}}
 }
@@ -236,15 +237,14 @@ footer{height:clamp(64px,10vh,92px)}
 #voiceError{color:var(--alert)}
 #startVoice{background:var(--gold);color:var(--on-gold);font-weight:600}
 /* Só cresce para os lados: acima e abaixo cobriria o acorde vizinho. */
-.line:is(.singing,.marked){background:var(--mark);box-shadow:4px 0 var(--mark),-4px 0 var(--mark),-10px 0 var(--gold)}
-.line.guess:not(.singing){background:var(--guess);box-shadow:4px 0 var(--guess),-4px 0 var(--guess),-10px 0 var(--gold)}
-/* O destaque anda com o palpite. O verso que termina guarda só a barra. */
-main:has(.guess) .line.singing{background:none;box-shadow:-10px 0 var(--past)}
+.line:is(.singing,.marked){background:var(--verse);box-shadow:4px 0 var(--verse),-4px 0 var(--verse),-7px 0 var(--past)}
+/* O próximo verso, na hora de entrar, ganha só um risco fino ao lado. */
+.line.guess:not(.singing){box-shadow:-5px 0 var(--bg),-7px 0 var(--track)}
 .line:is(.singing,.guess) [data-chord]:is(:hover,:focus-visible){background:none}
 main{position:relative;overflow:clip;overflow-clip-margin:10px}
 .column.outgoing{position:absolute;top:0;pointer-events:none}
 .column.outgoing:before{display:none}
-footer.carry{background:var(--mark)}
+footer.carry{background:var(--verse)}
 #preview .line:is(.singing,.guess){box-shadow:none;outline:none;background:none}
 main.listening .line{cursor:pointer}
 main.listening,#back{touch-action:manipulation}
