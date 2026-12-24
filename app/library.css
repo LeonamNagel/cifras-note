@@ -24,6 +24,14 @@
 #library .track.missing{color:var(--muted);overflow-wrap:anywhere}
 #library #results .track .addQueue:not([aria-pressed]){color:var(--gold);font-size:16px}
 #library #results .track .addQueue:not([aria-pressed]):last-child{padding-inline:10px}
+#library .sorting h4{flex:1;margin:0;padding:0}
+#library .parts{display:flex;gap:4px;margin:8px 10px;padding:3px;border-radius:10px;background:var(--field)}
+#library #results .parts button{flex:1;min-width:0;min-height:38px;padding:5px;font-size:14px;color:var(--muted);background:none;border:0}
+#library #results .parts button[aria-pressed=true]{color:var(--text);background:var(--raised);font-weight:650}
+#library .undo{padding:6px 10px;border-radius:10px;background:var(--soft)}
+.addingTo{display:flex;align-items:center;gap:10px;padding:8px var(--inset);background:var(--soft);flex:none;margin-bottom:8px}
+.addingTo span{flex:1;min-width:0;overflow-wrap:anywhere}
+.addingTo button{color:var(--on-gold);background:var(--gold);font-weight:600}
 #library .empty{margin:20px 12px}
 #library .trackName .passage{display:flex;flex-wrap:wrap;gap:0 9px;color:var(--gold);white-space:normal}
 #library .trackName .passage span{white-space:nowrap}

@@ -22,7 +22,7 @@ function valid(name,v){
   if(name.startsWith('version:'))return typeof v==='string'
   if(name.startsWith('tone:'))return record(v)&&Number.isInteger(v.shift)&&Number.isInteger(v.capo)
   if(name.startsWith('practice:'))return record(v)&&strings(v.notes)&&record(v.hard)&&Array.isArray(v.chords)&&v.chords.every(x=>typeof x==='string')
-  return ['anticipate','easyCapo','localVoice','historyOn'].includes(name)&&typeof v==='boolean'
+  return ['anticipate','easyCapo','localVoice','historyOn','shuffle'].includes(name)&&typeof v==='boolean'
 }
 // Cópia em disco, em dados/ajustes.json, feita pelo servidor local. O navegador
 // pode apagar o que guarda, e abrir por outro endereço começa vazio. Na

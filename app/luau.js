@@ -84,15 +84,42 @@ export function affinity(a,b){
   return shared/Math.max(1,a.pairs.size+b.pairs.size-shared)
 }
 
-// Ranqueie cada transição de novo. Não infira estilo, época ou energia do artista.
+export const fits=(t,mode,start)=>!!t.count && !!(
+  mode==='easy'?t.difficulty==='easy':
+  mode==='favorites'?t.favorite:
+  mode==='known'?t.known:
+  mode==='similar'?affinity(start,t)>0:
+  mode==='medley'?overlap(start,t).length:
+  mode==='mix' || mode==='random' || t.mood===mode || t.style===mode || t.styles?.includes(mode))
+
+// Sorteia uma lista inteira sem repetir artista em seguida, enquanto der. Quem
+// tem mais músicas sai mais vezes, para não sobrar tudo junto no final.
+export function interleave(tracks,start,random=Math.random){
+  const groups=new Map()
+  for(const t of tracks)groups.set(t.artist,[...(groups.get(t.artist) || []),t])
+  const result=[]
+  let last=start?.artist
+  for(let left=tracks.length;left;left--){
+    const open=[...groups].filter(([,list])=>list.length)
+    const pool=open.filter(([name])=>name!==last)
+    const choices=pool.length?pool:open
+    const biggest=choices.reduce((a,b)=>b[1].length>a[1].length?b:a)
+    let choice=biggest
+    if(biggest[1].length*2<=left){
+      let at=random()*choices.reduce((sum,[,list])=>sum+list.length,0)
+      choice=choices.find(([,list])=>(at-=list.length)<0) || biggest
+    }
+    const [name,list]=choice
+    result.push(list.splice(Math.floor(random()*list.length),1)[0])
+    last=name
+  }
+  return result
+}
+
+// Ranqueie cada transição de novo. O estilo vem de estilos.js e do que a pessoa
+// marcou. Não infira época ou energia do artista.
 export function sequence(start,tracks,mode,limit=5){
-  const candidates=tracks.filter(t=>t.id!==start?.id && t.count && (
-    mode==='easy'?t.difficulty==='easy':
-    mode==='favorites'?t.favorite:
-    mode==='similar'?affinity(start,t)>0:
-    mode==='medley'?overlap(start,t).length:
-    mode==='mix' || mode==='random' || t.mood===mode || t.style===mode
-  ))
+  const candidates=tracks.filter(t=>t.id!==start?.id && fits(t,mode,start))
   const result=[]
   let last=start
   while(candidates.length && result.length<limit){
@@ -105,7 +132,7 @@ export function sequence(start,tracks,mode,limit=5){
       const score=together?affinity(base,t)+overlap(base,t).length:
         (mode==='random'?Math.random()*10:0) + familiar + (sameKey?1:0)
         + (t.difficulty==='easy'?1:0) + affinity(base,t)*2 + (t.capo===base?.capo?1:0)
-        - (last?.artist===t.artist?5:0) - (result.some(r=>r.artist===t.artist)?2:0)
+        - (last?.artist===t.artist?20:0) - result.filter(r=>r.artist===t.artist).length*2
         - (t.recent?2:0) - (t.energy && last?.energy?Math.abs(Number(t.energy)-Number(last.energy)) || 0:0)
       if(score>best){best=score;choice=t}
     }

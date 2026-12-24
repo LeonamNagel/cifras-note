@@ -1,7 +1,10 @@
 import {excerpt} from '../app/library.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {clean,rank,profile,affinity,overlap,sequence} from '../app/luau.js'
+import {clean,rank,profile,affinity,overlap,sequence,interleave} from '../app/luau.js'
+import {known,styles,stylesOf} from '../app/estilos.js'
+import {songs as guides} from '../app/songs.js'
+import {repertorio} from '../app/repertorio.js'
 
 const sample=(id,chords,artist=id)=>profile({id,artist,sections:[{lines:[],chords}]})
 test('Busca une letra e autoria, aceita inversão de letras, siglas e apelidos locais',()=>{
@@ -66,4 +69,24 @@ test('o trecho da letra traz o começo e o refrão, sem acordes nem anotações'
     part('Verso','Quatro','Cinco'),part('Refrão','[C]Canta','Bm Cm (2x) Dm7','E canta'),part('Refrão','Outro')
   ]}),{opening:['Um','A dois','Três','Quatro'],chorus:['Canta','E canta']})
   assert.deepEqual(excerpt({sections:[part('Intro','G D')]}),{opening:[],chorus:[]})
+})
+
+test('todo artista do catálogo tem estilo e as sugestões por estilo usam isso',()=>{
+  const catalog=[...guides,...repertorio]
+  assert.deepEqual([...new Set(catalog.map(s=>s.artist).filter(name=>!known(name)))],[],'falta em estilos.js')
+  for(const style of styles)assert.ok(catalog.some(s=>stylesOf(s).includes(style)),style)
+  const track={...sample('a','G D C','Banda'),styles:['Rock nacional']}
+  assert.deepEqual(sequence(null,[track,sample('b','G D C')],'Rock nacional'),[track])
+})
+
+test('pôr um estilo inteiro na fila intercala os artistas sem perder música',()=>{
+  const catalog=[...guides,...repertorio]
+  for(const style of styles){
+    const tracks=catalog.filter(s=>stylesOf(s).includes(style)).map(s=>({id:s.slug,artist:s.artist}))
+    const most=Math.max(...Object.values(Object.groupBy(tracks,t=>t.artist)).map(list=>list.length))
+    const list=interleave(tracks)
+    assert.deepEqual(list.map(t=>t.id).sort(),tracks.map(t=>t.id).sort())
+    const repeats=list.filter((t,i)=>i && t.artist===list[i-1].artist).length
+    assert.equal(repeats,Math.max(0,most*2-1-tracks.length),style)
+  }
 })
