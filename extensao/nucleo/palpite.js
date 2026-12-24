@@ -1,16 +1,20 @@
-import {createSearch,words} from './match.js'
+import {createSearch,words,common} from './match.js'
 
 // O próximo verso acende antes de a voz confirmar, como uma curtida que
 // aparece antes da resposta do servidor. O palpite é só visual: nunca muda a
-// posição reconhecida, nunca vira a página e nunca puxa outro palpite.
+// posição reconhecida e nunca vira a página. Se o reconhecedor ficar surdo no
+// meio do canto, o palpite segue pelo ritmo da roda por poucos versos.
 
 // O texto da fala chega depois do canto. Acenda este tanto antes do fim previsto.
 const LEAD=450
 // Fala reescrita logo após o palpite não vale como verso cantado de novo.
 const SETTLE=700
+// Versos que o ritmo pode seguir sozinho, contados do último que a voz confirmou.
+const REACH=4
 const clamp=(x,min,max)=>Math.max(min,Math.min(x,max))
 
-export function createGuess(lines,{show=()=>{},hide=()=>{},log=()=>{},
+// breaks: versos que vêm depois de um trecho só de acordes. O ritmo para ali.
+export function createGuess(lines,{breaks=[],show=()=>{},hide=()=>{},log=()=>{},
   now=()=>performance.now(),later=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id)}={}){
   const search=createSearch(lines)
   // Letras, e não palavras: "encontrou" demora mais que "se".
@@ -37,6 +41,34 @@ export function createGuess(lines,{show=()=>{},hide=()=>{},log=()=>{},
     guess={index:cursor+1,at:now()}
     log('palpite',{verso:guess.index,motivo:reason,ritmo:Math.round(pace)})
     show(guess.index)
+    chain()
+  }
+  // Sem fala nova, cada verso dura o que o ritmo prevê.
+  function chain(){
+    unplan()
+    const next=guess.index+1
+    if(!pace || next>=lines.length || next-cursor>REACH || breaks[next])return
+    timer=later(()=>{
+      timer=null
+      close('seguiu')
+      guess={index:next,at:now()}
+      log('palpite',{verso:next,motivo:'sequência',ritmo:Math.round(pace)})
+      show(next,true)
+      chain()
+    },sizes[guess.index]*pace)
+  }
+  // Com o verso já esperado pelo ritmo, uma palavra que só ele tem basta.
+  function arrival(text){
+    if(!guess)return -1
+    const last=Math.min(guess.index+1,lines.length-1)
+    const from=Math.max(cursor-1,0),to=Math.min(last+1,lines.length-1)
+    for(const word of words(text).reverse()){
+      if(word.length<4 || common.has(word))continue
+      const found=[]
+      for(let i=from;i<=to;i++)if(search.map[i].words.includes(word))found.push(i)
+      if(found.length===1 && found[0]>cursor && found[0]<=last)return found[0]
+    }
+    return -1
   }
   // Posição confirmada pela voz ou escolhida com o dedo.
   function at(index,manual=false){
@@ -53,6 +85,9 @@ export function createGuess(lines,{show=()=>{},hide=()=>{},log=()=>{},
     }
     cursor=index
     since=time
+    // Se nada mais for ouvido, o próximo verso acende quando este deveria acabar.
+    if(!manual && pace && index+1<lines.length && !breaks[index+1])
+      timer=later(()=>{timer=null;open('ritmo')},sizes[index]*pace)
   }
   // text: fala recente. fresh: só o que veio depois de chegar a este verso.
   function hear(text,fresh=text){
@@ -85,7 +120,7 @@ export function createGuess(lines,{show=()=>{},hide=()=>{},log=()=>{},
     close(result)
     cursor=-1
   }
-  return {at,hear,reset,index:()=>guess?.index ?? -1}
+  return {at,hear,reset,arrival,index:()=>guess?.index ?? -1}
 }
 
 // Placar da gravação. Só conta quando a voz respondeu ao palpite.
