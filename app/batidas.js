@@ -166,11 +166,11 @@ export function setupStrum({getSong,resize,pause,resume,toast}){
       return cell
     }))
     const used=new Set(one.passos),notes=[
-      /[bB]/.test(one.passos) && 'Seta embaixo: só as cordas graves.',
-      /[aA]/.test(one.passos) && 'Seta em cima: só as agudas.',
-      /[mM]/.test(one.passos) && 'Tracejada: meio abafada.',
+      /[bBpP]/.test(one.passos) && 'Seta embaixo: só as cordas graves.',
+      /[aAH]/.test(one.passos) && 'Seta em cima: só as agudas.',
+      /[mMpP]/.test(one.passos) && 'Tracejada: meio abafada.',
       used.has('x') && '×: abafada.',
-      /[DU]/.test(one.passos) && 'Grossa: mais forte.']
+      /[DUHP]/.test(one.passos) && 'Grossa: mais forte.']
     $('#strumLegend').textContent=notes.filter(Boolean).join(' ') || 'A mão segue as setas. Os números são os tempos.'
     pace(one.bpm)
   }

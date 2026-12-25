@@ -135,6 +135,7 @@ async function sound(b){
   const done=await Promise.allSettled([sound(b),desktop(b),phone(b,{width:390,height:844},'celular'),phone(b,{width:844,height:390},'deitado')])
   for(const {reason} of done)if(reason){console.error(reason);process.exitCode=1}
   if(!process.exitCode)console.log('batida ok')
-  await b.close()
+  // O Chrome às vezes demora a fechar. O resultado já saiu.
+  await Promise.race([b.close(),new Promise(r=>setTimeout(r,3000))])
   process.exit()
 })()

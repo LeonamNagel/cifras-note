@@ -12,6 +12,8 @@ async function visit(b,options,extension){
   const c=await b.newContext({serviceWorkers:'block',...options}),p=await c.newPage(),errors=[]
   p.on('pageerror',e=>errors.push(e.message))
   await p.route('https://www.youtube.com/**',r=>r.fulfill({contentType:'text/html',body:fake(extension)}))
+  // Sem os vídeos do Cifra Club, para haver uma música sem nenhum.
+  await p.route('**/batidas/indice.json',r=>r.fulfill({json:{}}))
   const go=async slug=>{
     await p.goto(url+'?musica='+slug)
     await p.waitForSelector('body[data-loaded=true]')

@@ -11,6 +11,8 @@ const letters={'':'.',
   'Batida acentuada para baixo':'D','Batida acentuada para cima':'U',
   'Batida nos bordões para baixo':'b','Batida nos bordões para cima':'B',
   'Batida nas cordas agudas para baixo':'a','Batida nas cordas agudas para cima':'A',
+  'Batida acentuada nas cordas agudas para baixo':'H',
+  'Palm mutting para baixo':'p','Palm mutting acentuado para baixo':'P',
   'Batida meio abafada para baixo':'m','Batida meio abafada para cima':'M',
   'Abafada completa':'x'}
 
@@ -20,7 +22,14 @@ export function compact({nome,bpm,passos}){
   const line=passos.map(p=>letters[p.texto])
   const strange=passos.find((_,i)=>line[i]===undefined)
   if(strange)throw Error('Gesto desconhecido: '+strange.texto+' (tipo '+strange.tipo+')')
-  const beats=passos.flatMap((p,i)=>/^\d+$/.test(p.tempo)?[i]:[]),per=passos.length/beats.length
+  const beats=passos.flatMap((p,i)=>/^\d+$/.test(p.tempo)?[i]:[])
+  // Às vezes o site omite a pausa do fim. Só completa quando falta um passo ou
+  // quando o último tempo tem só ele: nos outros casos, seria adivinhar.
+  if(beats.length>1){
+    const size=beats[1]-beats[0],last=passos.length-beats.at(-1)
+    if(last<size && (last===1 || last===size-1))line.push(...'.'.repeat(size-last))
+  }
+  const per=line.length/beats.length
   if(!beats.length || !Number.isInteger(per) || beats.some((at,i)=>at!==i*per || Number(passos[at].tempo)!==i+1))
     throw Error('Tempos fora do lugar: '+passos.map(p=>p.tempo).join(' '))
   if(!line.some(c=>c!=='.'))throw Error('Batida vazia')

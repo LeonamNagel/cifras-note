@@ -10,8 +10,13 @@ const down='Batida normal para baixo',up='Batida normal para cima'
 test('junta a batida numa linha e recusa o que não conhece',()=>{
   const passos=steps(['1','x','2','x','3','x','4','x'],[down,'',down,up,'',up,down,up])
   assert.deepEqual(compact({nome:'Ritmo Padrão',bpm:93,passos}),{nome:'Ritmo Padrão',bpm:93,tempos:4,passos:'d.du.udu'})
+  // A pausa omitida no fim volta. No meio do caminho, recusa.
+  const four=['1','x','x','x','2','x','x','x'],hits=[down,'','',up,down,'',up,'']
+  assert.equal(compact({nome:'a',bpm:93,passos:steps(four.slice(0,7),hits)}).passos,'d..ud.u.')
+  assert.equal(compact({nome:'a',bpm:93,passos:steps(four.slice(0,5),hits)}).passos,'d..ud...')
+  assert.throws(()=>compact({nome:'a',bpm:93,passos:steps(four.slice(0,6),hits)}),/fora do lugar/)
   assert.throws(()=>compact({nome:'a',bpm:93,passos:steps(['1','x'],['Rasgueado',''])}),/desconhecido/)
-  assert.throws(()=>compact({nome:'a',bpm:93,passos:steps(['1','x','x','2'],[down,up,up,up])}),/fora do lugar/)
+  assert.throws(()=>compact({nome:'a',bpm:93,passos:steps(['x','1','x','2'],[down,up,up,up])}),/fora do lugar/)
   assert.throws(()=>compact({nome:'a',bpm:null,passos}),/Andamento/)
 })
 test('a volta dura os tempos certos no andamento da música',()=>{

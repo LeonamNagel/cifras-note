@@ -16,6 +16,9 @@ export const strokes={
   A:{nome:'Para cima, só nas agudas',sobe:true,cordas:'agudas'},
   m:{nome:'Para baixo, meio abafada',sobe:false,abafa:'meio'},
   M:{nome:'Para cima, meio abafada',sobe:true,abafa:'meio'},
+  H:{nome:'Para baixo, só nas agudas, mais forte',sobe:false,cordas:'agudas',forte:true},
+  p:{nome:'Para baixo, graves abafadas com a palma',sobe:false,cordas:'graves',abafa:'meio'},
+  P:{nome:'Para baixo, graves abafadas com a palma, mais forte',sobe:false,cordas:'graves',abafa:'meio',forte:true},
   x:{nome:'Abafada',sobe:false,abafa:'toda'},
 }
 
