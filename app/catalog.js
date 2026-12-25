@@ -5,7 +5,7 @@ import {playable} from './parser.js'
 
 export const songId=s=>s.id || s.slug
 export const fileFor=path=>'./cifras/'+path.replaceAll('/','--')+'.txt'
-const catalog=[...guides,...repertorio]
+export const catalog=[...guides,...repertorio]
 export function read(key,fallback){
   try{return JSON.parse(localStorage.getItem('cifras:'+key)) ?? fallback}
   catch{return fallback}

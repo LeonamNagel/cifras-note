@@ -146,6 +146,10 @@ Cada comando termina com a auditoria de todo o catálogo local. O código 0 indi
 
 A forma e o tom vêm da versão selecionada. Em *Tempos Modernos*, a principal indica todas as cordas um tom abaixo (`tuning: -2`). Em *Depois da Curva*, a afinação DADGAD não corresponde a um deslocamento uniforme. O app sinaliza a afinação, identifica os desenhos como padrão e evita recomendar capotraste ou transições de medley com outra afinação.
 
+## Início
+
+O app abre na tela de início. Nela dá para buscar, continuar a última música, tocar a fila, abrir um repertório ou escolher por estilo e clima. **Que tal uma destas?** mistura músicas que a pessoa já toca com outras para conhecer, e **Trocar** sorteia de novo. A marca no topo, a tecla **H**, o botão **Início** da Biblioteca e o dos Ajustes no celular voltam para ela, e a escuta por voz para. Recarregar a página no meio de uma música continua nela, e o link de uma música abre direto na cifra. `node testes/check-inicio.cjs` confere essa tela.
+
 ## Biblioteca
 
 Clique no nome da música ou pressione `/`. Busque por título, artista, uma combinação dos dois ou trecho da letra. A busca aceita nomes sem acentos e o atalho `cbjr`. Use as setas para cima e para baixo para escolher, Enter para abrir e Esc para sair. A aba Artistas mostra o catálogo por intérprete. As estrelas e as últimas 30 músicas abertas ficam neste navegador.

@@ -8,6 +8,7 @@ const url=process.env.CIFRAS_URL || 'http://127.0.0.1:4184/'
   const b=await chromium.launch({channel:'chrome',args:['--disable-audio-output']})
   try{
     const p=await b.newPage({viewport:{width:1280,height:800}})
+    await p.addInitScript(()=>sessionStorage.setItem('cifras:tela','musica'))
     p.setDefaultTimeout(15000)
     const errors=[]
     p.on('pageerror',e=>errors.push(e.message))

@@ -48,6 +48,7 @@ function setup(){
 async function open(b,width,height,userAgent){
   const context=await b.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent,serviceWorkers:'block'})
   const p=await context.newPage()
+  await p.addInitScript(()=>sessionStorage.setItem('cifras:tela','musica'))
   p.setDefaultTimeout(6000)
   p.errors=[]
   p.on('pageerror',e=>p.errors.push(e.message))

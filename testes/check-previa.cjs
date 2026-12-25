@@ -9,6 +9,7 @@ const url='http://127.0.0.1:4184/'
   try{
     for(const [width,height] of [[1470,956],[800,700],[390,700]]){
       const p=await b.newPage({viewport:{width,height},serviceWorkers:'block'})
+      await p.addInitScript(()=>sessionStorage.setItem('cifras:tela','musica'))
       p.setDefaultTimeout(8000)
       const errors=[]
       p.on('pageerror',e=>errors.push(e.message))

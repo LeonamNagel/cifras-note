@@ -92,6 +92,12 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     play(peek())
     return true
   }
+  // Reggae e praia e Rock nacional já foram climas. O que foi marcado assim conta como estilo.
+  const styled=s=>{
+    const {mood,style}=tags[id(s)] || {}
+    return [...new Set([...stylesOf(s),style,styles.includes(mood) && mood].filter(v=>v && typeof v==='string'))]
+  }
+  const mooded=s=>[...new Set([...moodsOf(s),tags[id(s)]?.mood].filter(m=>moods.includes(m)))]
   function get(s){
     const key=id(s)
     if(!profiles.has(key)){
@@ -99,9 +105,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
       const {mood,style,energy}=tags[key] || {}
       profiles.set(key,Object.assign(data,{mood,style,energy,favorite:favorites.has(key),
         recent:recent.includes(key),status:read('cifras:practice:'+key,{}).status,
-        // Reggae e praia e Rock nacional já foram climas. O que foi marcado assim conta como estilo.
-        styles:[...new Set([...stylesOf(s),style,styles.includes(mood) && mood].filter(v=>v && typeof v==='string'))],
-        moods:[...new Set([...moodsOf(s),mood].filter(m=>moods.includes(m)))]}))
+        styles:styled(s),moods:mooded(s)}))
       data.known=familiar(key,data)
     }
     return profiles.get(key)
@@ -650,7 +654,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
       buttons[active].scrollIntoView({block:'nearest'})
     }
   }
-  function open(tab){
+  function open(tab,prepare){
     played=null
     order.clear()
     idea=null
@@ -659,6 +663,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     setupFilters()
     part='queue'
     opened=adding=null
+    prepare?.()
     show(tab)
     // No toque, o teclado cobriria a lista antes de alguém pedir a busca.
     input.autofocus=matchMedia('(pointer:fine)').matches
@@ -667,7 +672,14 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
   for(const tab of $('#filters').children)tab.onclick=()=>tab===queueTab?luauPart('queue'):show(tab.value)
   $('#closeLib').onclick=()=>dialog.close()
   $('#luau').onclick=()=>open('queue')
-  return {record,open:()=>open('all'),next,peek,refresh(){
+  // O que a tela de início mostra e abre.
+  const status=key=>({favorite:favorites.has(key),status:read('cifras:practice:'+key,{}).status})
+  return {record,open:()=>open('all'),next,peek,play,
+    queue:()=>queue,recent:()=>recent,sets:()=>sets,stylesOf:styled,moodsOf:mooded,
+    known:key=>familiar(key,status(key)),fresh(){played=null},
+    openIdea:(name,label=name)=>open('queue',()=>{part='ideas';idea={name,label,song:id(current())}}),
+    openSet:(set=null)=>open('queue',()=>{part='sets';opened=set}),
+    refresh(){
     if(!dialog.open)return
     profiles.clear()
     if(!filters.contains(document.activeElement))setupFilters()

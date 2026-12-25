@@ -1,7 +1,9 @@
 import './versao.js'
 import {detectLanguage} from './idioma.js'
 import {createLibrary} from './library.js'
-import {songId,write,asked,startCatalog,loadExtras,fillCatalog} from './catalog.js'
+import {setupHome,landing} from './inicio.js'
+import {styles,moods} from './estilos.js'
+import {catalog,songId,write,asked,startCatalog,loadExtras,fillCatalog} from './catalog.js'
 import {arrange,chordList,easyCapo} from './harmony.js'
 import {setupGuitar} from './guitar.js'
 import {setupTuner} from './afinador.js'
@@ -35,7 +37,7 @@ const icons = {
   keys:'M4 5h16v14H4zM9.3 5v8m5.4-8v8M9.3 13v6m5.4-6v6',
   tune:'M4 7h9m5 0h2M4 17h2m5 0h9M18 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M11 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
   undo:'M9 7l-5 5 5 5M4 12h11a5 5 0 0 1 0 10',rec:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
-  play:'M7 4.5v15l12-7.5z',
+  play:'M7 4.5v15l12-7.5z',home:'M4 11l8-7 8 7M6 9.5V20h12V9.5',
   strum:'M7 4v15m-3-3l3 3 3-3M17 20V5m-3 3l3-3 3 3',
   tuner:'M4 18a8 8 0 0 1 16 0M12 18l4-8M12 5v2',
 }
@@ -99,9 +101,11 @@ const picker=$('#songs')
 let song=prepared(base),pages=[],page=0,position,zoom,isolated=null
 const browse=createLibrary(songs,read,item=>{
   base=item
+  start.close()
   select()
 },{current:()=>song,toast,refresh:upcoming,prepared})
 picker.onclick=browse.open
+const start=setupHome({songs,catalog,library:browse,current:()=>song,toast,icon,styles,moods})
 const plays=setupHistory({songs,toast})
 const practice=rehearsal({getSong:()=>song,navigate,toast,repeat:i=>{isolated=i;layout()}})
 function upcoming(){
@@ -631,7 +635,7 @@ onkeydown=e=>{
   if($('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey) return
   if(e.defaultPrevented || e.target.closest('input,textarea,select,[contenteditable]'))return
   if(e.key==='Escape' && document.body.classList.contains('stage')){full.click();return}
-  const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming',d:'#distance',p:'#pianoOpen',o:'#listenOpen',b:'#strumOpen'}[e.key.toLowerCase()]
+  const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming',d:'#distance',p:'#pianoOpen',o:'#listenOpen',b:'#strumOpen',h:'#goHome'}[e.key.toLowerCase()]
   if(hot && !e.repeat){e.preventDefault();$(hot).click();return}
   // O botão desabilitado no limite também segura o atalho.
   const zoomKey={'-':'#less','_':'#less','=':'#more','+':'#more'}[e.key]
@@ -882,13 +886,16 @@ if(read('cifras:version:'+songId(loaded),'').startsWith('simplificada'))await lo
 if(isPhone())far(true)
 select(session.id===songId(base)?session.position:null)
 if(link)browse.record(base)
+if(landing(link))start.open()
 loadIndex().then(()=>{strum.load();listen.load(true)})
 const storage=setupStorage(toast)
 if(!loaded.variants.some(v=>v.variant.startsWith('simplificada')))await loadExtras(loaded)
 await fillCatalog(songs,first,()=>{
   browse.refresh()
+  start.refresh()
   if($('#info').open)versions()
 })
 upcoming()
+start.refresh(true)
 document.body.dataset.loaded='true'
 storage.prepare(songs)

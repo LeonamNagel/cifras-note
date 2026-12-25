@@ -5,6 +5,7 @@ const assert=require('node:assert/strict')
   const b=await chromium.launch({channel:'chrome'})
   try{
     const p=await b.newPage()
+    await p.addInitScript(()=>sessionStorage.setItem('cifras:tela','musica'))
     p.setDefaultTimeout(40000)
     const errors=[]
     p.on('pageerror',e=>errors.push(e.message))

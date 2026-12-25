@@ -6,7 +6,7 @@ async function ready(page){
   await page.waitForSelector('body[data-loaded=true]')
 }
 async function choose(page,title){
-  await page.click('#songs')
+  await page.click(await page.isVisible('#home')?'#homeSearch':'#songs')
   await page.fill('#query',title)
   await page.locator('.trackName').first().click()
   assert.ok((await page.title()).startsWith(title))
@@ -37,6 +37,8 @@ async function state(page){
     console.log('Atualização na mesma aba',expected)
     const b=await context.newPage()
     await b.goto(url)
+    await ready(b)
+    await b.click('#home .resume')
     assert.deepEqual(await state(b),expected)
     await choose(b,'Semente')
     const other=await state(b)

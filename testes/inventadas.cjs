@@ -30,15 +30,21 @@ function tune({lines}){
 // servidor não tem as de verdade.
 exports.openPage=async(browser,url,options)=>{
   const have=await Promise.all(['cifras/engenheiros-do-hawaii--3x4.txt','melodias/indice.json'].map(path=>fetch(new URL(path,url)).then(r=>r.ok)))
-  if(have.every(Boolean))return browser.newPage(options)
+  // Os testes de leitura começam na música, sem passar pela tela de início.
+  const straight=async page=>{
+    if(!options?.home)await page.addInitScript(()=>sessionStorage.setItem('cifras:tela','musica'))
+    return page
+  }
+  const {home,...rest}=options || {}
+  if(have.every(Boolean))return straight(await browser.newPage(rest))
   if(have.some(Boolean))throw Error('Faltam só as cifras ou só as melodias. Confira as pastas antes de testar.')
   console.log('Sem cifras/ e melodias/: usando músicas inventadas.')
   // O service worker pediria os arquivos por fora destas rotas.
-  const page=await browser.newPage({...options,serviceWorkers:'block'})
+  const page=await browser.newPage({...rest,serviceWorkers:'block'})
   for(const [name,song] of Object.entries(songs)){
     await page.route('**/cifras/'+name+'.txt',route=>route.fulfill({contentType:'text/plain; charset=utf-8',body:sheet(song)}))
     if(song.melody)await page.route('**/melodias/'+name+'.json',route=>route.fulfill({json:tune(song)}))
   }
   await page.route('**/melodias/indice.json',route=>route.fulfill({json:Object.keys(songs).filter(name=>songs[name].melody)}))
-  return page
+  return straight(page)
 }

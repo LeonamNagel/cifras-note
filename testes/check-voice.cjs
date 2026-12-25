@@ -73,6 +73,7 @@ async function expectLine(p,line,col){
 async function open(browser,viewport,motion,errors,early){
   // Janela estreita no computador. Com toque, a tela é a do celular: check-celular.cjs.
   const p=await browser.newPage({viewport,reducedMotion:motion,serviceWorkers:'block'})
+  await p.addInitScript(()=>sessionStorage.setItem('cifras:tela','musica'))
   p.setDefaultTimeout(5000)
   p.on('pageerror',e=>errors.push(e.message))
   // Carregue os módulos reais diretamente do checkout. Assim a validação

@@ -32,7 +32,7 @@ function settle(){
   let before=0
   try{before=Number(sessionStorage.getItem(last)) || 0}catch{}
   const action=decide({ready,touched,hidden:document.hidden,
-    busy:!!document.querySelector('dialog[open]') || document.body.classList.contains('stage'),recent:Date.now()-before<30000})
+    busy:!!document.querySelector('dialog[open]:not(#home)') || document.body.classList.contains('stage'),recent:Date.now()-before<30000})
   if(action==='trocar')change()
   if(action==='avisar')offer()
 }
