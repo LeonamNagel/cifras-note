@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createMatcher,createSearch,createRecovery,createForeign,createCrowd,createTwins,match,words} from '../app/match.js'
+import {createMatcher,createSearch,createRecovery,createForeign,createCrowd,createTwins,createChant,isChant,match,words} from '../app/match.js'
 
 // Frases próprias para testar o alinhamento sem microfone, rede nem acervo.
 const lines=[
@@ -180,4 +180,20 @@ test('trecho repetido com uma palavra trocada não pula para a repetição',()=>
   assert.equal(sooner(2,7,'desta vida agora'),7,'uma palavra que só a repetição tem libera')
   assert.equal(sooner(1,3,'outro verso'),3)
   assert.equal(sooner(-1,5,'tente'),5)
+})
+
+test('verso só de lá lá lá não prende a posição quando o próximo começa',()=>{
+  const song=['Fui buscar tua canoa','Alallom, Alalalom','Alalalalomm','Vou remar pro mar aberto','Ô ô ô','Meu caminho passa longe']
+  const chant=createChant(song)
+  assert.deepEqual(song.map(isChant),[false,true,true,false,true,false])
+  for(const line of ['Ela','Lua','Olha a onda','Ele é','Eu e ela'])assert.equal(isChant(line),false,line)
+  assert.equal(chant(1,'olá olá'),null)
+  assert.equal(chant(1,'vou'),null)
+  assert.equal(chant(1,'vou remar').index,3)
+  assert.equal(chant(0,'canoa olá olá').index,1)
+  assert.equal(chant(0,'vou remar').index,3)
+  assert.equal(chant(3,'meu caminho').index,5)
+  assert.equal(chant(5,'vou remar'),null)
+  // Sem canto no meio, a regra normal decide.
+  assert.equal(createChant(lines)(0,'canta a lua'),null)
 })

@@ -1,4 +1,4 @@
-import {createMatcher,createRecovery,createForeign,createCrowd,createTwins} from './match.js'
+import {createMatcher,createRecovery,createForeign,createCrowd,createTwins,createChant} from './match.js'
 import {createGuess} from './palpite.js'
 import {android,mobile,settled} from './escuta.js'
 
@@ -119,7 +119,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   let seekAt=-Infinity,held=new Map(),consumed=null
   let shadow=null,advanced=null,tapped=-1
   let heardFrom=0,renewal,failures=0
-  let align,recover,foreign,crowd,sooner,kinds,guess,proposal,lastMove=0,lastWord=0,interval=0
+  let align,recover,foreign,crowd,chant,sooner,kinds,guess,proposal,lastMove=0,lastWord=0,interval=0
   function status(text){
     button.querySelector('span').textContent=text
     button.ariaPressed=String(!!recognizer)
@@ -159,6 +159,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       recover=createRecovery(lines)
       foreign=createForeign(lines)
       crowd=createCrowd(lines)
+      chant=createChant(lines)
       sooner=createTwins(lines)
       guess=createGuess(lines,{breaks:rows.map(row=>row.rest),stall:renew})
     }
@@ -328,6 +329,10 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       const from=advanced?.origin===origin?advanced.count:0
       const index=guess.arrival(spoken.slice(from).join(' '))
       if(index>=0 && index<=limit)candidate={index,certain:true}
+    }
+    if(!candidate?.certain || candidate.index<=cursor){
+      const from=advanced?.origin===origin?advanced.count:0
+      candidate=chant(cursor,spoken.slice(from).join(' '),limit) || candidate
     }
     if(shadow && returned(fresh,confidence,now))return
     // Um ruído entre duas pistas não apaga a primeira.

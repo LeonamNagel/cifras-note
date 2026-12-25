@@ -397,3 +397,33 @@ export function createTwins(lines){
     return index
   }
 }
+
+// "Alalalom" e "ô ô ô" quase nunca viram texto no reconhecedor. Não prenda a
+// posição neles: duas palavras do começo do próximo verso com letra já bastam.
+const chanted=/^(?!el[ae]$)(?:[aeo]*(?:l+[aeo]+)+[mh]*|l+a+i+a*|h*[aeou]+h*|[hy]e+[iy]+|ye+a+h*|(?:na+){2,}|(?:tchu+)+)$/
+export const isChant=line=>{
+  const tokens=raw(line)
+  return tokens.join('').length>2 && tokens.every(word=>chanted.test(word))
+}
+export function createChant(lines){
+  const chants=lines.map(isChant),rows=lines.map(words)
+  return (cursor,text,last=lines.length-1)=>{
+    if(cursor<0)return null
+    const heard=words(text)
+    let next=cursor+1
+    while(next<=last && chants[next])next++
+    if(next<=last && (chants[cursor] || next>cursor+1)){
+      const row=rows[next]
+      for(let n=Math.min(row.length,heard.length);n>1;n--){
+        const start=row.slice(0,n)
+        if(start.join(' ')===heard.slice(-n).join(' ') && start.some(word=>word.length>3 && !common.has(word)))
+          return {index:next,certain:true}
+      }
+    }
+    // Se algo parecido foi ouvido, o verso já é esse.
+    const tail=raw(text).slice(-2)
+    if(!chants[cursor] && cursor<last && chants[cursor+1] && tail.length===2 && tail.every(word=>word.length>2 && chanted.test(word)))
+      return {index:cursor+1,certain:true}
+    return null
+  }
+}
