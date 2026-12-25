@@ -90,7 +90,7 @@ async function sound(b){
   const c=await b.newContext({serviceWorkers:'block'}),p=await c.newPage()
   await p.goto(url)
   const result=await p.evaluate(async()=>{
-    const {strum}=await import('./app/batidas.js'),{timing}=await import('./app/batida.js')
+    const {strum,body}=await import('./app/batidas.js'),{timing}=await import('./app/batida.js')
     const rate=44100,render=async(seconds,play)=>{
       const ctx=new OfflineAudioContext(1,rate*seconds,rate)
       play(ctx)
@@ -121,10 +121,18 @@ async function sound(b){
     const energy=(from,to)=>{let s=0;for(let i=Math.round(from*rate);i<Math.round(to*rate);i++)s+=(wave[i]-wave[i-1])**2;return s}
     const jumps=[...rhythm.passos].map((l,i)=>energy(.1+i*step,.14+i*step)/Math.max(1e-9,energy(.05+i*step,.09+i*step)))
     const muted=await render(1,ctx=>strum(ctx,ctx.destination,[40,47,52,55,59,64],'x',0,[]))
+    // Volume com o corpo do violão, nos gestos mais fortes e nas notas que mais ressoam.
+    const loud=[]
+    for(const notes of [[40,47,52,55,59,64],[43,47,50,55,59,67],[44,51,56,60,63,68],[45,52,57,61,64,69],[null,48,52,55,60,64]])
+      loud.push((await render(4,ctx=>{
+        const ring=[],out=body(ctx)
+        for(let i=0;i<16;i++)strum(ctx,out,notes,'DU'[i%2],.05+i*.24,ring)
+      })).reduce((a,v)=>Math.max(a,Math.abs(v)),0))
     const part=(w,a,b)=>{let s=0;for(let i=a*rate;i<b*rate;i++)s+=w[Math.round(i)]**2;return s}
-    return {cents,jumps,left:part(muted,.3,.6)/part(muted,0,.1),peak:wave.reduce((a,v)=>Math.max(a,Math.abs(v)),0)}
+    return {cents,jumps,loud,left:part(muted,.3,.6)/part(muted,0,.1),peak:wave.reduce((a,v)=>Math.max(a,Math.abs(v)),0)}
   })
-  console.log('afinação em centésimos de semitom',result.cents.join(' '),'· pico',result.peak.toFixed(2))
+  console.log('afinação em centésimos de semitom',result.cents.join(' '),'· pico com o corpo do violão',result.loud.map(v=>v.toFixed(2)).join(' '))
+  assert(result.loud.every(v=>v>.3 && v<=1),'volume fora do lugar')
   assert(result.cents.every(n=>Math.abs(n)<=6),'corda desafinada')
   ;[...'d.du.udu'].forEach((l,i)=>assert(l==='.'?result.jumps[i]<1.3:result.jumps[i]>1.3,'gesto '+i+' fora de hora: '+result.jumps[i]))
   assert(result.left<.001,'a abafada continua soando')

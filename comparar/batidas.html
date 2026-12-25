@@ -69,9 +69,9 @@ function madeira(){
 }
 const ruido=()=>guarda('ruido',()=>Float32Array.from({length:ctx.sampleRate*.3},()=>Math.random()*2-1))
 const sons={
-  A:{nome:'Corda simples',diz:'O que está no app agora. Brilhante, som de corda de aço.',ganho:.58,nota:m=>guarda('A'+m,()=>corda(m,.55,3.6-Math.min(2.2,(m-40)*.05))),corte:4400},
+  A:{nome:'Corda simples',diz:'Brilhante, som de corda de aço.',ganho:.58,nota:m=>guarda('A'+m,()=>corda(m,.55,3.6-Math.min(2.2,(m-40)*.05))),corte:4400},
   B:{nome:'Corda com caixa de madeira',diz:'A mesma corda, dobrada e passando pelo corpo do violão. Mais cheia.',ganho:.19,corpo:true,dobra:true,palheta:.05,nota:m=>guarda('B'+m,()=>corda(m,.4,3-Math.min(1.8,(m-40)*.045))),corte:3600},
-  C:{nome:'Náilon macio',diz:'Som mais redondo e quieto, lembra violão de náilon.',ganho:.042,corpo:true,nota:m=>guarda('C'+m,()=>harmonicos(m)),corte:3000},
+  C:{nome:'Náilon macio',diz:'O que está no app. Som mais redondo e quieto, lembra violão de náilon.',ganho:.042,corpo:true,nota:m=>guarda('C'+m,()=>harmonicos(m)),corte:3000},
   D:{nome:'Só o ritmo',diz:'Sem acorde: um chiado de mão nas cordas. Dá para tocar por cima.',ganho:2.1,seco:true}
 }
 let som='A',relogio=null,quadro,fila=[],passo=0,hora=0,soando=[],vez=0

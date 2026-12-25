@@ -13,44 +13,50 @@ export function loadIndex(){
 }
 export const videoOf=song=>clip(index,song)
 
-// Corda dedilhada de Karplus e Strong: um sopro de ruído que gira num laço do
-// tamanho da nota e perde brilho a cada volta. Dispensa baixar gravações.
+// Corda de náilon: soma de harmônicos que se apagam um a um, o agudo antes do
+// grave. Dispensa baixar gravações.
 const plucked=new Map()
 function pluck(ctx,midi){
   if(plucked.has(midi))return plucked.get(midi)
-  const rate=ctx.sampleRate,period=rate/frequency(midi)-.5,size=Math.floor(period),slip=period-size
-  const total=Math.round(rate*2.2),buffer=ctx.createBuffer(1,total,rate),out=buffer.getChannelData(0)
-  const loop=new Float32Array(size+1)
-  let soft=0
-  for(let i=0;i<=size;i++)loop[i]=soft+=((Math.random()*2-1)-soft)*.55
-  const mean=loop.reduce((a,b)=>a+b)/loop.length
-  // A palheta perto da boca tira parte dos harmônicos, como no violão.
-  const notch=Math.round(size*.18),shaped=loop.map((v,i)=>v-mean-.6*(loop[(i+size+1-notch)%(size+1)]-mean))
-  // Notas agudas somem antes.
-  const keep=Math.pow(.001,period/rate/(3.6-Math.min(2.2,(midi-40)*.05)))
-  let at=0,last=0
-  for(let i=0;i<total;i++){
-    const next=(at+1)%(size+1),value=shaped[at]
-    // Lê entre duas amostras, senão a corda aguda desafina.
-    const read=value*slip+shaped[next]*(1-slip)
-    out[i]=value
-    shaped[at]=keep*(read+last)*.5
-    last=read
-    at=next
+  const rate=ctx.sampleRate,total=Math.round(rate*2.4),wave=new Float64Array(total)
+  const buffer=ctx.createBuffer(1,total,rate),out=buffer.getChannelData(0)
+  for(let h=1;h<=14;h++){
+    // Corda de verdade tem os harmônicos um pouco mais agudos que a conta exata.
+    const pitch=frequency(midi)*h*Math.sqrt(1+.00012*h*h)
+    if(pitch>9000)break
+    const power=Math.sin(Math.PI*h*.21)/h**1.15,life=(1.9-Math.min(1.1,(midi-40)*.03))/(1+.38*(h-1))
+    // Cada ponto da onda sai dos dois anteriores, bem mais rápido que um seno por ponto.
+    const turn=2*Math.PI*pitch/rate,keep=Math.exp(-3/rate/life),one=2*keep*Math.cos(turn),two=keep*keep
+    const end=Math.min(total,Math.round(rate*life*3))
+    let before=0,now=power*keep*Math.sin(turn)
+    for(let i=1;i<end;i++){
+      wave[i]+=now
+      const next=one*now-two*before
+      before=now
+      now=next
+    }
   }
   let peak=0
-  for(const v of out)peak=Math.max(peak,Math.abs(v))
-  for(let i=0;i<total;i++)out[i]/=peak || 1
+  for(let i=0;i<total;i++)peak=Math.max(peak,Math.abs(wave[i]*=Math.min(1,i/60)))
+  for(let i=0;i<total;i++)out[i]=wave[i]/(peak || 1)
   plucked.set(midi,buffer)
   return buffer
 }
-function body(ctx){
-  const gain=ctx.createGain(),low=ctx.createBiquadFilter(),high=ctx.createBiquadFilter(),squeeze=ctx.createDynamicsCompressor()
-  gain.gain.value=.5
-  low.type='peaking';low.frequency.value=110;low.gain.value=4
-  high.type='highshelf';high.frequency.value=4200;high.gain.value=-7
-  squeeze.threshold.value=-12;squeeze.ratio.value=4
-  gain.connect(low).connect(high).connect(squeeze).connect(ctx.destination)
+// O corpo do violão: poucas ressonâncias graves e curtas.
+export function body(ctx){
+  const rate=ctx.sampleRate,size=Math.round(rate*.16),wood=ctx.createBuffer(1,size,rate),echo=wood.getChannelData(0)
+  echo[0]=1
+  for(const [pitch,power,life] of [[102,.05,.05],[204,.045,.035],[290,.02,.03],[410,.018,.02],[640,.012,.012]])
+    for(let i=0;i<size;i++)echo[i]+=power*Math.sin(2*Math.PI*pitch*i/rate)*Math.exp(-i/rate/life)
+  const gain=ctx.createGain(),box=ctx.createConvolver(),squeeze=ctx.createDynamicsCompressor(),room=ctx.createGain()
+  // As ressonâncias somam muito volume.
+  gain.gain.value=.047
+  box.normalize=false
+  box.buffer=wood
+  squeeze.threshold.value=-12
+  // Folga para os gestos fortes não estourarem.
+  room.gain.value=.68
+  gain.connect(box).connect(squeeze).connect(room).connect(ctx.destination)
   return gain
 }
 // Um gesto da mão. Cada corda nova cala a que ainda soava nela.
@@ -63,7 +69,7 @@ export function strum(ctx,out,notes,letter,at,ringing){
     const volume=(stroke.forte?1:stroke.sobe?.55:.72)*(stroke.abafa==='toda'?.8:1)*(1-i*.03)
     node.buffer=pluck(ctx,midi)
     tone.type='lowpass'
-    tone.frequency.value=stroke.abafa==='toda'?900:stroke.abafa?1700:stroke.sobe?5200:4200
+    tone.frequency.value=stroke.abafa==='toda'?900:stroke.abafa?1400:stroke.sobe?3600:3000
     gain.gain.setValueAtTime(volume,when)
     if(stroke.abafa)gain.gain.setTargetAtTime(0,when+.008,stroke.abafa==='toda'?.018:.075)
     node.connect(tone).connect(gain).connect(out)
