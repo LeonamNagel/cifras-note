@@ -3,6 +3,7 @@
 // versão que não está no tom dele.
 export const videos={
   'armandinho/desenho-de-deus':{id:'3Ff9Fam7_u4'},
+  'armandinho/rosa-norte':{id:'GbvKUjTugz4',desvio:{main:1}},
   'bob-marley/three-little-birds':{id:'HNBCVM4KbUM'},
   'cidade-negra/girassol':{id:'Kt1MpsQ-jiA'},
   'king-ben-e/stand-by-me':{id:'einn_UJgGGM'},
