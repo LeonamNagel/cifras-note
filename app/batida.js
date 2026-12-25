@@ -51,7 +51,7 @@ export function count({tempos,passos},i){
 const open=[40,45,50,55,59,64]
 // As notas de cada corda no desenho que a cifra mostra, no som real.
 export function strings(chord,song){
-  const shape=positions(chord)[0],up=(song.capo || 0)+(song.tuningOffset || 0)
+  const shape=positions(chord,song)[0],up=(song.capo || 0)+(song.tuningOffset || 0)
   if(shape)return shape.frets.map((fret,i)=>fret<0?null:open[i]+fret+up)
   const keys=voicing(chord,song)
   return keys?[null,keys.bass,...keys.notes].slice(0,6):[]

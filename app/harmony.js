@@ -56,7 +56,9 @@ export function arrange(song,options={}){
     ...s,chords:progression(s.chords),note:s.sourceNote?s.note:note(s.note),exception:note(s.exception),
     lines:s.lines.map(l=>sequence(l)?progression(l):l.replace(inline,(_,c)=>'['+move(c)+']'))
   }))
-  return {...song,sections,loop:progression(song.loop),shift,key,shape,capo,tuningOffset}
+  const grips=song.grips && Object.fromEntries(Object.entries(song.grips)
+    .map(([c,grip])=>[move(c),slide(move(c),grip,distance)]).filter(([,grip])=>grip))
+  return {...song,sections,loop:progression(song.loop),shift,key,shape,capo,tuningOffset,grips}
 }
 
 // Convenção de cifra popular brasileira. 9 isolado adiciona a nona,
@@ -170,7 +172,39 @@ const basic={
   Am:'x02210',Dm:'xx0231',Em:'022000',Bm:'x24432',A7:'x02020',D7:'xx0212',
   G7:'320001',E7:'020100',B7:'x21202',C7:'x32310',Am7:'x02010',Em7:'020000',
   Dm7:'xx0211',A7M:'x02120',D7M:'xx0222',C7M:'x32000',F7M:'xx3210',
-  'D/F#':'2x0232','C/E':'032010','G/B':'x20003',G9:'320203',C9:'x32033'
+  'D/F#':'2x0232','C/E':'032010','G/B':'x20003',G9:'320203',C9:'x32033',
+  // Nestas nonas, a mão mais usada deixa a terça de fora. A tela avisa.
+  D9:'xx0230',A9:'x02200',E9:'024100',F9:'xx3213',Am9:'x02410','D9(11)':'x54030',
+  D5:'xx023x',A6:'x02222',G4:'330013',C4:'x33011',Eb7M:'xx1333',
+  'E/G#':'422100','C/G':'332010','F/A':'x03211','A/C#':'x42220',
+  'D7M(9)':'xx0220','D7(4)':'xx0213',D11:'x5403x','D6(9)':'x54200','D#º':'xx1212',
+  E7M:'021100','B7(4/9)':'x22222','Am7(9)':'5x5500',C6:'x32210'
+}
+// Formas que andam pelo braço, com o baixo na 6ª ou na 5ª corda.
+const movables={
+  G5:'355xxx',Gm7:'3x333x',G7M:'3x443x',G6:'3x243x',Gm6:'3x233x','G7(13)':'3x345x','G7M(11+)':'3x442x',
+  'Gm7(5-)':'3x332x','Gº':'3x232x','G7(4)':'3x353x','G7(4/9)':'3x321x','A7(9)':'5x542x','E/G#':'4x245x',
+  C5:'x355xx','C7(9)':'x3233x','C7(9-)':'x3232x','C7(9+)':'x3234x','Cm7(9)':'x3133x','Cm7(5-)':'x3434x',
+  'Cº':'x3424x','C/E':'x7555x','C7M(9)':'x3243x','C6(9)':'x3223x',C9:'x35533'
+}
+// O acorde é reconhecido pelas notas e pelo baixo: C7M, C7+ e Cmaj7 são um só.
+const identity=({notes,bass})=>[...notes].sort((a,b)=>a-b)+'/'+bass
+const usual=new Map()
+function teach(chord,frets,score){
+  const key=identity(tones(chord)),pattern=frets.map(f=>f<0?'x':f).join('')
+  const list=usual.get(key) || usual.set(key,new Map()).get(key)
+  if(!(list.get(pattern)?.score<=score))list.set(pattern,{frets,score})
+}
+const readFrets=text=>[...text].map(c=>c==='x'?-1:Number(c))
+for(const [chord,text] of Object.entries(basic))teach(chord,readFrets(text),0)
+for(const [chord,text] of Object.entries(movables)){
+  const frets=readFrets(text),low=Math.min(...frets.filter(f=>f>=0))
+  for(let by=-low;by<12-low;by++){
+    const moved=frets.map(f=>f<0?f:f+by)
+    // Daí para cima, quase sempre há outra forma mais perto.
+    if(Math.max(...moved)>9)break
+    teach(transpose(chord,by),moved,3+Math.min(...moved.filter(f=>f>0))*.32)
+  }
 }
 
 function fingersFor(frets){
@@ -181,7 +215,7 @@ function fingersFor(frets){
   const from=frets.indexOf(first),to=frets.lastIndexOf(first)
   // Uma pestana não pode atravessar uma corda aberta ou abafada.
   const canBar=first>0&&to>from&&frets.slice(from,to+1).every(f=>f>=first)
-  const barre=canBar&&(pressed.length>4 || to-from>=3 || (pressed.length===4&&first>1))?
+  const barre=canBar&&(pressed.length>4 || to-from>=3 || (pressed.length===4&&first>1&&pressed.filter(f=>f===first).length>2))?
     {from,to,fret:first}:null
   let finger=0
   if(barre){
@@ -197,24 +231,70 @@ function fingersFor(frets){
   if(frets.join() === '-1,-1,0,2,3,2')fingers.splice(3,3,1,3,2)
   const inner=frets.slice(frets.findIndex(f=>f>=0),frets.findLastIndex(f=>f>=0)+1)
   const score=(last-first===4?6:0)+first*.35 + (last-first)*1.2 + finger*.65 + (barre?2.4:0) +
-    inner.filter(f=>f<0).length*3 + frets.filter(f=>f<0).length*.9
+    inner.filter(f=>f<0).length*3 + frets.filter(f=>f<0).length*.9 +
+    // Só as três agudas soa magro, e corda solta com a mão lá no alto soa solta demais.
+    (frets.slice(0,3).every(f=>f<0)?4:0) + (last>4&&inner.includes(0)?3:0)
   return {frets:[...frets],fingers,barre,score,first}
+}
+
+// As notas do acorde que o desenho não toca, como a tela as chama.
+function lacking(chord,frets){
+  const sounding=new Set(frets.flatMap((f,i)=>f<0?[]:[mod(strings[i]+f)])),root=pitch(chord)
+  return [...tones(chord).notes].filter(n=>!sounding.has(n))
+    .map(n=>({3:'3ª',4:'3ª',7:'5ª'})[mod(n-root)] || '?').join(' e a ')
+}
+
+// Leve um desenho da própria música para outro tom. Fora do braço, ou quando
+// uma corda solta vira casa longe das outras, vale a forma automática.
+function slide(chord,{frets,fingers},distance){
+  const moved=frets.map(f=>f<0?f:f+distance)
+  const pressed=moved.filter(f=>f>0)
+  if(!pressed.length || moved.some((f,i)=>f<0 && frets[i]>=0) || Math.max(...pressed)>10)return null
+  let shape={frets:moved,fingers,barre:null}
+  if(moved.some((f,i)=>!f!==!frets[i])){
+    if(Math.max(...pressed)-Math.min(...pressed)>2)return null
+    shape=fingersFor(moved)
+    if(!shape)return null
+  }else{
+    const from=fingers.indexOf(1),to=fingers.lastIndexOf(1)
+    if(to>from)shape.barre={from,to,fret:moved[from]}
+  }
+  const first=Math.min(...pressed),omitted=lacking(chord,moved)
+  return {...shape,first,score:3+first*.32,...omitted && {omitted}}
+}
+
+// Os desenhos da própria música vêm antes dos automáticos.
+export function positions(chord,song){
+  const own=song?.grips?.[chord],list=automatic(chord)
+  return own?[own,...list.filter(s=>s.frets.join()!==own.frets.join())]:list
+}
+// O desenho que apareceria com o capo em outra casa.
+function shapeAt(song,chord,delta){
+  const name=transpose(chord,delta),own=song.grips?.[chord]
+  return own && slide(name,own,delta) || automatic(name)[0]
 }
 
 // Enumere somente cordas permitidas, com baixo exato e até cinco casas
 // consecutivas. Nunca descarte uma tensão para obter uma forma mais fácil.
 // Só as notas opcionais de tones() podem faltar, uma por vez e com aviso.
-export function positions(chord){
+function automatic(chord){
   if(known.has(chord))return known.get(chord)
   const spec=tones(chord)
   if(!spec)return []
-  const complete=voicings(chord,spec.notes,spec.bass)
+  const taught=usual.get(identity(spec)) || new Map()
+  const complete=voicings(taught,spec.notes,spec.bass)
   const reduced=spec.optional.flatMap(({note,label})=>{
     const notes=new Set([...spec.notes].filter(n=>n!==note))
     // Entre formas de esforço parecido, prefira a que soa completa.
-    return voicings(chord,notes,spec.bass).map(s=>({...s,omitted:label,score:s.score+1.5}))
+    return voicings(new Map(),notes,spec.bass).map(s=>({...s,omitted:label,score:s.score+1.5}))
   }).filter(s=>complete.every(c=>s.score<c.score))
-  const options=[...complete,...reduced].sort((a,b)=>a.score-b.score)
+  // Formas usuais sem uma das notas. Só valem quando dá para dizer qual falta.
+  const short=[...taught.values()].flatMap(({frets,score})=>{
+    const omitted=lacking(chord,frets),shape=omitted && !omitted.includes('?') && fingersFor(frets)
+    return shape?[{...shape,score,omitted}]:[]
+  })
+  const same=(a,b)=>a.frets.join()===b.frets.join()
+  const options=[...complete,...short,...reduced.filter(s=>!short.some(t=>same(s,t)))].sort((a,b)=>a.score-b.score)
   const result=[]
   for(const shape of options){
     if(!result.some(p=>Math.abs(p.first-shape.first)<2))result.push(shape)
@@ -228,7 +308,7 @@ export function positions(chord){
   return result
 }
 
-function voicings(chord,notes,bass){
+function voicings(taught,notes,bass){
   const mask=[...notes].reduce((bits,n)=>bits|(1<<n),0)
   const frets=[]
   // Com seis classes de altura, todas as cordas são obrigatórias. Algumas
@@ -249,7 +329,8 @@ function voicings(chord,notes,bass){
       const pattern=frets.map(n=>n<0?'x':n).join('')
       const movable=frets.map(n=>n<0?'x':n-shape.first).join('')
       if(movable==='022000'&&shape.barre)shape.fingers.splice(1,2,3,4)
-      if(pattern===basic[chord])shape.score=0
+      const lesson=taught.get(pattern)
+      if(lesson)shape.score=lesson.score
       else if(shape.first && ['022100','022000','020100','020000','x02220','x02210','x02020','x02010','x02120'].includes(movable))shape.score=3+shape.first*.32
       options.push(shape)
       return
@@ -281,7 +362,7 @@ export function suggestions(song){
   const candidates=[]
   for(let capo=0;capo<=Math.max(7,song.capo);capo++){
     const delta=song.capo-capo
-    const shapes=chords.map(c=>positions(transpose(c,delta))[0])
+    const shapes=chords.map(c=>shapeAt(song,c,delta))
     if(shapes.some(s=>!s))continue
     const bars=shapes.filter(s=>s.barre).length
     const effort=shapes.reduce((sum,s)=>sum+s.score,0)+bars*2
@@ -301,7 +382,7 @@ export function easyCapo(song){
   if(!chords.length || song.specialTuning)return song.capo
   const options=[]
   for(const capo of new Set([song.capo,0,1,2,3,4,5])){
-    const shapes=chords.map(c=>positions(transpose(c,song.capo-capo))[0])
+    const shapes=chords.map(c=>shapeAt(song,c,song.capo-capo))
     if(shapes.some(s=>!s))continue
     const bars=shapes.filter(s=>s.barre).length
     options.push({capo,bars,cost:bars*4+shapes.reduce((sum,s)=>sum+s.score,0)+capo*.5})

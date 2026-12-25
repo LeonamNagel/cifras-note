@@ -421,7 +421,7 @@ function versions(){
     }
     list.append(btn)
   }
-  $('#source').textContent=song.id?'Importada por você.':song.raw?'Cifra local do Cifra Club.':'Guia harmônico com trechos.'
+  $('#source').textContent=song.id?'Importada por você.':song.adaptada?'Adaptada da cifra do Cifra Club, com acordes mais fáceis.':song.raw?'Cifra local do Cifra Club.':'Guia harmônico com trechos.'
   const issues=problems(source(base))
   if(issues.length)$('#source').append(' Revisar antes de tocar. '+issues.join('. '))
   const link=$('#origin')

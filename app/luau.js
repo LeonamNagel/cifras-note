@@ -46,7 +46,7 @@ export function profile(song){
   const count=distinct.length
   let shapes,drawing
   function positionsForSong(){
-    return shapes ??= distinct.map(c=>positions(c)[0])
+    return shapes ??= distinct.map(c=>positions(c,song)[0])
   }
   const pairs=new Set(chords.slice(1).map((c,i)=>chords[i]+' '+c))
   return {id:id(song),artist:artist(song),key:song.key,capo:song.capo || 0,

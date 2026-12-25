@@ -1,6 +1,7 @@
 import {songs as guides} from './songs.js'
 import {repertorio} from './repertorio.js'
 import {alternatives} from './alternatives.js'
+import {formas} from './formas.js'
 import {playable} from './parser.js'
 
 export const songId=s=>s.id || s.slug
@@ -43,7 +44,7 @@ async function load(item,path,meta){
     if(!raw || raw.includes('�'))return
     const sections=playable(raw)
     if(!sections.some(s=>s.chords || s.lines.some(l=>/\[[A-G]/.test(l))))return
-    return {...item,...meta,raw,sections,loop:'',file:url}
+    return {...item,...meta,raw,sections,loop:'',file:url,grips:formas[path]}
   }catch{return}
 }
 export async function loadItem(item){
@@ -83,9 +84,10 @@ export async function startCatalog(session){
 }
 export async function loadExtras(item){
   const entries=Object.entries(alternatives).filter(([path])=>path.startsWith(item.slug+'/'))
+  const simple=entries.filter(([,meta])=>!meta.label)
   const extra=await Promise.all(entries.map(([path,meta],i)=>load(item,path,{
-    shape:null,capo:0,tuning:0,specialTuning:null,...meta,variant:path.split('/').pop(),label:'Simplificada'+(entries.length>1?' '+(i+1):''),
-    url:'https://www.cifraclub.com.br/'+path.replace('/simplificada--','/')+'.html'
+    shape:null,capo:0,tuning:0,specialTuning:null,label:'Simplificada'+(simple.length>1?' '+(i+1):''),
+    url:'https://www.cifraclub.com.br/'+path.replace('/simplificada--','/')+'.html',...meta,variant:path.split('/').pop()
   })))
   for(const version of extra)if(version){
     delete version.variants

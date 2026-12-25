@@ -65,6 +65,7 @@ async function indexar(filters=[]){
   const prior=await existente(path)
   if(prior && !prior.startsWith(prefix))throw Error('Índice alterado manualmente, preservado.')
   const lote=prior?JSON.parse(prior.slice(prefix.length)):{songs:[],alternatives:{}}
+  const {alternatives}=await import('../app/alternatives.js')
   const files=await readdir(acervo)
   let added=0
   for(const {slug,artist} of selection){
@@ -75,7 +76,8 @@ async function indexar(filters=[]){
     }
     const versions=files.filter(f=>f.startsWith(base.slice(0,-4)+'--simplificada') && f.endsWith('.txt')).sort()
     for(const file of [base,...versions]){
-      if(!files.includes(file))continue
+      // As versões adaptadas aqui não têm origem para conferir.
+      if(!files.includes(file) || alternatives[slug+'/'+file.slice(base.length-2,-4)]?.adaptada)continue
       try{
         const source=JSON.parse(await existente(join(pasta,file+'.json')))
         const variant=file===base?'main':file.slice(base.length-2,-4)

@@ -49,5 +49,7 @@ export const alternatives = {
   'charlie-brown-jr/so-os-loucos-sabem/simplificada': {"key": "G"},
   'charlie-brown-jr/so-os-loucos-sabem/simplificada-2': {"key": "G"},
   'charlie-brown-jr/ceu-azul/simplificada': {"key": "Em"},
-  ...lote.alternatives
+  ...lote.alternatives,
+  // Adaptada aqui, com os desenhos de formas.js. Não existe no Cifra Club, então o link é o da principal.
+  'cazuza/eu-preciso-dizer-que-eu-te-amo/simplificada--facil': {"key": "Am", "label": "Fácil", "url": null, "adaptada": true}
 }

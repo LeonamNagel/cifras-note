@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync,readdirSync,existsSync} from 'node:fs'
 import {parse} from '../app/parser.js'
 import {transpose,arrange,chordList,tones,positions,suggestions,easyCapo} from '../app/harmony.js'
+import {formas} from '../app/formas.js'
+import {alternatives} from '../app/alternatives.js'
 
 test('transposição mantém alterações, baixos, notação e enarmonias',()=>{
   assert.equal(transpose('G#m7(5-)/B',2,true),'Bbm7(5-)/Db')
@@ -111,6 +113,47 @@ test('acordes grandes oferecem primeiro a forma fácil e avisam a nota omitida',
   assert.deepEqual(tones('D7(9)').optional.map(o=>o.label),['5ª'])
 })
 
+const tuning=[40,45,50,55,59,64]
+test('desenho conferido vem primeiro, soa o acorde e acompanha o tom e o capo',()=>{
+  for(const [path,grips] of Object.entries(formas)){
+    const chords=Object.keys(grips)
+    const source={key:'Am',grips,sections:[{title:'',lines:[],chords:chords.join(' ')}]}
+    for(let shift=-11;shift<=11;shift++)for(const capo of [0,2,5]){
+      const song=arrange(source,{shift,capo})
+      chordList(song).forEach((c,i)=>{
+        const list=positions(c,song),[{frets,fingers,omitted}]=list
+        const where=path+' '+c+' '+frets
+        const pitches=frets.flatMap((f,s)=>f<0?[]:[f+tuning[s]])
+        assert.equal(Math.min(...pitches)%12,tones(c).bass,where)
+        // Só a terça ou a quinta podem faltar, e a tela avisa.
+        const missing=[...tones(c).notes].filter(n=>!pitches.some(p=>p%12===n)).map(n=>(n-tones(c).root+12)%12)
+        assert(pitches.every(p=>tones(c).notes.has(p%12)),where)
+        assert.equal(omitted || '',missing.map(n=>n===7?'5ª':n===3||n===4?'3ª':'?').join(' e a '),where)
+        frets.forEach((f,s)=>assert.equal(f>0,!!fingers[s],where))
+        assert(Math.max(...fingers)<=4,where)
+        if(shift===capo)assert.deepEqual(frets,grips[chords[i]].frets,where)
+        assert.equal(new Set(list.map(s=>s.frets.join())).size,list.length,where)
+      })
+    }
+  }
+  // Uma música sem desenho próprio continua com a forma automática.
+  assert.deepEqual(positions('Am7',{})[0].frets,[-1,0,2,0,1,0])
+})
+
+test('a versão fácil do Cazuza não tem pestana nem pede capo',()=>{
+  const path='cazuza/eu-preciso-dizer-que-eu-te-amo/simplificada--facil'
+  const file=new URL('../cifras/'+path.replaceAll('/','--')+'.txt',import.meta.url)
+  if(!existsSync(file))return
+  const song=arrange({...alternatives[path],grips:formas[path],sections:parse(readFileSync(file,'utf8'))})
+  const used=new Set(chordList(song))
+  for(const c of used){
+    const [shape]=positions(c,song)
+    assert(!shape.barre && Math.max(...shape.frets)<=8,c)
+  }
+  assert(Object.keys(formas[path]).every(c=>used.has(c)))
+  assert.equal(easyCapo(song),0)
+})
+
 test('diagramas soam as notas da cifra com o baixo correto e até quatro dedos',()=>{
   const path=new URL('../cifras/',import.meta.url)
   const files=existsSync(path)?readdirSync(path).filter(name=>name.endsWith('.txt')):[]
@@ -121,7 +164,6 @@ test('diagramas soam as notas da cifra com o baixo correto e até quatro dedos',
     assert(chords.length,name)
     for(const c of chords)if(!ambiguous.has(c))names.add(c)
   }
-  const tuning=[40,45,50,55,59,64]
   for(const name of names){
     const spec=tones(name)
     assert(spec,name)
@@ -133,7 +175,8 @@ test('diagramas soam as notas da cifra com o baixo correto e até quatro dedos',
       for(const {frets,fingers,barre,omitted} of list){
         const pitches=frets.flatMap((f,i)=>f<0?[]:[f+tuning[i]])
         assert.equal(Math.min(...pitches)%12,(spec.bass+delta)%12,c)
-        const missing=tones(c).optional.find(o=>o.label===omitted)?.note
+        // Só a terça ou a quinta podem faltar, uma por vez e com aviso.
+        const missing=omitted && [...tones(c).notes].find(n=>({3:'3ª',4:'3ª',7:'5ª'})[(n-tones(c).root+12)%12]===omitted)
         assert.equal(missing!==undefined,!!omitted,c)
         assert.deepEqual(new Set(pitches.map(n=>n%12)),
           new Set([...spec.notes].map(n=>(n+delta)%12).filter(n=>n!==missing)),c)
@@ -144,4 +187,26 @@ test('diagramas soam as notas da cifra com o baixo correto e até quatro dedos',
     }
   }
   console.log(files.length+' arquivos, '+names.size+' acordes, 12 tonalidades')
+})
+
+test('a mesma nota em outra grafia abre no mesmo desenho, e o usual vem primeiro',()=>{
+  const first=c=>positions(c)[0].frets.map(f=>f<0?'x':f).join('')
+  for(const c of ['C7M','C7+','Cmaj7'])assert.equal(first(c),'x32000',c)
+  assert.equal(first('A7+'),first('A7M'))
+  assert.equal(first('F7+'),'xx3210')
+  const usual={D9:'xx0230',A9:'x02200',B9:'x24422','D7(9)':'x5455x','Dm7(9)':'x5355x',G5:'355xxx',
+    'E/G#':'422100',Am7:'x02010',Bm7:'x20202','G#4+(7M)':'4x553x','Bb7(9)':'x1011x',F:'133211'}
+  for(const [c,frets] of Object.entries(usual))assert.equal(first(c),frets,c)
+  assert.equal(positions('D9')[0].omitted,'3ª')
+})
+
+test('a abertura de Rosa Norte traz os acordes do refrão',()=>{
+  const file=new URL('../cifras/armandinho--rosa-norte.txt',import.meta.url)
+  if(!existsSync(file))return
+  const lines=parse(readFileSync(file,'utf8')).flatMap(s=>s.lines)
+  const chords=start=>lines.filter(l=>l.replace(/\[[^\]]*\]/g,'').startsWith(start)).map(l=>l.match(/\[[^\]]*\]/g)?.join(' '))
+  for(const start of ['Quero teu amor','E ao entrar no mar']){
+    const [opening,...rest]=chords(start)
+    assert(opening && rest.includes(opening),start)
+  }
 })

@@ -171,7 +171,7 @@ export function setupGuitar({getSong,getSource,getTone,change,study,easy}){
     anchor=el
     pinned=lock
     chord=el.dataset.chord
-    list=positions(chord)
+    list=positions(chord,getSong())
     index=0
     const host=el.closest('dialog') || document.body
     if(popup.parentNode!==host)host.append(popup)

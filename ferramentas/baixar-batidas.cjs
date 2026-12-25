@@ -77,7 +77,10 @@ async function baixar(pagina, url) {
 }
 
 async function lista() {
+  const {alternatives} = await import('../app/alternatives.js')
+  // As versões adaptadas aqui não têm página no site.
   const nomes = (await readdir(join(raiz,'cifras'))).filter(f => f.endsWith('.txt')).map(f => f.slice(0,-4))
+    .filter(nome => !alternatives[nome.replace('--','/').replace('--','/')]?.adaptada)
   // As principais primeiro, porque valem para mais gente.
   nomes.sort((a,b) => a.split('--').length-b.split('--').length || a.localeCompare(b))
   return Promise.all(nomes.map(async nome => ({nome,
