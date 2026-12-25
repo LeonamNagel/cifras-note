@@ -29,10 +29,12 @@ export function videoId(text){
 }
 
 // O que a pessoa escolheu vale mais que a lista.
-export function videoFor(slug,variant,chosen){
+export function videoFor(slug,variant,chosen,clip){
   if(validVideo(chosen))return {id:chosen.id,desvio:chosen.desvio || 0}
   const known=videos[slug]
-  return known?{id:known.id,desvio:known.desvio?.[variant] || 0}:null
+  if(known)return {id:known.id,desvio:known.desvio?.[variant] || 0}
+  // O clipe que o Cifra Club liga à música: toca aqui, mas o tom não foi medido.
+  return clip?{id:clip,desvio:0,conferir:true}:null
 }
 
 // Acima de meia oitava, o caminho contrário chega às mesmas notas e estraga

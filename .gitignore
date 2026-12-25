@@ -12,6 +12,9 @@ node_modules/
 # Melodias montadas a partir de karaokês baixados
 /melodias/
 
+# Batidas sugeridas, baixadas localmente
+/batidas
+
 # Gravações da roda, com a voz das pessoas
 /gravacoes/
 roda-*.json

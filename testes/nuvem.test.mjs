@@ -181,6 +181,12 @@ test('monta só o que o app lê',async()=>{
     await writeFile(path.join(from,'sw.js'),"const version=''")
     assert.deepEqual(await build(from,to),{cifras:1,melodias:1})
     assert.deepEqual((await readdir(to)).sort(),['_headers','app','cifras','imagens','index.html','manifest.webmanifest','melodias','sw.js'])
+    // As batidas entram quando existem, só com o índice.
+    await mkdir(path.join(from,'batidas'))
+    await writeFile(path.join(from,'batidas/indice.json'),'{"a--b":{"v":"x"}}')
+    await writeFile(path.join(from,'batidas/a--b.json'),'{}')
+    assert.deepEqual(await build(from,to),{cifras:1,melodias:1,batidas:1})
+    assert.deepEqual(await readdir(path.join(to,'batidas')),['indice.json'])
     const html=await readFile(path.join(to,'index.html'),'utf8'),pack=html.match(/content="\.\/(cifras\/pacote-[0-9a-f]{16}\.json)"/)[1]
     assert.deepEqual(JSON.parse(await readFile(path.join(to,pack),'utf8')),{'a.txt':'x'})
     const stamp=async()=>(await readFile(path.join(to,'sw.js'),'utf8')).match(/version='([0-9a-f]{16})'/)[1]
