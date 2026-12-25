@@ -279,7 +279,10 @@ export function createRecovery(lines){
       if(distance>5 && !hit.whole && hit.score<.7)continue
       if(distance>2 && !hit.whole && hit.exact<2 && !hit.unique)continue
       if(cut && !hit.whole && hit.score<.66)continue
-      return {index:hit.index,certain:hit.score>=.7 || hit.whole}
+      // Um pedaço que cabe em vários versos vale para o próximo, na ordem da letra.
+      const next=hit.index===cursor+1 && hit.exact>=3 && hit.distinct>=3 && hit.exact===phrase.split(' ').length &&
+        words(phrase).some(word=>!search.map[cursor].words.includes(word))
+      return {index:hit.index,certain:hit.score>=.7 || hit.whole || next}
     }
     return null
   }

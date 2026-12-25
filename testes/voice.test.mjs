@@ -142,6 +142,17 @@ test('entre versos gêmeos adiante, recupera o mais próximo',()=>{
   assert.deepEqual(recover(0,heard,heard,5),{index:4,certain:true})
 })
 
+test('pedaço que cabe em vários versos vale para o próximo, na ordem da letra',()=>{
+  const song=['Olho para o céu','Faço o caminho de volta quando aprendo a voar','Faço o caminho de volta quando aprendo','Outra coisa']
+  const recover=createRecovery(song)
+  assert.deepEqual(recover(0,'caminho volta quando','caminho volta quando'),{index:1,certain:true})
+  // Duas palavras, ou palavras que também estão no verso atual, ainda esperam confirmação.
+  assert.notEqual(recover(0,'o caminho','o caminho')?.certain,true)
+  assert.notEqual(recover(1,'caminho volta quando','caminho volta quando')?.certain,true)
+  // Conversa no meio não vira certeza.
+  assert.notEqual(recover(0,'caminho cerveja volta','caminho cerveja volta')?.certain,true)
+})
+
 test('reconhece inglês cantado com sotaque brasileiro só nos próximos versos',()=>{
   const foreign=createForeign(['Subi a serra','Together','Canta a lua pela rua','Highway','Everything is all right','Together'])
   for(const heard of ['together','tu gueda','tugueder','frio chorei tu gueda'])assert.equal(foreign(0,heard)?.index,1,heard)
