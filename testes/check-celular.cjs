@@ -186,6 +186,7 @@ async function roda(b,width,height,userAgent){
     await p.locator('#phoneTools [value="'+open+'"]').tap()
     const r=await p.locator(dialog).boundingBox()
     assert.ok(r && r.x>=0 && r.x+r.width<=width+1,dialog)
+    assert.deepEqual(await p.evaluate(d=>[...document.querySelectorAll(d+' button')].filter(e=>{const q=e.getBoundingClientRect();return q.width && (q.left<0 || q.right>innerWidth)}).map(e=>e.textContent),dialog),[],dialog)
     await p.evaluate(d=>document.querySelector(d).close(),dialog)
   }
   await p.tap('#rail',{position:{x:width*.5,y:12}})
@@ -200,6 +201,11 @@ async function roda(b,width,height,userAgent){
   assert.match(await p.textContent('.phoneHead'),/Outra Canção/)
   await p.tap('#phoneFind')
   if(await p.locator('#library').isVisible()===false)await p.tap('#phoneFind')
+  // O repertório ocupa a tela, e o teclado só abre quando alguém toca na busca.
+  const lib=await p.evaluate(()=>{const r=document.querySelector('#library').getBoundingClientRect()
+    return {full:r.width===innerWidth && r.height===innerHeight,typing:document.activeElement.id==='query',
+      small:[...document.querySelectorAll('#library :is(#closeLib,#filters button,.track>button)')].filter(e=>{const q=e.getBoundingClientRect();return q.width && (q.width<44 || q.height<44)}).length}})
+  assert.deepEqual(lib,{full:true,typing:false,small:0})
   await p.fill('#query','varanda');await p.waitForTimeout(150);await p.shot('musicas')
   await p.locator('#results .trackName').first().tap()
   assert.match(await p.textContent('.phoneHead'),/Varanda Acesa/)

@@ -263,7 +263,7 @@ function pack({units,gap},limit){
       // Prefira entradas com acorde e evite deixar uma frase solta.
       // Evite empurrar o primeiro verso longo para outra coluna e deixar a abertura vazia.
       const split=units[j].continued ? (units[j].single ? .28 : .1) : 0
-      const sparse=used<limit*.45 && end<units.length ? .42 : 0
+      const sparse=used<limit*.46 && end<units.length ? .42 : 0
       const score=cost[j]+sparse+empty*empty*(j===0 ? 2 : 1)+split+(units[j].pickup ? .09 : 0)
       if(counts[j]+1<counts[end] || (counts[j]+1===counts[end] && score<cost[end])){
         counts[end]=counts[j]+1

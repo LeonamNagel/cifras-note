@@ -58,7 +58,35 @@
 #phoneTools button{height:68px;padding:0 2px;border:0;border-radius:16px;flex-direction:column;gap:5px;font-size:13px}
 #phoneTools button[aria-pressed=true]{background:var(--live-bg);color:var(--live)}
 
+/* O repertório ocupa a tela, e tudo que se toca tem o tamanho do dedo. */
+[data-phone] #library[open]{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;--inset:14px;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+[data-phone] #closeLib{width:44px;height:44px;margin-right:-10px}
+[data-phone] #query{height:44px;padding:0}
+[data-phone] #library :is(.searchBox,#results .luauTools,#results .parts) button{min-height:44px}
+[data-phone] #library #filters button{min-height:44px;font-size:clamp(12px,3.6vw,15px)}
+[data-phone] #library .track>button:not(.trackName){min-width:44px;min-height:48px}
+[data-phone] .trackName b{font-size:16px}
+[data-phone] dialog:not(#library,#phoneSheet) :is(button,select){min-width:44px;min-height:44px}
+[data-phone] #tuner #tunerStrings button{min-width:0}
+[data-phone] dialog summary{padding-block:12px}
+[data-phone] #origin{display:inline-block;padding-block:12px}
+[data-phone] :is(#pianoBack,#pianoNext){display:none}
+[data-phone] #piano{padding:8px 14px 10px}
+[data-phone] #piano .pianoBar button{height:44px;min-width:44px}
+[data-phone] .pianoBar #pianoTone{min-width:56px}
+
+@media(max-width:350px){
+  [data-phone] #piano .pianoBar button{min-width:38px}
+}
 @media(orientation:landscape){
+  /* Deitado, a busca e o fechar dividem uma linha para sobrar lista. */
+  [data-phone] #library .libHead{position:absolute;right:calc(4px + env(safe-area-inset-right));top:4px;padding:0;margin:0}
+  [data-phone] #library .libHead>:not(#closeLib){display:none}
+  [data-phone] #closeLib{margin:0}
+  [data-phone] #library .searchBox{margin:4px 56px 0 var(--inset)}
+  [data-phone] #library .searchBox[hidden]~#filters{margin-right:56px}
+  [data-phone] #piano .pianoBar button{height:40px}
   [data-phone] body:not(.keys){padding-right:calc(94px + env(safe-area-inset-right))}
   [data-phone] #rail{height:30px}
   [data-phone] .column{padding:8px 22px 30px;gap:.16em}

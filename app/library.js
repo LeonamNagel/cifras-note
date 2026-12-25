@@ -660,6 +660,8 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     part='queue'
     opened=adding=null
     show(tab)
+    // No toque, o teclado cobriria a lista antes de alguém pedir a busca.
+    input.autofocus=matchMedia('(pointer:fine)').matches
     dialog.showModal()
   }
   for(const tab of $('#filters').children)tab.onclick=()=>tab===queueTab?luauPart('queue'):show(tab.value)
