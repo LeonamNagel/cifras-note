@@ -161,6 +161,7 @@ export function setupHome({songs,catalog,library,current,toast,icon,styles,moods
   $('#goHome').onclick=$('#libHome').onclick=open
   $('#homeSearch').onclick=()=>library.open()
   $('#homeTuner').onclick=()=>$('#openTuner').click()
+  $('#homeWarm').onclick=()=>$('#openWarmup').click()
   // A fila e os repertórios podem ter mudado lá dentro.
   $('#library').addEventListener('close',()=>{if(home.open)draw()})
   addEventListener('keydown',e=>{

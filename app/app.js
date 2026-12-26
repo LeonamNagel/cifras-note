@@ -7,6 +7,7 @@ import {catalog,songId,write,asked,startCatalog,loadExtras,fillCatalog} from './
 import {arrange,chordList,easyCapo} from './harmony.js'
 import {setupGuitar} from './guitar.js'
 import {setupTuner} from './afinador.js'
+import {setupWarmup} from './aquecimento.js'
 import {setupPiano} from './piano.js'
 import {setupListen} from './ouvir.js'
 import {setupStrum,loadIndex,videoOf} from './batidas.js'
@@ -39,6 +40,7 @@ const icons = {
   undo:'M9 7l-5 5 5 5M4 12h11a5 5 0 0 1 0 10',rec:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   play:'M7 4.5v15l12-7.5z',home:'M4 11l8-7 8 7M6 9.5V20h12V9.5',
   strum:'M7 4v15m-3-3l3 3 3-3M17 20V5m-3 3l3-3 3 3',
+  warm:'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M6 11a6 6 0 0 0 12 0M12 17v4M2 9v4M22 9v4',
   tuner:'M4 18a8 8 0 0 1 16 0M12 18l4-8M12 5v2',
 }
 const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`
@@ -785,6 +787,18 @@ const listen=setupListen({getClip:videoOf,getSong:()=>song,getId:()=>songId(base
     }
     layout()
   }
+})
+// O aquecimento usa o alto-falante sozinho, e a escuta espera ele fechar.
+setupWarmup({
+  pause(){
+    if(piano.opened())$('#pianoClose').click()
+    listen.close()
+    strum.close()
+    const active=listening
+    if(active)voice.stop()
+    return active
+  },
+  resume:()=>{if(!listening)$('#voice').click()}
 })
 // A batida também toca sozinha.
 const strum=setupStrum({getSong:()=>song,toast,

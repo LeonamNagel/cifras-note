@@ -4,7 +4,10 @@
 #home>*{max-width:1040px;margin-inline:auto}
 .homeBar{display:flex;align-items:center;justify-content:space-between}
 .homeBar strong{font-size:24px;margin:0}
-#homeTuner{color:var(--muted);font-size:15px}
+.homeBar nav{display:flex;gap:8px}
+.homeBar nav button{color:var(--muted);font-size:15px}
+@media(max-width:400px){.homeBar nav button i{display:none}}
+@media(max-width:350px){.homeBar strong{font-size:20px}.homeBar nav{gap:4px}.homeBar nav button{padding:0 8px;font-size:14px}}
 #homeSearch{display:flex;width:100%;height:58px;margin-top:20px;padding:0 18px;gap:12px;justify-content:flex-start;border-color:var(--border);border-radius:16px;background:var(--field);color:var(--muted);font-size:17px}
 #homeSearch:hover{border-color:var(--gold)}
 #homeSearch i{color:var(--gold)}

@@ -11,7 +11,7 @@ const roots=[]
 for(let m=33;m<=96;m+=3)roots.push(m)
 const sampleFile=midi=>'./app/piano/'+{9:'A',0:'C',3:'Ds',6:'Fs'}[midi%12]+(Math.floor(midi/12)-1)+'.mp3'
 let bank=null
-function loadBank(ctx){
+export function loadBank(ctx){
   bank??=Promise.all(roots.map(midi=>fetch(sampleFile(midi)).then(r=>r.ok?r.arrayBuffer():Promise.reject())
     .then(data=>ctx.decodeAudioData(data)).then(buffer=>(buffer.root=midi,buffer)).catch(()=>null)))
     .then(list=>list.filter(Boolean))
@@ -37,7 +37,7 @@ function synth(ctx,out,midi,at,end,volume){
 // O piano marca bem o começo da nota, mas logo some. Para aprender a melodia,
 // um tom suave e limpo, quase só a fundamental, segura a nota até o fim,
 // como a voz faz. Sem vibrato, para a altura ficar clara.
-function hold(ctx,out,midi,at,end,volume){
+export function hold(ctx,out,midi,at,end,volume){
   const freq=frequency(midi),osc=ctx.createOscillator(),tone=ctx.createBiquadFilter(),gain=ctx.createGain()
   const levels=[0,1,.3,.1,.04]
   osc.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(levels.length),Float32Array.from(levels)))
@@ -50,7 +50,7 @@ function hold(ctx,out,midi,at,end,volume){
   osc.connect(tone).connect(gain).connect(out)
   return {node:osc,gain}
 }
-function strike(ctx,out,buffers,midi,at,long,volume=1,sing=false){
+export function strike(ctx,out,buffers,midi,at,long,volume=1,sing=false){
   // Solta a tecla no fim da nota, com o abafador.
   const end=at+Math.max(.25,long+.08)
   const buffer=buffers?.reduce((a,b)=>Math.abs(b.root-midi)<Math.abs(a.root-midi)?b:a,buffers[0])
@@ -80,7 +80,7 @@ function strike(ctx,out,buffers,midi,at,long,volume=1,sing=false){
 }
 // Uma sala pequena: um eco curto, feito de ruído que se apaga. A melodia
 // passa quase seca, à frente, e os acordes ficam mais ao fundo.
-function room(ctx){
+export function room(ctx){
   const lead=ctx.createGain(),back=ctx.createGain(),squeeze=ctx.createDynamicsCompressor(),hall=ctx.createConvolver()
   const near=ctx.createGain(),far=ctx.createGain()
   const size=Math.round(ctx.sampleRate*1.6),impulse=ctx.createBuffer(2,size,ctx.sampleRate)
