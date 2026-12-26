@@ -12,6 +12,8 @@ export const videos={
   'ponto-de-equilibrio/mais-amor':{id:'UJQy5pvunVc'},
   'raul-seixas/maluco-beleza':{id:'OTFN-zCSLY4'},
   'skank/vou-deixar':{id:'j9tAJ3ZyLMY'},
+  // Gravação do disco no lugar do clipe ao vivo. O tom não foi medido.
+  'titas/marvin':{id:'G4Ph3mZgNmQ',conferir:true},
   'tim-maia/azul-da-cor-do-mar':{id:'A9kTV-wpiWk'},
 }
 
@@ -33,7 +35,7 @@ export function videoId(text){
 export function videoFor(slug,variant,chosen,clip){
   if(validVideo(chosen))return {id:chosen.id,desvio:chosen.desvio || 0}
   const known=videos[slug]
-  if(known)return {id:known.id,desvio:known.desvio?.[variant] || 0}
+  if(known)return {id:known.id,desvio:known.desvio?.[variant] || 0,...(known.conferir && {conferir:true})}
   // O clipe que o Cifra Club liga à música: toca aqui, mas o tom não foi medido.
   return clip?{id:clip,desvio:0,conferir:true}:null
 }

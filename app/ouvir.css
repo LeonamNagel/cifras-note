@@ -7,10 +7,9 @@
 .listenRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 #listen button{height:36px;font-size:14px;padding:0 12px}
 #listenTone{color:var(--gold);font-weight:650;min-width:84px;text-align:center;white-space:nowrap}
-#listen #listenMore{margin-left:auto;background:none;border-color:transparent}
-#listenMore svg{stroke-width:3.5px}
-#listenMore[hidden]+#listenClose{margin-left:auto}
-#listen #listenClose{font-size:22px;background:none;border:0}
+#listen :is(#listenMore,#listenReset){align-self:flex-start;flex:none}
+#listen :is(#listenHint,#listenReset,#listenMore)[hidden]{display:none}
+#listen #listenClose{margin-left:auto;font-size:22px;background:none;border:0}
 #listen p{margin:0;font-size:14px;line-height:1.35;color:var(--muted)}
 #listenExtra{display:flex;flex-direction:column;gap:10px}
 #listenAdjust{font-size:14px}

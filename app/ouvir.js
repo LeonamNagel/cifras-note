@@ -8,9 +8,16 @@ const step=n=>(n>0?'+':'−')+Math.abs(n)+(Math.abs(n)===1?' semitom':' semitons
 export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhone}){
   const panel=$('#listen'),button=$('#listenOpen'),stage=$('#listenVideo'),more=$('#listenMore'),extra=$('#listenExtra')
   let frame=null,playing=null,found=false,trouble='',timer
+  let from=0,at=0,state=0,lost=0
   const opened=()=>!panel.hidden
   const key=()=>'video:'+getId()
-  const current=()=>videoFor(getSong().slug,getSong().variant,read('cifras:'+key(),null),getClip(getSong()))
+  // O vídeo que vem com a música, sem a escolha da pessoa.
+  const original=()=>videoFor(getSong().slug,getSong().variant,null,getClip(getSong()))
+  function current(){
+    const video=videoFor(getSong().slug,getSong().variant,read('cifras:'+key(),null),getClip(getSong())),first=original()
+    // O tom de um link colado ninguém mediu.
+    return video && {...video,conferir:video.id===first?.id?first.conferir:!video.desvio}
+  }
   const wanted=()=>semitones(getSong().shift,current()?.desvio || 0)
 
   function send(){
@@ -26,8 +33,8 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
   }
   function draw(){
     const {key:tone,shift}=getSong(),video=current(),n=wanted()
-    // Só dez vídeos tiveram o tom medido. Nos outros, quem confere é o ouvido.
-    const same=video?.conferir?'Vídeo no tom original. Se não bater com a cifra, acerte em …':'Vídeo no tom original, igual à cifra.'
+    // Poucos vídeos tiveram o tom medido. Nos outros, quem confere é o ouvido.
+    const same=video?.conferir?'Vídeo no tom original. Se não bater com a cifra, acerte em Trocar vídeo.':'Vídeo no tom original, igual à cifra.'
     $('#listenTone').textContent='Tom '+(tone || '')+(shift?' ('+(shift>0?'+':'−')+Math.abs(shift)+')':'')
     $('#listenSearch').href=searchUrl(getSong())
     $('#listenYouTube').hidden=!video
@@ -35,6 +42,8 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
     $('#listenEmpty').hidden=!!video
     more.hidden=!video
     if(!video)extra.hidden=false
+    $('#listenHint').hidden=!video
+    $('#listenReset').hidden=!video || !original() || video.id===original().id
     more.ariaExpanded=String(!extra.hidden)
     $('#listenAdjust').hidden=!video
     $('#listenOffset').textContent=video?.desvio?step(video.desvio):'Mesmo tom'
@@ -51,6 +60,44 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
     frame=playing=null
     found=false
     trouble=''
+    from=at=state=lost=0
+  }
+  function mount(start,second=0){
+    const player=frame=document.createElement('iframe')
+    from=at=second
+    state=0
+    player.title='Vídeo de '+getSong().name
+    player.allow='autoplay; encrypted-media; fullscreen; picture-in-picture'
+    // Sem saber de onde vem o pedido, o YouTube recusa o vídeo.
+    player.referrerPolicy='strict-origin-when-cross-origin'
+    player.onload=()=>{
+      if(frame!==player)return
+      found=false
+      call()
+      player.contentWindow.postMessage('{"event":"listening","id":1}',YT)
+    }
+    player.src=YT+'/embed/'+playing+'?playsinline=1&rel=0&enablejsapi=1&origin='+encodeURIComponent(location.origin)+
+      (second?'&start='+second:'')+(start?'&autoplay=1':'')
+    stage.replaceChildren(player)
+  }
+  // O player às vezes perde a transmissão no meio e fica preto, sem erro.
+  // Abra o vídeo de novo do ponto em que parou, sem insistir se não andar.
+  function watch({playerState,currentTime}){
+    // Tocando ou carregando (1 e 3), depois de já ter andado.
+    if(playerState===-1 && (state===1 || state===3) && at>1 && at>from){
+      lost=at-from>10?1:lost+1
+      if(lost<3)return mount(true,Math.floor(at))
+      trouble='O YouTube parou este vídeo. Aperte tocar nele, ou use Trocar vídeo.'
+      draw()
+    }
+    // Pausar ou buscar outro ponto não é queda.
+    if(Number.isInteger(playerState))state=playerState
+    if(playerState===1 && lost>2){
+      lost=0
+      trouble=''
+      draw()
+    }
+    if(currentTime>0 && state===1)at=currentTime
   }
   function load(start=false){
     if(!opened())return
@@ -59,14 +106,7 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
       clear()
       if(video){
         playing=video.id
-        frame=document.createElement('iframe')
-        frame.title='Vídeo de '+getSong().name
-        frame.allow='autoplay; encrypted-media; fullscreen; picture-in-picture'
-        // Sem saber de onde vem o pedido, o YouTube recusa o vídeo.
-        frame.referrerPolicy='strict-origin-when-cross-origin'
-        frame.onload=()=>{found=false;call()}
-        frame.src=YT+'/embed/'+video.id+'?playsinline=1&rel=0'+(start?'&autoplay=1':'')
-        stage.replaceChildren(frame)
+        mount(start)
       }
       extra.hidden=!!video
     }else send()
@@ -86,7 +126,14 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
     load(true)
   }
   addEventListener('message',({origin,source,data})=>{
-    if(origin!==YT || !frame || source!==frame.contentWindow || data?.cifrasNote!=='tom')return
+    if(origin!==YT || !frame || source!==frame.contentWindow)return
+    if(typeof data==='string'){
+      let news
+      try{news=JSON.parse(data)}catch{return}
+      if(news?.info && typeof news.info==='object')watch(news.info)
+      return
+    }
+    if(data?.cifrasNote!=='tom')return
     found=true
     if('erro' in data)trouble=/liberado/.test(data.erro)?'Aperte tocar no vídeo, que o tom entra junto.':
       /already connected/.test(data.erro)?'Outra extensão já usa o som deste vídeo. Desligue a outra e recarregue a página.':'A extensão não conseguiu mudar o tom.'
@@ -98,6 +145,10 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
   $('#listenFlat').onclick=()=>tune(-1)
   $('#listenSharp').onclick=()=>tune(1)
   more.onclick=()=>{extra.hidden=!extra.hidden;draw()}
+  $('#listenReset').onclick=()=>{
+    const {id,desvio}=original()
+    choose({id,desvio})
+  }
   const adjust=by=>{
     const {id,desvio}=current(),next=desvio+by
     choose({id,desvio:next>6?next-12:next<-6?next+12:next})
