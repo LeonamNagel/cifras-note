@@ -56,6 +56,8 @@ if(!arg('model') || baseline || app){
   let source=load('voice.js').replace("'./match.js'",matcher)
   // A versão anterior não tem o palpite.
   if(source.includes("'./palpite.js'"))source=source.replace("'./palpite.js'","'"+moduleURL(load('palpite.js').replace("'./match.js'",matcher))+"'")
+  // Nem as regras de escuta do celular.
+  if(source.includes("'./escuta.js'"))source=source.replace("'./escuta.js'","'"+moduleURL(load('escuta.js'))+"'")
   globalThis.voiceLabBrowser=browser
   old=await import(moduleURL('const {document,window,performance,localStorage,setTimeout}=globalThis.voiceLabBrowser;\n'+source))
   delete globalThis.voiceLabBrowser
