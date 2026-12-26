@@ -1,4 +1,4 @@
-import {createMatcher,createRecovery,createForeign,createCrowd,createTwins,createChant} from './match.js'
+import {createMatcher,createRecovery,createForeign,createCrowd,createTwins,createChant,createRefrain} from './match.js'
 import {createGuess} from './palpite.js'
 import {android,mobile,settled} from './escuta.js'
 
@@ -117,9 +117,9 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   let songKey,discard=-1,lastFinal='',finalAt=0
   let recent='',firstResult=0,pending=[],ignored=[]
   let seekAt=-Infinity,held=new Map(),consumed=null
-  let shadow=null,advanced=null,tapped=-1
+  let shadow=null,advanced=null,spent=null,tapped=-1,chosen=-1,begun=0
   let heardFrom=0,renewal,failures=0
-  let align,recover,foreign,crowd,chant,sooner,kinds,guess,proposal,lastMove=0,lastWord=0,interval=0
+  let align,recover,foreign,crowd,chant,refrain,sooner,kinds,guess,proposal,lastMove=0,lastWord=0,interval=0
   function status(text){
     button.querySelector('span').textContent=text
     button.ariaPressed=String(!!recognizer)
@@ -146,7 +146,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       seekAt=performance.now()
       held=new Map(pending.map((tokens,i)=>[firstResult+i,tokens.length]))
     }
-    consumed=shadow=advanced=null
+    consumed=shadow=advanced=spent=null
     clear()
     guess?.reset()
     startPhrase()
@@ -160,6 +160,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       foreign=createForeign(lines)
       crowd=createCrowd(lines)
       chant=createChant(lines)
+      refrain=createRefrain(lines)
       sooner=createTwins(lines)
       guess=createGuess(lines,{breaks:rows.map(row=>row.rest),stall:renew})
     }
@@ -213,7 +214,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     clearCarry()
     follow(pages,index)
     highlight(target)
-    if(el)tapped=target
+    if(el)tapped=chosen=target
     log(el?'toque':'voltar',{verso:target,pagina:index})
     if(el && auto && pages[page].columns.length===3)center(rows[target])
     return true
@@ -334,6 +335,15 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       const from=advanced?.origin===origin?advanced.count:0
       candidate=chant(cursor,spoken.slice(from).join(' '),limit) || candidate
     }
+    const past=Math.max(...[advanced,spent].map(mark=>mark?.origin===origin?mark.count:0))
+    const near=refrain(cursor,spoken.slice(past).join(' '),limit)
+    if(near){
+      // Logo depois de chegar a um verso, o som ainda é dele, e não da repetição.
+      // Depois de um toque, a primeira vez que ele soa é o próprio verso tocado.
+      if(near.same && chosen===cursor){chosen=-1;begun=now}
+      if(near.same && now-Math.max(lastMove,begun)<2500)spent={origin,count:spoken.length}
+      else if(!candidate || candidate.index<=cursor && !candidate.certain)candidate={index:near.index,certain:true,repeat:true}
+    }
     if(shadow && returned(fresh,confidence,now))return
     // Um ruído entre duas pistas não apaga a primeira.
     if(!candidate)return
@@ -346,7 +356,9 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       // dele adiante. Nesse caso, mantenha a posição.
       else if(align(Math.max(0,cursor-4),fresh,{first:0,last:cursor,kinds,confidence})){proposal=null;return}
     }
-    const {certain}=candidate,index=sooner(cursor,candidate.index,fresh)
+    const {certain}=candidate
+    // No refrão, a repetição já foi conferida pelo tempo.
+    const index=candidate.repeat?candidate.index:sooner(cursor,candidate.index,fresh)
     const row=rows[index]
     const visible=flow ? index>=first && index<=last : row.visible.has(page)
     if(!visible && (!auto || !jump || index===cursor))return
@@ -370,7 +382,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
       // Saltos seguidos guardam a primeira origem, que ainda é a última certa.
       if(cursor>=0 && index-cursor>2 && auto && jump && !shadow)shadow={index:cursor,votes:0,since:now}
       if(candidate===pronounced)consumed={origin,count:spoken.length}
-      tapped=-1
+      tapped=chosen=-1
       clearCarry()
       if(!visible && !three && !flow){
         const destinations=[...row.visible.keys()]
@@ -429,7 +441,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     recognizer=engine
     heardFrom=performance.now()
     // A contagem de resultados recomeça do zero em cada escuta.
-    consumed=advanced=null
+    consumed=advanced=spent=null
     // O pacote local só existe em português.
     engine.lang=local.enabled()?'pt-BR':language()
     log('escuta',{idioma:engine.lang,...(reason?{motivo:reason}:{})})

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createMatcher,createSearch,createRecovery,createForeign,createCrowd,createTwins,createChant,isChant,match,words} from '../app/match.js'
+import {createMatcher,createSearch,createRecovery,createForeign,createCrowd,createTwins,createChant,createRefrain,isChant,match,words} from '../app/match.js'
 
 // Frases próprias para testar o alinhamento sem microfone, rede nem acervo.
 const lines=[
@@ -196,4 +196,23 @@ test('verso só de lá lá lá não prende a posição quando o próximo começa
   assert.equal(chant(5,'vou remar'),null)
   // Sem canto no meio, a regra normal decide.
   assert.equal(createChant(lines)(0,'canta a lua'),null)
+  // Outras grafias do mesmo canto, e palavras de verdade que não são ele.
+  for(const line of ['Allalauee','Lê la la lauê','Larará, lararára','Lalaia, laia, laia','Laiê laia laia'])assert.equal(isChant(line),true,line)
+  for(const line of ['Lara','Falará','Arara','Lá fora','Rola','Para lá'])assert.equal(isChant(line),false,line)
+  assert.equal(chant(0,'canoa alalaô').index,1)
+})
+
+test('no refrão repetido, algo de som parecido leva à próxima repetição',()=>{
+  const song=['Todo dia nessa rua','E ela pedia: Ainda é cedo','Cedo, cedo, cedo','E ela pedia: Ainda é cedo','Cedo, cedo, cedo','Ah ela pedia: Ainda é cedo','Hoje a rua terminou','Outra coisa eu comecei']
+  const refrain=createRefrain(song)
+  assert.equal(refrain(0,'ela fazia linda essa é do céu').index,1)
+  const next=refrain(1,'ela fazia linda essa é do céu')
+  assert.equal(next.index,3)
+  assert(next.same,'quem chama espera o verso atual acabar')
+  assert.equal(refrain(3,'ela pediu a linda esse dedo').index,5)
+  // Conversa, a última repetição e os versos de fora não andam por som.
+  assert.equal(refrain(1,'travou tudo aqui'),null)
+  assert.equal(refrain(5,'ela fazia linda essa é do céu'),null)
+  assert.equal(refrain(6,'outra coisa'),null)
+  assert.equal(refrain(-1,'ela pedia ainda é cedo'),null)
 })

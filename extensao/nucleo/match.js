@@ -401,9 +401,12 @@ export function createTwins(lines){
 // "Alalalom" e "ô ô ô" quase nunca viram texto no reconhecedor. Não prenda a
 // posição neles: duas palavras do começo do próximo verso com letra já bastam.
 const chanted=/^(?!el[ae]$)(?:[aeo]*(?:l+[aeo]+)+[mh]*|l+a+i+a*|h*[aeou]+h*|[hy]e+[iy]+|ye+a+h*|(?:na+){2,}|(?:tchu+)+)$/
+// "Allalauê", "larará", "laiê" e "lauê": o mesmo canto em outras grafias.
+const lala=/^(?:[aeo]*(?:l+a+[aeiou]*){2,}[mh]*|(?=.*l)(?:[lr]+a+[aeiou]*){3,}h*|la+[iu]+e+h*)$/
+const sung=word=>chanted.test(word) || lala.test(word)
 export const isChant=line=>{
   const tokens=raw(line)
-  return tokens.join('').length>2 && tokens.every(word=>chanted.test(word))
+  return tokens.join('').length>2 && tokens.every(sung)
 }
 export function createChant(lines){
   const chants=lines.map(isChant),rows=lines.map(words)
@@ -422,8 +425,48 @@ export function createChant(lines){
     }
     // Se algo parecido foi ouvido, o verso já é esse.
     const tail=raw(text).slice(-2)
-    if(!chants[cursor] && cursor<last && chants[cursor+1] && tail.length===2 && tail.every(word=>word.length>2 && chanted.test(word)))
+    if(!chants[cursor] && cursor<last && chants[cursor+1] && (
+        lala.test(tail.at(-1) || '') && tail.at(-1).length>4 || tail.length===2 && tail.every(word=>word.length>2 && sung(word))))
       return {index:cursor+1,certain:true}
     return null
+  }
+}
+
+// Num refrão que se repete, o reconhecedor às vezes devolve só algo de som
+// parecido: "linda essa é do céu" no lugar de "eu dizia: ainda é cedo". Ali
+// dentro, o som aproximado basta para ir à próxima repetição. Fora, não.
+export function createRefrain(lines){
+  // O "e" ou o "ah" do começo muda de uma repetição para a outra, e quase nunca
+  // chega ao texto.
+  const spoken=lines.map(line=>{
+    const all=raw(line)
+    return all.slice(Math.max(0,all.findIndex(word=>!/^(?:e|a|o|ai|[aeo]h)$/.test(word))))
+  })
+  const keys=spoken.map(tokens=>tokens.join(' '))
+  const again=keys.map((key,i)=>!!key && keys.some((other,j)=>j!==i && Math.abs(j-i)<=4 && other===key))
+  const block=again.map((yes,i)=>{
+    let from=i,to=i
+    while(again[from-1])from--
+    while(again[to+1])to++
+    return yes && to-from>=2
+  })
+  const rows=lines.map((line,i)=>{
+    const tokens=spoken[i],sound=phonemes(tokens)
+    // Uma palavra só, repetida, não tem som que a distinga.
+    return block[i] && new Set(tokens).size>2 && weigh(sound)>=4?{sound,size:tokens.length}:null
+  })
+  return (cursor,text,last=lines.length-1)=>{
+    if(cursor<0 || !block[cursor] && !block[cursor+1])return null
+    const heard=raw(text)
+    let best=null
+    for(let index=cursor+1;index<=Math.min(cursor+3,last) && block[index];index++){
+      const row=rows[index]
+      if(!row)continue
+      for(let n=2;n<=Math.min(heard.length,row.size+3);n++){
+        const score=resemblance(row.sound,phonemes(heard.slice(-n)))
+        if(score>=.5 && (!best || score>best.score+.05))best={index,score,same:keys[index]===keys[cursor]}
+      }
+    }
+    return best
   }
 }
