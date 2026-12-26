@@ -125,7 +125,7 @@ h3[data-kind=solo],h3[data-kind=bridge],h3[data-kind=intro],h3[data-kind=end]{co
 .change b{font-size:.84em;font-weight:780;width:max-content;max-width:100%;white-space:nowrap}
 .change.overhang b{max-width:none;margin-right:-5em}
 [data-chord]{cursor:pointer;border-radius:4px}
-[data-chord]:hover,[data-chord]:focus-visible{color:var(--gold-strong);background:var(--gold-hover)}
+[data-chord].pointed,[data-chord]:focus-visible{color:var(--gold-strong);background:var(--gold-hover)}
 [data-chord].study{text-decoration:underline dotted var(--hard);text-underline-offset:2px}
 .landed{box-shadow:-4px 0 var(--gold);background:var(--soft)}
 #preview{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -238,7 +238,7 @@ footer{height:clamp(64px,10vh,92px)}
 #startVoice{background:var(--gold);color:var(--on-gold);font-weight:600}
 /* Só cresce para os lados: acima e abaixo cobriria o acorde vizinho. */
 .line:is(.singing,.marked){background:var(--verse);box-shadow:4px 0 var(--verse),-4px 0 var(--verse),-7px 0 var(--past)}
-.line.singing [data-chord]:is(:hover,:focus-visible){background:none}
+.line.singing [data-chord]:is(.pointed,:focus-visible){background:none}
 main{position:relative;overflow:clip;overflow-clip-margin:10px}
 .column.outgoing{position:absolute;top:0;pointer-events:none}
 .column.outgoing:before{display:none}

@@ -1,5 +1,5 @@
 [data-chord]{cursor:pointer}
-[data-chord]:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:.15em}
+[data-chord]:is(.pointed,:focus-visible){text-decoration:underline;text-underline-offset:.15em}
 #tuning,#fretboard{background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:0 12px 40px var(--shadow)}
 #tuning{width:min(94vw,400px);padding:20px}
 #tuning button,#fretboard button{background:var(--raised);min-width:36px;padding:0 10px;line-height:1.1}

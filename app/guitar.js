@@ -152,6 +152,13 @@ export function setupGuitar({getSong,getSource,getTone,change,study,easy}){
     popup.style.left=Math.max(6,Math.min(horizontal,innerWidth-w-6))+'px'
     popup.style.top=Math.max(6,Math.min(vertical,innerHeight-h-6))+'px'
   }
+  // Aberto só com o mouse, o desenho não fica para trás quando a letra anda.
+  function stay(el,from){
+    if(anchor!==el || pinned)return
+    const {left,top}=el.getBoundingClientRect()
+    if(!el.isConnected || Math.abs(left-from.left)>3 || Math.abs(top-from.top)>3)return closeDiagram()
+    requestAnimationFrame(()=>stay(el,from))
+  }
   function draw(){
     const song=getSong()
     const shape=list[index]
@@ -180,6 +187,7 @@ export function setupGuitar({getSong,getSource,getTone,change,study,easy}){
     const marked=[...document.querySelectorAll('main .study[data-chord]')].some(c=>c.dataset.chord===chord)
     get('.grip-study').textContent=marked?'Remover do ensaio':'Marcar para ensaio'
     draw()
+    if(!lock)stay(el,el.getBoundingClientRect())
   }
   get('.tune-head button').onclick=closeDiagram
   get('.grip-study').onclick=()=>{
@@ -189,13 +197,31 @@ export function setupGuitar({getSong,getSource,getTone,change,study,easy}){
   get('.grip-nav button:first-child').onclick=()=>{index=(index+list.length-1)%list.length;draw()}
   get('.grip-nav button:last-child').onclick=()=>{index=(index+1)%list.length;draw()}
 
-  document.addEventListener('pointerover',e=>{
-    if(e.pointerType!=='mouse'||pinned)return
-    const el=e.target.closest('[data-chord]')
-    if(el)show(el,false)
-    else if(popup.contains(e.target))clearTimeout(timeout)
+  // Quando a letra rola, o navegador avisa que o mouse entrou no acorde que
+  // passou embaixo dele. Só conta se o mouse andou de verdade.
+  let mouse='',pointed=null
+  document.addEventListener('pointermove',e=>{
+    if(e.pointerType!=='mouse')return
+    const place=e.screenX+','+e.screenY
+    if(place===mouse)return
+    mouse=place
+    const el=e.target.closest?.('[data-chord]')
+    if(el!==pointed){
+      pointed?.classList.remove('pointed')
+      pointed=el
+      el?.classList.add('pointed')
+    }
+    if(pinned)return
+    if(el){
+      clearTimeout(timeout)
+      show(el,false)
+    }else if(popup.contains(e.target))clearTimeout(timeout)
   })
   document.addEventListener('pointerout',e=>{
+    if(pointed?.contains(e.target)){
+      pointed.classList.remove('pointed')
+      pointed=null
+    }
     if(!anchor||pinned)return
     if(anchor.contains(e.target)||popup.contains(e.target)){
       clearTimeout(timeout)

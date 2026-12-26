@@ -20,5 +20,9 @@ export const formas={
   // Sem pestana. Fm6, Bb7(9) e Gm são a mesma mão. G#5 e A#5 também.
   'cazuza/eu-preciso-dizer-que-eu-te-amo/simplificada--facil':drawings({
     'Am7/G#':['402010','302010'],'Fm6':['1x011x','200340'],'Bb7(9)':['x1011x','020340'],
-    'Gm':['3x033x','200340'],'G#5':['466xxx','134000'],'A#5':['688xxx','134000']})
+    'Gm':['3x033x','200340'],'G#5':['466xxx','134000'],'A#5':['688xxx','134000']}),
+  // Da videoaula do Cifra Club, nXmSVU6RQXQ: Lá aberto e o resto com pestana.
+  'tim-maia/gostava-tanto-de-voce':drawings({
+    'A7M':['x02120','002130'],'E7(4/9)':['x77777','011111'],
+    'Bm7':['x24232','013121'],'C#m7':['x46454','013121']})
 }

@@ -35,7 +35,6 @@ export const repertorio = [
   {"slug": "nando-reis/muito-estranho", "name": "Muito Estranho", "key": "C", "artist": "Nando Reis"},
   {"slug": "nando-reis/sei", "name": "Sei", "key": "G", "artist": "Nando Reis"},
   {"slug": "nando-reis/sim", "name": "Sim", "key": "D", "artist": "Nando Reis"},
-  {"slug": "nando-reis/gostava-tanto-de-voce", "name": "Gostava Tanto de Você", "key": "A", "artist": "Nando Reis"},
   {"slug": "os-paralamas-do-sucesso/meu-erro", "name": "Meu Erro", "key": "C", "artist": "Os Paralamas do Sucesso"},
   {"slug": "os-paralamas-do-sucesso/aonde-quer-que-eu-va", "name": "Aonde Quer Que Eu Vá", "key": "Am", "artist": "Os Paralamas do Sucesso", "shape": "Em", "capo": 5},
   {"slug": "os-paralamas-do-sucesso/lanterna-dos-afogados", "name": "Lanterna Dos Afogados", "key": "Ebm", "artist": "Os Paralamas do Sucesso"},
