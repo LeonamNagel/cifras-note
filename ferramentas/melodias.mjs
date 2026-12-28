@@ -9,7 +9,7 @@ import {join} from 'node:path'
 import {readMidi,voiceOf,voicesOf} from './midi.mjs'
 import {fit,spread,toneOf} from './encaixe.mjs'
 import {plain,fileFor,chordsOf} from '../app/melodia.js'
-import {arrange,transpose,tones} from '../app/harmony.js'
+import {arrange,transpose,tones,chordList} from '../app/harmony.js'
 import {playable,isChord} from '../app/parser.js'
 import {songs} from '../app/songs.js'
 import {repertorio} from '../app/repertorio.js'
@@ -44,6 +44,56 @@ export function places(line,text){
     else best.push(e)
   }
   return best
+}
+
+// Quantos semitons uma versão soa acima de outra da mesma música, já com capo e
+// afinação. Valem os acordes de verdade, porque o tom escrito no site às vezes
+// engana. Devolve null quando os acordes não bastam para decidir.
+export function distance(a,b){
+  const move=v=>(v.capo||0)+(arrange(v).tuningOffset||0),from=move(a),to=move(b)
+  const marks=v=>{
+    const table=new Map()
+    for(const line of v.sections.flatMap(s=>s.lines)){
+      const key=plain(line),list=chordsOf(line)
+      if(key.length>5 && list.length && !table.has(key))table.set(key,list)
+    }
+    return table
+  }
+  // O mesmo verso, com a troca de acorde na mesma sílaba.
+  const known=marks(a),votes=Array(12).fill(0)
+  let total=0
+  for(const [key,list] of marks(b))for(const c of list){
+    const pair=known.get(key)?.find(x=>Math.abs(x.at-c.at)<=1)
+    const one=pair && tones(pair.chord),two=tones(c.chord)
+    if(!one || !two)continue
+    votes[mod(two.root+to-one.root-from)]++
+    total++
+  }
+  // As notas de todos os acordes de cada versão.
+  const profile=(v,by)=>{
+    const heard=Array(12).fill(0)
+    for(const chord of chordList(v))for(const n of tones(chord)?.notes || [])heard[mod(n+by)]++
+    const size=Math.hypot(...heard) || 1
+    return heard.map(n=>n/size)
+  }
+  const one=profile(a,from),two=profile(b,to)
+  const order=one.map((_,d)=>({d,v:one.reduce((sum,x,i)=>sum+x*two[mod(i+d)],0)})).sort((x,y)=>y.v-x.v)
+  const signed=n=>n>6?n-12:n,best=order[0],most=votes.indexOf(Math.max(...votes))
+  if(total>=10 && votes[most]/total>=.75)return signed(most)
+  if(total && votes[most]/total>=.6)return most===best.d?signed(most):null
+  return best.v>=.95 && best.v-order[1].v>=.1?signed(best.d):null
+}
+// A melodia é uma só. O tom de cada versão sai do tom da principal.
+export function alignShift(shift,versions){
+  const main=versions.find(v=>v.variant==='main'),base=shift.main
+  if(!main || !Number.isInteger(base))return shift
+  const next={...shift}
+  for(const version of versions){
+    const by=version===main?null:distance(main,version)
+    if(by===null || !(version.variant in shift))continue
+    next[version.variant]=mod(base+by)>6?mod(base+by)-12:mod(base+by)
+  }
+  return next
 }
 
 function lyricLines(version){
@@ -141,7 +191,7 @@ export function build(midi,versions){
       starts[key][index]??=+kept[0].at.toFixed(3)
     }
   }
-  return {melody:{shift,lines,starts},report}
+  return {melody:{shift:alignShift(shift,versions),lines,starts},report}
 }
 // Sem letra no arquivo, a posição de cada verso vem do número de sílabas, das
 // pausas e dos acordes. Só entra o que o encaixe confirma.
@@ -186,8 +236,8 @@ export function buildPlain(midi,versions){
   }
   const {voice,found}=best
   for(const version of versions){
-    const rows=lyricLines(version)
-    const result=version===main?found:fit(voice,rows,move(version),found.tom)
+    const rows=lyricLines(version),tom=mod(found.tom+(version===main?0:distance(main,version) ?? 0))
+    const result=version===main?found:fit(voice,rows,move(version),tom)
     if(!result)continue
     shift[version.variant]=found.tom
     const seen={},takes={}
@@ -213,7 +263,7 @@ export function buildPlain(midi,versions){
   }
   const value=report.main || Object.values(report)[0]
   if(value.achados/value.versos<.6)return {error:'poucos versos firmes '+JSON.stringify(value)}
-  return {melody:{shift,lines,starts,approx:true},report}
+  return {melody:{shift:alignShift(shift,versions),lines,starts,approx:true},report}
 }
 
 // Quando os versos não encaixam, guarde a voz inteira, cortada em frases nas
@@ -249,7 +299,7 @@ export function buildWhole(midi,versions){
   }
   const list=phrases.filter(p=>p.notes.length>=2).map(p=>({at:+p.at.toFixed(3),notes:p.notes}))
   if(list.length<4)return {error:'melodia curta demais'}
-  const shift=Object.fromEntries(versions.map(v=>[v.variant,tom]))
+  const shift=alignShift(Object.fromEntries(versions.map(v=>[v.variant,tom])),versions)
   return {melody:{shift,phrases:list,approx:true,whole:true},report:{main:{frases:list.length,tom,voz:voice.name || voice.voice,...how}}}
 }
 

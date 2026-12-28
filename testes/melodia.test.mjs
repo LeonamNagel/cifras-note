@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {plain,lineNotes,stride,sounding,keyboard,noteName,isBlack,frequency,harmonyOf,voicing} from '../app/melodia.js'
-import {places,build} from '../ferramentas/melodias.mjs'
+import {places,build,distance,alignShift} from '../ferramentas/melodias.mjs'
 import {readMidi} from '../ferramentas/midi.mjs'
 
 // Um karaokê mínimo: "lá lá" repetido, com baixo e voz em canais próprios.
@@ -111,4 +111,19 @@ test('karaokê em outro tom volta para o tom da cifra',()=>{
 test('arquivo sem letra é recusado',()=>{
   assert.match(build(readMidi(karaoke([['a',60,40]])),[]).error,/sem letra/)
   assert.throws(()=>readMidi(Buffer.from('<html>')),/MIDI/)
+})
+
+test('cada versão da cifra recebe o tom em que ela soa',()=>{
+  const verses=(a,b,c)=>['['+a+']Sol na areia ['+b+']branca','['+c+']Vento no co['+a+']queiro']
+  const version=(variant,chords,extra)=>({variant,key:chords[0],capo:0,...extra,sections:[{title:'Verso',lines:verses(...chords)}]})
+  const main=version('main',['C','F','G'])
+  // O tom escrito mente de propósito: quem manda são os acordes.
+  const higher=version('mais-alta',['D','G','A'],{key:'C'})
+  const capo=version('com-capo',['A','D','E'],{key:'C',shape:'A',capo:3})
+  const other={...version('outra',['C','F','G']),sections:[{title:'Verso',lines:['Letra sem acorde nenhum']}]}
+  assert.equal(distance(main,higher),2)
+  assert.equal(distance(main,capo),0)
+  assert.equal(distance(main,other),null)
+  assert.deepEqual(alignShift({main:-1,'mais-alta':-1,'com-capo':4,outra:-1},[main,higher,capo,other]),
+    {main:-1,'mais-alta':1,'com-capo':-1,outra:-1})
 })
