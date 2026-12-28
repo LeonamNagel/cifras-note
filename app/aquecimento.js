@@ -1,5 +1,5 @@
 // Aquecimento de voz: um exercício por vez, com o pianinho dando as notas.
-import {plans,lows,validWarmup,bases,notesOf,roundTime,minutes,seconds} from './exercicios.js'
+import {plans,lows,validWarmup,bases,notesOf,roundTime,minutes,seconds,syllable} from './exercicios.js'
 import {noteName,isBlack,frequency} from './melodia.js'
 import {loadBank,room,strike,hold} from './piano.js'
 import {read,write} from './catalog.js'
@@ -58,9 +58,9 @@ export function setupWarmup({pause,resume}){
     timers=[]
     voices=[]
     const base=rounds[i],notes=notesOf(item,base),wait=zero-ctx.currentTime
-    say(i?'Cante junto: “'+item.sing+'”':'Primeiro, só ouça',noteName(base)+(i?' · '+i+' de '+(rounds.length-1):''))
+    say(i?'Cante junto: “'+syllable(item,i)+'”':'Primeiro, só ouça',noteName(base)+(i?' · '+i+' de '+(rounds.length-1):''))
     mark(notes)
-    for(const step of [0,4,7])voices.push(...strike(ctx,out.back,buffers,base+step,zero,.8,.45))
+    for(const step of item.chord || [0,4,7])voices.push(...strike(ctx,out.back,buffers,base+step,zero,.8,.45))
     if(item.slide)voices.push(glide(notes,zero))
     for(const n of notes){
       if(!item.slide)voices.push(...strike(ctx,out.lead,buffers,n.midi,zero+n.at,n.long,1,true))
