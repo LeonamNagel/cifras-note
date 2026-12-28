@@ -2,10 +2,10 @@
 // artista pode ter mais de um. A marcação feita pela pessoa na música soma.
 const byStyle={
   'Reggae e praia':['Armandinho','Bob Marley','Cidade Negra','Dazaranha','Jack Johnson','Jason Mraz','Maneva','Maskavo','Natiruts','Planta e Raiz','Ponto De Equilibrio'],
-  'Rock nacional':['Acústicos & Valvulados','Barão Vermelho','Biquini Cavadão','CPM 22','Cachorro Grande','Cazuza','Charlie Brown Jr.','Cidadão Quem','Cássia Eller','Duca Leindecker','Engenheiros do Hawaii','Frejat','Humberto Gessinger','Kiko Zambianchi','Legião Urbana','Lobão','Nando Reis','Nenhum de Nós','O Rappa','O Surto','Os Mutantes','Os Paralamas do Sucesso','Pouca Vogal','Raimundos','Raul Seixas','Rita Lee','Skank','Titãs'],
+  'Rock nacional':['Acústicos & Valvulados','Barão Vermelho','Biquini Cavadão','CPM 22','Cachorro Grande','Cazuza','Charlie Brown Jr.','Cidadão Quem','Cássia Eller','Duca Leindecker','Engenheiros do Hawaii','Frejat','Humberto Gessinger','Kiko Zambianchi','Legião Urbana','Lobão','Los Hermanos','Nando Reis','Nenhum de Nós','O Rappa','O Surto','Os Mutantes','Os Paralamas do Sucesso','Pouca Vogal','Raimundos','Raul Seixas','Rita Lee','Skank','Titãs'],
   'Rock gaúcho':['Acústicos & Valvulados','Cachorro Grande','Cidadão Quem','Duca Leindecker','Engenheiros do Hawaii','Humberto Gessinger','Nenhum de Nós','Pouca Vogal'],
   'Pop nacional':['Gabriel O Pensador','Kid Abelha','Leoni','Lulu Santos','Nando Reis','Papas da Língua','Skank'],
-  'MPB':['Alceu Valença','Cássia Eller','Elba Ramalho','Gilberto Gil','Gilsons','Jorge Ben Jor','Seu Jorge','Tim Maia','Tribalistas'],
+  'MPB':['Alceu Valença','Cássia Eller','Elba Ramalho','Gilberto Gil','Gilsons','Jorge Ben Jor','Los Hermanos','Rubel','Seu Jorge','Tim Maia','Tribalistas'],
   'Samba e pagode':['Adoniran Barbosa','Belo','Raça Negra','Só Pra Contrariar (SPC)'],
   'Forró e xote':['Bicho de Pé','Dominguinhos','Falamansa','João Gomes'],
   'Axé':['Banda Eva','Ivete Sangalo'],
@@ -35,6 +35,7 @@ export const stylesOf=song=>[...new Set([...(artists.get(song.artist) || []),...
 // marcação feita pela pessoa soma. Cada linha traz o artista e os nomes dela.
 const byMood={
   'Todo mundo canta':`
+    los-hermanos: anna-julia ultimo-romance o-vencedor a-flor sentimental
     armandinho: desenho-de-deus semente outra-vida
     natiruts: presente-de-um-beija-flor liberdade-pra-dentro-da-cabeca quero-ser-feliz-tambem voce-me-encantou-demais
     nando-reis: all-star por-onde-andei relicario
@@ -93,6 +94,8 @@ const byMood={
     pearl-jam: last-kiss
     jason-mraz: im-yours`,
   'Acústico e tranquilo':`
+    los-hermanos: ultimo-romance sentimental o-velho-o-moco conversa-de-botas-batidas casa-pre-fabricada veja-bem-meu-bem de-onde-vem-calma
+    rubel: quando-bate-aquela-saudade partilhar colegio
     armandinho: desenho-de-deus analua lua-cheia casinha versos-simples balanco-da-rede
     natiruts: presente-de-um-beija-flor em-paz leve-com-voce serei-luz andei-so
     nando-reis: por-onde-andei pra-voce-guardei-amor relicario n espatodea de-janeiro-janeiro luz-dos-olhos sei as-coisas-tao-mais-lindas
@@ -166,6 +169,7 @@ const byMood={
     led-zeppelin: tangerine going-to-california thank-you
     yeah-yeah-yeahs: maps`,
   'Nostalgia dos anos 90 e 2000':`
+    los-hermanos: anna-julia o-vencedor cara-estranho ultimo-romance a-flor sentimental todo-carnaval-tem-seu-fim alem-do-que-se-ve
     armandinho: desenho-de-deus semente outra-noite-que-se-vai ursinho-de-dormir folha-de-bananeira rosa-norte
     natiruts: presente-de-um-beija-flor liberdade-pra-dentro-da-cabeca andei-so deixa-menino-jogar
     nando-reis: all-star por-onde-andei relicario do-seu-lado
@@ -254,6 +258,8 @@ const byMood={
     puddle-of-mudd: blurry
     yeah-yeah-yeahs: maps`,
   'Românticas':`
+    los-hermanos: ultimo-romance sentimental veja-bem-meu-bem a-flor anna-julia
+    rubel: quando-bate-aquela-saudade partilhar
     armandinho: desenho-de-deus semente amor-vem-ca ainda-gosto-de-voce pela-cor-do-teu-olho mas-eu-gosto-dela amor-de-primavera anjo-do-ceu eu-juro desses-olhos
     natiruts: voce-me-encantou-demais me-namora presente-de-um-beija-flor
     nando-reis: all-star pra-voce-guardei-amor relicario de-janeiro-janeiro luz-dos-olhos sou-dela as-coisas-tao-mais-lindas so-posso-dizer muito-estranho sei resposta

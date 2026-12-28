@@ -97,6 +97,7 @@ test('Lote do luau preserva tom real, forma, capotraste e afinação da fonte',(
   assert.deepEqual(metadata({tom:'F#m (forma de Em)',capo:'2ª casa'}),{key:'F#m',shape:'Em',capo:2})
   assert.deepEqual(metadata({tom:'G',afinacao:'DADGAD'}),{key:'G',specialTuning:'DADGAD'})
   assert.deepEqual(metadata({tom:'Dm (com forma de Em)',afinacao:'1 tom abaixo'}),{key:'Dm',shape:'Em',tuning:-2})
+  assert.deepEqual(metadata({tom:'Bbm (com forma de C#m)',afinacao:'1 tom e 1/2 abaixo'}),{key:'Bbm',shape:'C#m',tuning:-3})
   assert.throws(()=>metadata({tom:'?'}),/Tom/)
   assert.throws(()=>metadata({tom:'Db',capo:'?'}),/Capotraste/)
 })

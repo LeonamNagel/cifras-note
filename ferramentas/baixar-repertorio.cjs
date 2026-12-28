@@ -51,6 +51,7 @@ function afinacaoFonte(value){
   if(!value || /^(padrão|E A D G B E)$/i.test(value))return {}
   if(/^(1\/2|meio) tom abaixo$/i.test(value))return {tuning:-1}
   if(/^1 tom abaixo$/i.test(value))return {tuning:-2}
+  if(/^1 tom e (1\/2|meio) abaixo$/i.test(value))return {tuning:-3}
   return {specialTuning:value}
 }
 
