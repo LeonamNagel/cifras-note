@@ -196,6 +196,17 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     list.append(row)
     return row
   }
+  function favor(s){
+    const marked=favorites.has(id(s))
+    // Outra aba ou outro aparelho pode ter marcado mais: some, sem apagar.
+    reads(read,'favorites').forEach(key=>favorites.add(key))
+    if(marked)favorites.delete(id(s))
+    else favorites.add(id(s))
+    profiles.delete(id(s))
+    save('favorites',[...favorites])
+    refresh()
+    return !marked
+  }
   // Com next, o ＋ põe a música no começo da fila, logo depois da atual.
   function result(s,passage='',next=false){
     const pick=()=>{
@@ -205,13 +216,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     // Montando um repertório, o toque na música escolhe em vez de abrir.
     const row=adding?addSong(s,'',pick):addSong(s,passage)
     const star=button('',()=>{
-      const marked=favorites.has(id(s))
-      // Outra aba ou outro aparelho pode ter marcado mais: some, sem apagar.
-      reads(read,'favorites').forEach(key=>favorites.add(key))
-      if(marked)favorites.delete(id(s))
-      else favorites.add(id(s))
-      profiles.delete(id(s))
-      save('favorites',[...favorites])
+      favor(s)
       if(filter==='stars')render(true)
       else update()
     },'star')
@@ -697,7 +702,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
   $('#luau').onclick=()=>open('queue')
   // O que a tela de início mostra e abre.
   const status=key=>({favorite:favorites.has(key),status:read('cifras:practice:'+key,{}).status})
-  return {record,open:()=>open('all'),next,peek,play,
+  return {record,favor,favorite:s=>favorites.has(id(s)),open:()=>open('all'),next,peek,play,
     queue:()=>queue,recent:()=>recent,sets:()=>sets,stylesOf:styled,moodsOf:mooded,
     known:key=>familiar(key,status(key)),fresh(){played=null},
     openIdea:(name,label=name)=>open('queue',()=>{part='ideas';idea={name,label,song:id(current())}}),

@@ -32,6 +32,7 @@ const icons = {
   sound:'M4 9v6m4-10v14m4-16v18m4-14v10m4-8v6',
   full:'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5',
   exit:'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
+  star:'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9-4.3-4.1 5.9-.8z',
   plus:'M4 12h16M12 4v16',
   history:'M4 20h16M7 16v-5m5 5V5m5 11V9',
   far:'M3 19 9 5m12 14L15 5M12 5v2m0 4v2m0 4v2',
@@ -105,11 +106,20 @@ const browse=createLibrary(songs,read,item=>{
   base=item
   start.close()
   select()
-},{current:()=>song,toast,refresh:upcoming,prepared})
+},{current:()=>song,toast,refresh(){upcoming();shine()},prepared})
 picker.onclick=browse.open
 const start=setupHome({songs,catalog,library:browse,current:()=>song,toast,icon,styles,moods})
 const plays=setupHistory({songs,toast})
 const practice=rehearsal({getSong:()=>song,navigate,toast,repeat:i=>{isolated=i;layout()}})
+function shine(){
+  const on=browse.favorite(song),button=$('#favorite')
+  button.ariaPressed=String(on)
+  button.ariaLabel=button.title=(on?'Tirar das favoritas':'Favoritar')+' (V)'
+}
+$('#favorite').onclick=()=>{
+  $('#favorite').blur()
+  toast(song.name+(browse.favor(song)?' entrou nas favoritas.':' saiu das favoritas.'))
+}
 function upcoming(){
   const next=browse.peek()
   handheld.next(next)
@@ -388,6 +398,7 @@ function select(anchor,keep=false){
   zoom=read(fontKey(),-4)
   position=typeof anchor==='string' && /^\d+-\d+(?:-\d+)?$/.test(anchor)?anchor:null
   practice.reset(0,keep)
+  shine()
   plays.open(song)
   layout()
   piano.load()
@@ -637,7 +648,7 @@ onkeydown=e=>{
   if($('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey) return
   if(e.defaultPrevented || e.target.closest('input,textarea,select,[contenteditable]'))return
   if(e.key==='Escape' && document.body.classList.contains('stage')){full.click();return}
-  const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming',d:'#distance',p:'#pianoOpen',o:'#listenOpen',b:'#strumOpen',h:'#goHome'}[e.key.toLowerCase()]
+  const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming',d:'#distance',p:'#pianoOpen',o:'#listenOpen',b:'#strumOpen',h:'#goHome',v:'#favorite'}[e.key.toLowerCase()]
   if(hot && !e.repeat){e.preventDefault();$(hot).click();return}
   // O botão desabilitado no limite também segura o atalho.
   const zoomKey={'-':'#less','_':'#less','=':'#more','+':'#more'}[e.key]

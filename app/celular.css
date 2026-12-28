@@ -12,10 +12,13 @@
 
 /* Em que parte da música estamos */
 [data-phone] #rail{height:40px;padding:0 16px;gap:12px;border:0;background:var(--bg);cursor:pointer}
-[data-phone] #rail>:not(#map,#markers,#stopBeat,#endLoop){display:none}
+[data-phone] #rail>:not(#map,#markers,#favorite,#stopBeat,#endLoop){display:none}
 [data-phone] #rail #map{max-width:46%;font-size:14px;color:var(--phone-soft)}
 [data-phone] #map i{display:none}
 [data-phone] #rail #markers{display:flex!important;gap:4px;pointer-events:none}
+[data-phone] #rail #favorite{width:44px;margin-right:-11px;color:var(--phone-soft)}
+[data-phone] #rail #favorite[aria-pressed=true]{color:var(--gold)}
+[data-phone] #rail #favorite svg{width:22px;height:22px}
 [data-phone] #rail :is(#stopBeat,#endLoop){font-size:13px}
 
 [data-phone] main{margin:0;touch-action:none;-webkit-mask-image:linear-gradient(#0000,#000 14px,#000 calc(100% - 34px),#0000);mask-image:linear-gradient(#0000,#000 14px,#000 calc(100% - 34px),#0000)}

@@ -110,6 +110,10 @@ header .picker{width:clamp(208px,25vw,410px);font-size:15px;gap:10px}
 #markers button.now:after,#markers button:hover:after{background:var(--gold)}
 #markers button.hard:before{content:"";position:absolute;top:4px;width:4px;height:4px;border-radius:50%;background:var(--hard)}
 #rail #upcoming{max-width:32%;text-align:left}
+#rail #favorite{flex:none;min-width:26px}
+#rail #favorite[aria-pressed=true]{color:var(--gold)}
+#favorite[aria-pressed=true] path{fill:currentColor}
+@media(max-width:1000px){#favorite span{display:none}}
 body.stage #reveal svg{transform:rotate(180deg)}
 body.compact header{display:none}
 body.compact #reveal svg{transform:none}

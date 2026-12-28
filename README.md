@@ -154,7 +154,7 @@ O app abre na tela de início. Nela dá para buscar, continuar a última música
 
 ## Biblioteca
 
-Clique no nome da música ou pressione `/`. Busque por título, artista, uma combinação dos dois ou trecho da letra. A busca aceita nomes sem acentos e o atalho `cbjr`. Use as setas para cima e para baixo para escolher, Enter para abrir e Esc para sair. A aba Artistas mostra o catálogo por intérprete. As estrelas e as últimas 30 músicas abertas ficam neste navegador.
+Clique no nome da música ou pressione `/`. Busque por título, artista, uma combinação dos dois ou trecho da letra. A busca aceita nomes sem acentos e o atalho `cbjr`. Use as setas para cima e para baixo para escolher, Enter para abrir e Esc para sair. A aba Artistas mostra o catálogo por intérprete. Com a música aberta, a estrela na barra das seções ou a tecla **V** favorita sem voltar à lista. As estrelas e as últimas 30 músicas abertas ficam neste navegador.
 
 Deixe o mouse parado quase um segundo sobre uma música para ver um trecho da letra, com o começo e o refrão quando a cifra o indica. As seguintes aparecem mais rápido. `node testes/check-previa.cjs` confere essa prévia.
 
