@@ -26,7 +26,7 @@ test('as notas cabem na rodada e deixam tempo de respirar',()=>{
 })
 
 test('o rápido é rápido, e o ajuste guardado é conferido',()=>{
-  assert.ok(minutes('quick')<=5)
+  assert.ok(minutes('quick')<=6)
   assert.ok(minutes('full')>minutes('quick')*2)
   assert.ok(validWarmup({plan:'quick',low:45}))
   for(const bad of [null,[],{plan:'toString',low:48},{plan:'quick',low:46},{plan:'x',low:48}])assert.ok(!validWarmup(bad))
@@ -55,4 +55,9 @@ test('o treino longo tem acorde maior e menor, e a vogal muda a cada rodada',()=
   assert.deepEqual(find('menor').chord,[0,3,7])
   assert.deepEqual([0,1,2,5,6].map(i=>syllable(find('maior'),i)),['nô','nô','ná','nu','nô'])
   assert.equal(syllable(find('sirene'),4),'uuu')
+})
+
+test('os treinos abrem relaxando, sem nota',()=>{
+  assert.deepEqual(plans.full.list.slice(0,3).map(e=>e.id),['pescoco','bocejo','vu'])
+  for(const {list} of Object.values(plans))assert.ok(!list[0].steps)
 })

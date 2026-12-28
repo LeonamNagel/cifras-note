@@ -6,8 +6,14 @@
 // acorde que o piano dá antes, maior se não vier nada. Sem `steps`, o exercício é só de respiração, guiado por `cues`:
 // o que fazer, por quantos segundos e quanto ar fica no balão (0 a 1).
 const major=[0,2,4,5,7,5,4,2,0]
+const neck={id:'pescoco',name:'Pescoço e ombros',how:'Sentado ou em pé, com os ombros soltos. Só deixe a cabeça pesar, sem puxar e sem girar para trás.',
+  cues:[['Cabeça para a direita, puxe o ar',4,1],['Solte o ar e deixe pesar',6,0],
+    ['Cabeça para a esquerda, puxe o ar',4,1],['Solte o ar e deixe pesar',6,0],
+    ['Queixo no peito, puxe o ar',4,1],['Solte o ar e relaxe os ombros',6,0]],times:2}
 const yawn={id:'bocejo',name:'Bocejo com suspiro',how:'Comece um bocejo e sinta a garganta abrir. Solte o ar num “aah” que escorrega do agudo para o grave.',
   cues:[['Puxe o ar bocejando',4,1],['Suspire descendo, “aah”',5,0]],times:3}
+const vu={id:'vu',name:'“Vuuu” soprado',how:'Lábios quase fechados, como quem sopra num cano. Solte um “vuuuu” com bastante ar, numa nota grave e confortável, a que vier.',
+  cues:[['Puxe o ar pela barriga',4,1],['Solte num “vuuuuu” comprido',8,0]],times:3}
 const ng={id:'ng',name:'“Ng” leve',how:'Segure o som do fim de “sing”, com a língua atrás e a boca solta. Volume de conversa, sentindo vibrar no nariz.',
   sing:'ng',steps:[0,4,7,4,0],beat:.9,rise:5}
 const siren={id:'sirene',name:'Sirene',how:'Num “u” macio, escorregue até a nota de cima e volte, sem degraus. Se apertar, cante mais baixinho.',
@@ -15,11 +21,12 @@ const siren={id:'sirene',name:'Sirene',how:'Num “u” macio, escorregue até a
 const five={id:'cinco',name:'Cinco notas',how:'Suba e desça cinco notas com o queixo solto e a garganta aberta do bocejo. A cada rodada muda a vogal.',
   sing:['ô','á','é','i','u'],steps:major,beat:.75,rise:5}
 export const plans={
-  quick:{label:'Rápido',list:[yawn,ng,siren,five]},
+  quick:{label:'Rápido',list:[yawn,vu,ng,siren,five]},
   full:{label:'Completo',list:[
+    neck,yawn,vu,
     {id:'canudo',name:'Canudo ou lábios',how:'Sopre som por um canudo, ou vibre os lábios num “brrr”. Escorregue até a nota de cima e volte.',
       sing:'brrr',steps:[0,7,0],beat:3,rise:5,slide:true},
-    yawn,ng,
+    ng,
     {id:'nga',name:'Do “ng” ao “á”',how:'Comece no “ng” e abra para “á” enquanto desce. A vibração fica no mesmo lugar quando a boca abre.',
       sing:'ng-á',steps:[7,5,4,2,0],beat:.9,rise:5},
     siren,five,
