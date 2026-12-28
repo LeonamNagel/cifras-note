@@ -54,7 +54,10 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
   const favorites=new Set(reads(read,'favorites'))
   const savedTags=read('cifras:tags',{})
   const tags=savedTags && typeof savedTags==='object' && !Array.isArray(savedTags)?savedTags:{}
-  const sets=reads(read,'sets').filter(set=>set && typeof set.name==='string' && Array.isArray(set.ids))
+  const storedSets=()=>reads(read,'sets').filter(set=>set && typeof set.name==='string' && Array.isArray(set.ids))
+  const sets=storedSets()
+  // As cifras chegam aos poucos. Até lá, uma lista vazia ainda não quer dizer nada.
+  let complete=false
   let queue=[...new Set(reads(read,'queue'))], recent=reads(read,'recent')
   let filter='all',byArtist='',active,buttons,profiles=new Map()
   // No Modo Luau, uma parte por vez: a fila, os repertórios ou as sugestões.
@@ -202,7 +205,10 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     // Montando um repertório, o toque na música escolhe em vez de abrir.
     const row=adding?addSong(s,'',pick):addSong(s,passage)
     const star=button('',()=>{
-      if(favorites.has(id(s)))favorites.delete(id(s))
+      const marked=favorites.has(id(s))
+      // Outra aba ou outro aparelho pode ter marcado mais: some, sem apagar.
+      reads(read,'favorites').forEach(key=>favorites.add(key))
+      if(marked)favorites.delete(id(s))
       else favorites.add(id(s))
       profiles.delete(id(s))
       save('favorites',[...favorites])
@@ -578,7 +584,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     const q=clean(input.value)
     const count=Object.values(criteria).filter(Boolean).length
     filterBtn.textContent=count?'Filtros · '+count:'Filtros'
-    $('#total').textContent=songs.length+' músicas'
+    $('#total').textContent=complete?songs.length+' músicas':'Carregando músicas…'
     $('#libraryTitle').textContent=filter==='queue'?'Modo Luau':'Biblioteca'
     queueTab.textContent=queue.length?'Fila '+queue.length:'Fila'
     for(const tab of $('#filters').children)tab.ariaPressed=String(tab.value===filter)
@@ -614,7 +620,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     }
     buttons=[...list.querySelectorAll('.trackName')]
     if(filter!=='queue'){
-      if(!buttons.length)list.append(node('p',q || count?'Nenhum resultado. Tente outro termo ou filtro.':filter==='stars'?'Use a estrela ao lado da música para favoritar.':'As músicas que você abrir aparecerão aqui.','empty'))
+      if(!buttons.length)list.append(node('p',!complete?'Carregando músicas…':q || count?'Nenhum resultado. Tente outro termo ou filtro.':filter==='stars'?'Use a estrela ao lado da música para favoritar.':'As músicas que você abrir aparecerão aqui.','empty'))
       buttons.forEach((btn,i)=>btn.id='choice-'+i)
       highlight(selected?Math.max(0,buttons.findIndex(b=>b.dataset.key===selected)):0)
     }
@@ -669,6 +675,23 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     input.autofocus=matchMedia('(pointer:fine)').matches
     dialog.showModal()
   }
+  // Ajustes que chegaram da nuvem ou de outra aba com o app já aberto. Sem
+  // reler, a próxima mudança daqui gravaria a lista antiga por cima.
+  function reload(){
+    favorites.clear()
+    reads(read,'favorites').forEach(key=>favorites.add(key))
+    queue=[...new Set(reads(read,'queue'))]
+    recent=reads(read,'recent')
+    sets.splice(0,sets.length,...storedSets())
+    const same=set=>set && (sets.find(x=>x.name===set.name) || null)
+    opened=same(opened)
+    adding=same(adding)
+    profiles.clear()
+    if(dialog.open)render(true)
+    refresh()
+  }
+  addEventListener('cifras:chegou',reload)
+  addEventListener('storage',e=>{if(['favorites','queue','recent','sets'].some(key=>e.key==='cifras:'+key))reload()})
   for(const tab of $('#filters').children)tab.onclick=()=>tab===queueTab?luauPart('queue'):show(tab.value)
   $('#closeLib').onclick=()=>dialog.close()
   $('#luau').onclick=()=>open('queue')
@@ -679,7 +702,8 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     known:key=>familiar(key,status(key)),fresh(){played=null},
     openIdea:(name,label=name)=>open('queue',()=>{part='ideas';idea={name,label,song:id(current())}}),
     openSet:(set=null)=>open('queue',()=>{part='sets';opened=set}),
-    refresh(){
+    refresh(done=false){
+    complete||=done
     if(!dialog.open)return
     profiles.clear()
     if(!filters.contains(document.activeElement))setupFilters()

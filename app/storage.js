@@ -72,7 +72,7 @@ async function bring(){
   }catch{}
 }
 // Fora deste computador, os ajustes vão para a nuvem, separados por pessoa.
-const cloud=syncing && !local(location.hostname)?createSync({storage:localStorage,ask:(...args)=>fetch(...args),login:enter,restart:()=>location.reload()}):null
+const cloud=syncing && !local(location.hostname)?createSync({storage:localStorage,ask:(...args)=>fetch(...args),login:enter,restart:()=>location.reload(),arrived:()=>dispatchEvent(new Event('cifras:chegou'))}):null
 const patience=3000
 // O login venceu. O app abre do cache, então é preciso ir até a tela de entrada.
 function enter(){

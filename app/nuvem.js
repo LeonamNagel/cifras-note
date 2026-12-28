@@ -6,7 +6,7 @@ export const local=host=>['127.0.0.1','localhost'].includes(host)
 
 // Quem já sincronizou aqui não fica esperando uma rede lenta para abrir o app.
 const HURRY=700
-export function createSync({storage,ask,login=()=>{},restart=()=>{},hurry=HURRY}){
+export function createSync({storage,ask,login=()=>{},restart=()=>{},arrived=()=>{},hurry=HURRY}){
   const dirty=()=>{
     try{return new Set(JSON.parse(storage.getItem(waiting)) || [])}catch{return new Set()}
   }
@@ -35,8 +35,6 @@ export function createSync({storage,ask,login=()=>{},restart=()=>{},hurry=HURRY}
         // O app já está na tela com os dados da anterior: comece de novo.
         if(!useful()){storage.removeItem(owner);restart();return false}
       }
-      // O app já abriu e leu os ajustes. O que chegou tarde vale na próxima.
-      if(!useful())return false
       storage.setItem(owner,quem)
       const mine=dirty()
       for(const [k,v] of Object.entries(entries)){
@@ -46,6 +44,8 @@ export function createSync({storage,ask,login=()=>{},restart=()=>{},hurry=HURRY}
       }
       for(const k of own())if(!(k in entries))mine.add(k)
       keep(mine)
+      // O app já abriu e leu os ajustes antigos: avise para ele ler de novo.
+      if(!useful()){arrived();return false}
       return true
     }catch{return false}
   }

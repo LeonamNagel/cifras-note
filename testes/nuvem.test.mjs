@@ -162,10 +162,21 @@ test('login vencido chama a entrada e rede lenta não segura a abertura',async()
   let entered=0
   await createSync({storage,login:()=>entered++,ask:async()=>({type:'opaqueredirect',ok:false})}).bring()
   assert.equal(entered,1)
-  const slow=createSync({storage,hurry:10,ask:()=>new Promise(r=>setTimeout(()=>r(Response.json({format:'cifras-note-nuvem-1',quem:'ana@exemplo.com',entries:{'cifras:a':'2'}})),40))})
+  let arrived=0
+  const slow=createSync({storage,arrived:()=>arrived++,hurry:10,ask:()=>new Promise(r=>setTimeout(()=>r(Response.json({format:'cifras-note-nuvem-1',quem:'ana@exemplo.com',entries:{'cifras:a':'2'}})),40))})
   assert.equal(await slow.bring(),false)
   await new Promise(r=>setTimeout(r,60))
-  assert.equal(storage.getItem('cifras:a'),'1')
+  // O que chega tarde não se perde. Senão, um aparelho sempre lento nunca receberia nada.
+  assert.equal(storage.getItem('cifras:a'),'2')
+  assert.equal(arrived,1)
+  assert.equal(slow.pending(),false)
+  // O que mudou aqui enquanto a resposta vinha continua valendo.
+  const again=slow.bring()
+  storage.setItem('cifras:a','3');slow.mark('cifras:a')
+  await again
+  await new Promise(r=>setTimeout(r,60))
+  assert.equal(storage.getItem('cifras:a'),'3')
+  assert.equal(slow.pending(),true)
   assert.equal((await setup().call('/entrar',{jwt:null})).headers.get('Location'),'/')
 })
 

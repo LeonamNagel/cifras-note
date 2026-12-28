@@ -904,8 +904,8 @@ if(landing(link))start.open()
 loadIndex().then(()=>{strum.load();listen.load(true)})
 const storage=setupStorage(toast)
 if(!loaded.variants.some(v=>v.variant.startsWith('simplificada')))await loadExtras(loaded)
-await fillCatalog(songs,first,()=>{
-  browse.refresh()
+await fillCatalog(songs,first,done=>{
+  browse.refresh(done)
   start.refresh()
   if($('#info').open)versions()
 })

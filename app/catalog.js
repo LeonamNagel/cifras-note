@@ -110,7 +110,8 @@ export async function fillCatalog(songs,first,update){
     if(i%(packed?200:20)===0)update()
     await breathe()
   }
-  update()
+  // Todas as músicas já estão na lista. Faltam só as outras versões.
+  update(true)
   for(let i=0;i<songs.length;i+=5){
     await breathe()
     await Promise.all(songs.slice(i,i+5).filter(s=>!s.id && s.slug!==first.slug).map(loadExtras))

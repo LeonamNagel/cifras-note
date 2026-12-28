@@ -17,7 +17,33 @@ async function check(b,width,height){
   const fits=async where=>assert.ok(await p.$eval('#results',d=>d.scrollWidth<=d.clientWidth+1),where+' cabe em '+width)
   // Cada sorteio conhecido, para o teste não depender da sorte.
   await p.addInitScript(()=>{let n=7;Math.random=()=>(n=n*16807%2147483647)/2147483647})
+  // Uma favorita que ainda não carregou não pode parecer perdida.
   await p.goto(url)
+  await p.waitForSelector('body[data-loaded=true]')
+  await p.evaluate(()=>localStorage.setItem('cifras:favorites','["engenheiros-do-hawaii/3x4"]'))
+  let free
+  const held=new Promise(resolve=>free=resolve)
+  await p.route('**/cifras/engenheiros-do-hawaii--3x4.txt',async route=>{await held;await route.fallback()})
+  await p.reload()
+  await p.waitForFunction(()=>document.querySelector('#songs').onclick)
+  await p.click('#songs')
+  await press('Favoritas')
+  assert.match(await p.textContent('#results'),/Carregando músicas/)
+  assert.match(await p.textContent('#total'),/Carregando/)
+  free()
+  await p.waitForSelector('#results [data-key="engenheiros-do-hawaii/3x4"]')
+  await p.waitForSelector('body[data-loaded=true]')
+  assert.match(await p.textContent('#total'),/^\d+ músicas$/)
+  // Outra aba marca mais uma: ela aparece aqui, e a próxima estrela não a apaga.
+  await p.evaluate(()=>{
+    localStorage.setItem('cifras:favorites','["engenheiros-do-hawaii/3x4","skank/vamos-fugir"]')
+    dispatchEvent(new StorageEvent('storage',{key:'cifras:favorites'}))
+  })
+  assert.equal((await names()).length,2)
+  await p.locator('#results .star').first().click()
+  assert.equal((await stored('favorites')).length,1)
+  await p.evaluate(()=>localStorage.removeItem('cifras:favorites'))
+  await p.reload()
   await p.waitForSelector('body[data-loaded=true]')
   await p.click('#songs')
 
