@@ -5,6 +5,11 @@
 #listenVideo:empty{display:none}
 #listenVideo iframe{display:block;width:100%;aspect-ratio:16/9;max-height:34dvh;border:0;border-radius:10px;background:#000}
 .listenRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#listenKind{gap:0;flex-wrap:nowrap}
+#listenKind button{flex:1}
+#listenNormal{border-radius:10px 0 0 10px}
+#listenSing{border-radius:0 10px 10px 0;margin-left:-1px}
+#listenKind [aria-pressed=true]{position:relative;border-color:var(--gold);color:var(--gold);font-weight:600}
 #listen button{height:36px;font-size:14px;padding:0 12px}
 #listenTone{color:var(--gold);font-weight:650;min-width:84px;text-align:center;white-space:nowrap}
 #listen :is(#listenMore,#listenReset){align-self:flex-start;flex:none}

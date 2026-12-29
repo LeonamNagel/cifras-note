@@ -18,7 +18,7 @@ function valid(name,v){
   if(name==='session')return record(v)&&validId(v.id)&&/^\d+-\d+(?:-\d+)?$/.test(v.position)
   if(name==='distanceSize')return Number.isFinite(v)
   if(name.startsWith('piano:'))return Number.isInteger(v)
-  if(name.startsWith('video:'))return validVideo(v)
+  if(name.startsWith('video:') || name.startsWith('karaoke:'))return validVideo(v)
   if(name==='warmup')return validWarmup(v)
   if(name==='pianoMode')return ['melody','both','harmony'].includes(v)
   if(name==='theme')return ['light','dark'].includes(v)

@@ -58,12 +58,14 @@
 <div id="room">
 <main aria-label="Cifra"></main>
 <section id="listen" aria-label="Vídeo da música" hidden>
+  <div class="listenRow" id="listenKind" role="group" aria-label="O que tocar"><button id="listenNormal" aria-pressed="true">Original</button><button id="listenSing" aria-pressed="false"><i data-icon="mic"></i>Karaokê</button></div>
   <div id="listenVideo"></div>
   <div class="listenRow">
     <button id="listenFlat" aria-label="Baixar o tom meio tom">−</button><b id="listenTone" aria-live="polite"></b><button id="listenSharp" aria-label="Subir o tom meio tom">+</button>
     <button id="listenClose" aria-label="Fechar vídeo">×</button>
   </div>
   <p id="listenStatus" role="status"></p>
+  <a id="listenAway" target="_blank" rel="noopener" hidden></a>
   <button id="listenMore" aria-controls="listenExtra">Trocar vídeo</button>
   <div id="listenExtra" hidden>
     <p id="listenHint">Ache outra versão no YouTube e cole o link aqui. Ela fica guardada nesta música.</p>

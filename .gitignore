@@ -15,6 +15,9 @@ node_modules/
 # Batidas sugeridas, baixadas localmente
 /batidas
 
+# Busca de karaokês, com visualizações e críticas dos comentários
+/karaokes/
+
 # Gravações da roda, com a voz das pessoas
 /gravacoes/
 roda-*.json

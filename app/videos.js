@@ -1,3 +1,5 @@
+import {karaokes} from './karaokes.js'
+
 // Vídeos conferidos: tocam fora do YouTube, e o tom foi medido contra a cifra.
 // `desvio` diz quantos semitons o vídeo precisa andar para bater com uma
 // versão que não está no tom dele.
@@ -16,6 +18,16 @@ export const videos={
   'titas/marvin':{id:'G4Ph3mZgNmQ',conferir:true},
   'tim-maia/azul-da-cor-do-mar':{id:'A9kTV-wpiWk'},
 }
+
+// O canal do karaokê toca no tom que quis: quem confere é o ouvido. O desvio de
+// uma versão da cifra em outro tom vale também para ele.
+export function karaokeFor(slug,variant,chosen){
+  if(validVideo(chosen))return {id:chosen.id,desvio:chosen.desvio || 0}
+  const id=karaokes[slug]?.id
+  return id?{id,desvio:videos[slug]?.desvio?.[variant] || 0,conferir:true}:null
+}
+// KaraFun e Sing King não deixam o vídeo tocar em outro site.
+export const awayFor=slug=>karaokes[slug]?.fora?{id:karaokes[slug].fora,canal:karaokes[slug].canal}:null
 
 export const validVideo=v=>!!v && typeof v==='object' && !Array.isArray(v) && /^[\w-]{11}$/.test(v.id) &&
   (v.desvio===undefined || Number.isInteger(v.desvio) && Math.abs(v.desvio)<=11)
@@ -47,4 +59,4 @@ export function semitones(shift,desvio){
   return n>6?n-12:n<-6?n+12:n
 }
 
-export const searchUrl=song=>'https://www.youtube.com/results?search_query='+encodeURIComponent([song.artist,song.name].filter(Boolean).join(' '))
+export const searchUrl=(song,karaoke)=>'https://www.youtube.com/results?search_query='+encodeURIComponent([karaoke && 'karaoke',song.artist,song.name].filter(Boolean).join(' '))

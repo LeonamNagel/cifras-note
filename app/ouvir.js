@@ -1,6 +1,6 @@
 // O vídeo da música ao lado da cifra. A página não alcança o som do YouTube:
 // quem muda o tom é a extensão em extensao-tom/, avisada por aqui.
-import {videoFor,videoId,semitones,searchUrl} from './videos.js'
+import {videoFor,karaokeFor,awayFor,videoId,semitones,searchUrl} from './videos.js'
 const $=s=>document.querySelector(s)
 const YT='https://www.youtube.com'
 const step=n=>(n>0?'+':'−')+Math.abs(n)+(Math.abs(n)===1?' semitom':' semitons')
@@ -9,12 +9,16 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
   const panel=$('#listen'),button=$('#listenOpen'),stage=$('#listenVideo'),more=$('#listenMore'),extra=$('#listenExtra')
   let frame=null,playing=null,found=false,trouble='',timer
   let from=0,at=0,state=0,lost=0
+  // Cantando por cima do karaokê, e não ouvindo a gravação.
+  let sing=false
   const opened=()=>!panel.hidden
-  const key=()=>'video:'+getId()
+  // Cada um guarda a própria escolha e o próprio acerto de tom.
+  const key=()=>(sing?'karaoke:':'video:')+getId()
+  const pick=chosen=>sing?karaokeFor(getSong().slug,getSong().variant,chosen):videoFor(getSong().slug,getSong().variant,chosen,getClip(getSong()))
   // O vídeo que vem com a música, sem a escolha da pessoa.
-  const original=()=>videoFor(getSong().slug,getSong().variant,null,getClip(getSong()))
+  const original=()=>pick(null)
   function current(){
-    const video=videoFor(getSong().slug,getSong().variant,read('cifras:'+key(),null),getClip(getSong())),first=original()
+    const video=pick(read('cifras:'+key(),null)),first=original()
     // O tom de um link colado ninguém mediu.
     return video && {...video,conferir:video.id===first?.id?first.conferir:!video.desvio}
   }
@@ -32,11 +36,21 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
     timer=setTimeout(call,500,tries+1)
   }
   function draw(){
-    const {key:tone,shift}=getSong(),video=current(),n=wanted()
+    const {key:tone,shift}=getSong(),video=current(),n=wanted(),away=sing?awayFor(getSong().slug):null
     // Poucos vídeos tiveram o tom medido. Nos outros, quem confere é o ouvido.
-    const same=video?.conferir?'Vídeo no tom original. Se não bater com a cifra, acerte em Trocar vídeo.':'Vídeo no tom original, igual à cifra.'
+    const same=video?.conferir?sing?'Karaokê no tom em que foi gravado. Se não bater com a cifra, acerte em Trocar vídeo.':'Vídeo no tom original. Se não bater com a cifra, acerte em Trocar vídeo.':'Vídeo no tom original, igual à cifra.'
     $('#listenTone').textContent='Tom '+(tone || '')+(shift?' ('+(shift>0?'+':'−')+Math.abs(shift)+')':'')
-    $('#listenSearch').href=searchUrl(getSong())
+    $('#listenNormal').ariaPressed=String(!sing)
+    $('#listenSing').ariaPressed=String(sing)
+    $('#listenAway').hidden=!away
+    if(away){
+      $('#listenAway').href=YT+'/watch?v='+away.id
+      $('#listenAway').textContent='Cantar com o '+away.canal+' no YouTube ↗'
+    }
+    $('#listenEmpty').textContent=!sing?'Esta música ainda não tem vídeo. Ache um no YouTube e cole o link aqui.':
+      away?'O karaokê do '+away.canal+' só abre no YouTube. Para cantar aqui, cole o link de outro.':
+      'Ainda não achei um bom karaokê desta música. Ache um no YouTube e cole o link aqui.'
+    $('#listenSearch').href=searchUrl(getSong(),sing)
     $('#listenYouTube').hidden=!video
     if(video)$('#listenYouTube').href=YT+'/watch?v='+video.id
     $('#listenEmpty').hidden=!!video
@@ -66,7 +80,7 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
     const player=frame=document.createElement('iframe')
     from=at=second
     state=0
-    player.title='Vídeo de '+getSong().name
+    player.title=(sing?'Karaokê de ':'Vídeo de ')+getSong().name
     player.allow='autoplay; encrypted-media; fullscreen; picture-in-picture'
     // Sem saber de onde vem o pedido, o YouTube recusa o vídeo.
     player.referrerPolicy='strict-origin-when-cross-origin'
@@ -118,7 +132,10 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
     button.ariaPressed=String(open)
     document.body.classList.toggle('listen',open)
     if(open)load(true)
-    else clear()
+    else{
+      clear()
+      sing=false
+    }
     resize()
   }
   function choose(value){
@@ -140,6 +157,13 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
     else if('semitons' in data)trouble=''
     draw()
   })
+  const change=to=>{
+    if(sing===to)return
+    sing=to
+    load(true)
+  }
+  $('#listenNormal').onclick=()=>change(false)
+  $('#listenSing').onclick=()=>change(true)
   button.onclick=()=>{button.blur();toggle(!opened())}
   $('#listenClose').onclick=()=>toggle(false)
   $('#listenFlat').onclick=()=>tune(-1)
