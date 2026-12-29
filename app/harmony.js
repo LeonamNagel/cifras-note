@@ -57,7 +57,10 @@ export function arrange(song,options={}){
     lines:s.lines.map(l=>sequence(l)?progression(l):l.replace(inline,(_,c)=>'['+move(c)+']'))
   }))
   const grips=song.grips && Object.fromEntries(Object.entries(song.grips)
-    .map(([c,grip])=>[move(c),slide(move(c),grip,distance)]).filter(([,grip])=>grip))
+    .map(([c,grip])=>{
+      const path=c.split('>').map(move)
+      return [path.join('>'),slide(path.at(-1),grip,distance)]
+    }).filter(([,grip])=>grip))
   return {...song,sections,loop:progression(song.loop),shift,key,shape,capo,tuningOffset,grips}
 }
 
@@ -71,7 +74,7 @@ function define(symbols,...steps){
 define('',4,7)
 define('m min',3,7)
 define('5',7)
-define('5+ aug',4,8)
+define('5+ aug + (5+)',4,8)
 define('aug6 5+(6)',4,8,9)
 define('2 sus2',2,7)
 define('2(7)',2,7,10)
@@ -122,7 +125,7 @@ define('4(6/9)',2,5,7,9)
 define('9-',1,4,7)
 define('m9-',1,3,7)
 define('m9(11)',2,3,5,7)
-define('5+(9/11)',2,4,5,8)
+define('5+(9/11) 5+/9/4',2,4,5,8)
 define('11 add11',4,5,7)
 define('m11 madd11 m4',3,5,7)
 define('m7(11) m7/11 m7/4',3,5,7,10)
@@ -266,10 +269,11 @@ function slide(chord,{frets,fingers},distance){
   return {...shape,first,score:3+first*.32,...omitted && {omitted}}
 }
 
-// Os desenhos da própria música vêm antes dos automáticos.
-export function positions(chord,song){
-  const own=song?.grips?.[chord],list=automatic(chord)
-  return own?[own,...list.filter(s=>s.frets.join()!==own.frets.join())]:list
+// Os desenhos da própria música vêm antes dos automáticos. O que só vale logo
+// depois de outro acorde fica em 'anterior>acorde' e vem antes de todos.
+export function positions(chord,song,before){
+  const own=[song?.grips?.[before+'>'+chord],song?.grips?.[chord]].filter(Boolean),list=automatic(chord)
+  return own.length?[...own,...list.filter(s=>!own.some(o=>o.frets.join()===s.frets.join()))]:list
 }
 // O desenho que apareceria com o capo em outra casa.
 function shapeAt(song,chord,delta){
