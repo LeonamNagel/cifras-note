@@ -54,8 +54,14 @@ async function desktop(b){
   await p.waitForSelector('#listenVideo iframe[src*="start=42&autoplay=1"]')
   await tell({playerState:3,currentTime:0},{playerState:-1,currentTime:42},{playerState:3,currentTime:42},{playerState:1,currentTime:43},{playerState:3},{playerState:-1})
   await p.waitForSelector('#listenVideo iframe[src*="start=43"]')
-  await tell({playerState:1,currentTime:44},{playerState:-1})
-  await p.waitForFunction(()=>/parou este vídeo/.test(document.querySelector('#listenStatus').textContent))
+  // Cair de novo bem mais adiante também conta: senão ele pisca para sempre.
+  await tell({playerState:1,currentTime:44},{currentTime:70},{playerState:-1})
+  await p.waitForFunction(()=>/fica derrubando este vídeo/.test(document.querySelector('#listenStatus').textContent))
+  assert(await p.isVisible('#listenYouTube') && await p.isVisible('#listenLink'),'sem saída quando o vídeo cai')
+  // Nem quando o player volta sozinho e cai outra vez.
+  await tell({playerState:1,currentTime:71},{currentTime:85},{playerState:-1})
+  await p.waitForTimeout(150)
+  assert.equal(await p.locator('#listenVideo iframe[src*="start=70"],#listenVideo iframe[src*="start=85"]').count(),0,'o vídeo ficou recarregando')
   await p.click('#listenClose')
   await p.click('#listenOpen')
   await asked(0)

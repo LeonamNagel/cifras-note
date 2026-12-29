@@ -1,4 +1,6 @@
 // Vídeos conferidos: tocam fora do YouTube, e o tom foi medido contra a cifra.
+// Prefira a gravação de estúdio: ao vivo, a plateia canta junto e estraga a
+// troca de tom.
 // `desvio` diz quantos semitons o vídeo precisa andar para bater com uma
 // versão que não está no tom dele.
 export const videos={
@@ -7,6 +9,7 @@ export const videos={
   'bob-marley/three-little-birds':{id:'HNBCVM4KbUM'},
   'cidade-negra/girassol':{id:'Kt1MpsQ-jiA'},
   'king-ben-e/stand-by-me':{id:'einn_UJgGGM'},
+  'los-hermanos/o-vencedor':{id:'9mXBTKKXCQU'},
   'natiruts/liberdade-pra-dentro-da-cabeca':{id:'xGpk-k-TK4s'},
   'oasis/wonderwall':{id:'6hzrDeceEKc',desvio:{simplificada:-2}},
   'ponto-de-equilibrio/mais-amor':{id:'UJQy5pvunVc'},
