@@ -54,11 +54,16 @@ function heading(line) {
   if (label) return {title: label[1].trim(), rest: label[2] || ''}
 }
 
+// Cordas sem nome, com um traço ou uma barra a mais: "-|--7--", "B||x--12--"
+// e linhas só de traços e casas.
+const oddString = /^\s*(?:-\|.*-{2}|[a-g][#b]?\|{2}.*-{4}|[a-g][#b]?\|.*-{4}|(?=.{12})[-\d()/\\~hpbrx.\s]*-{4}[-\d()/\\~hpbrx.\s]*$)/i
+
 // Retire as cordas antes de alinhar acordes com a linha seguinte.
 export function withoutTabs(text) {
   const rows = text.split(/\r\n?|\n/)
   const kept = []
-  const stringLine = /^(?:[a-g][#b]?\s*\||\||[a-g][#b]?(?=--))\s*[-–—\d.x/\\~(][^|]*[-–—]/i
+  const namedString = /^(?:[a-g][#b]?\s*\||\||[a-g][#b]?(?=--))\s*[-–—\d.x/\\~(][^|]*[-–—]/i
+  const stringLine = {test: row => namedString.test(row) || oddString.test(row)}
   const tabLabel = /^(?:\[(?:tab(?:latura)?\b[^\]]*|solo(?: final)?)\]|parte \d+ de \d+|solo:?)$/i
   const tabCaption = /^(?:\d+|\[?guitarra\]?\s*\d+\]?|pré chorus \(\s*guitarra \d+\s*\)|solo de baixo|\(guitarra (?:solo|base)\)|\(solo\)|\(tablatura .+\))$/i
   const hasTabs = rows.some(row => stringLine.test(row.trim()))
@@ -258,7 +263,7 @@ function tidyRow(row) {
 export function playable(source) {
   const rows = []
   for (const row of source.replace(/\t/g, '    ').split(/\r\n?|\n/)) {
-    if (tabRow.test(row)) rows.push({tab: true})
+    if (tabRow.test(row) || oddString.test(row)) rows.push({tab: true})
     else {
       const tidy = tidyRow(row)
       if (tidy) rows.push(tidy)

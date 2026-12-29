@@ -116,7 +116,7 @@ test('acordes grandes oferecem primeiro a forma fácil e avisam a nota omitida',
 const tuning=[40,45,50,55,59,64]
 test('desenho conferido vem primeiro, soa o acorde e acompanha o tom e o capo',()=>{
   for(const [path,grips] of Object.entries(formas)){
-    const chords=Object.keys(grips)
+    const chords=Object.keys(grips).filter(c=>!c.includes('>'))
     const source={key:'Am',grips,sections:[{title:'',lines:[],chords:chords.join(' ')}]}
     for(let shift=-11;shift<=11;shift++)for(const capo of [0,2,5]){
       const song=arrange(source,{shift,capo})
@@ -136,6 +136,15 @@ test('desenho conferido vem primeiro, soa o acorde e acompanha o tom e o capo',(
       })
     }
   }
+  // A forma que depende do acorde anterior só vale depois dele, em qualquer tom.
+  const loving=arrange({key:'E',grips:formas['the-beatles/all-my-loving'],sections:[]},{})
+  assert.deepEqual(positions('E',loving,'C#m7M')[0].frets,[0,-1,6,4,5,4])
+  assert.deepEqual(positions('E',loving,'C#m7M')[0].barre,{from:3,to:5,fret:4})
+  assert.deepEqual(positions('E',loving,'B')[0].frets,[0,2,2,1,0,0])
+  assert.deepEqual(positions('E',loving)[0].frets,[0,2,2,1,0,0])
+  const higher=arrange({key:'E',grips:formas['the-beatles/all-my-loving'],sections:[]},{shift:1})
+  assert.deepEqual(positions('Dm7M',higher)[0].frets,[-1,5,7,6,6,5])
+  assert(positions('F',higher,'Dm7M').length)
   // Uma música sem desenho próprio continua com a forma automática.
   assert.deepEqual(positions('Am7',{})[0].frets,[-1,0,2,0,1,0])
 })
