@@ -57,7 +57,16 @@ function toast(message){
   const el=$('#toast')
   el.textContent=message
   el.hidden=false
-  timer=setTimeout(()=>el.hidden=true,3200)
+  // Por cima da Biblioteca e das outras janelas abertas.
+  if(el.showPopover){
+    el.popover='manual'
+    if(el.matches(':popover-open'))el.hidePopover()
+    el.showPopover()
+  }
+  timer=setTimeout(()=>{
+    el.hidden=true
+    if(el.matches?.(':popover-open'))el.hidePopover()
+  },3200)
 }
 for(const dialog of document.querySelectorAll('dialog.sheet')){
   const close=document.createElement('button')
@@ -84,7 +93,10 @@ function currentSession(){
 // volta ao verso em que a pessoa está.
 const link=asked(location.search)
 const session=link?{id:link}:currentSession()
-if(new URLSearchParams(location.search).has('musica'))history.replaceState(null,'',location.pathname+location.hash)
+if(new URLSearchParams(location.search).has('musica')){
+  history.replaceState(null,'',location.pathname+location.hash)
+  if(!link)toast('Não achei essa música. O app abriu onde você estava.')
+}
 const {saved,first,initial,loaded}=await startCatalog(session)
 const songs=[loaded,...saved]
 let base=initial || loaded

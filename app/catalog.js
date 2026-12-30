@@ -54,13 +54,20 @@ export async function loadItem(item){
   if(!variants.length)return
   return {...variants[0],variants}
 }
-// Música pedida pelo endereço, como em ?musica=artista/nome. Uma que não
-// existe aqui não vale, e o app abre onde a pessoa parou.
+// Música pedida pelo endereço, como em ?musica=artista/nome. Maiúsculas,
+// espaços e barras sobrando não atrapalham, e só o nome serve quando uma
+// única música tem esse nome. Uma que não existe aqui não vale, e o app abre
+// onde a pessoa parou.
 export function asked(search,library=read('library',[])){
-  const id=new URLSearchParams(search).get('musica')
-  if(!id)return null
-  const own=Array.isArray(library) && library.some(item=>item?.id===id)
-  return own || catalog.some(item=>songId(item)===id)?id:null
+  const typed=new URLSearchParams(search).get('musica')
+  if(!typed)return null
+  const own=Array.isArray(library)?library.map(item=>item?.id).filter(id=>typeof id==='string'):[]
+  const ids=[...own,...catalog.map(songId)]
+  if(ids.includes(typed))return typed
+  const id=typed.trim().toLowerCase().replace(/\s+/g,'-').replace(/^\/+|\/+$/g,'')
+  if(ids.includes(id))return id
+  const named=id.includes('/')?[]:ids.filter(other=>other.toLowerCase().endsWith('/'+id))
+  return named.length===1?named[0]:null
 }
 export async function startCatalog(session){
   const saved=[]
