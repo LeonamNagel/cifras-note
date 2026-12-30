@@ -224,6 +224,27 @@ async function roda(b,width,height,userAgent){
 }
 
 // A espera depende do relógio: um caso só.
+// O botão no canto de cima volta ao Início, e de lá dá para continuar a música.
+async function inicio(b){
+  const p=await open(b,390,844,iphone)
+  await p.tap('#phoneFind')
+  await p.waitForSelector('#library[open]')
+  await p.fill('#query','Outra Canção');await p.waitForTimeout(200)
+  await p.locator('#library .track>button').first().tap()
+  await p.waitForFunction(()=>document.querySelector('.phoneHead')?.textContent.includes('Outra Canção'))
+  const song=await p.textContent('.phoneHead')
+  const corner=await p.locator('#railHome').boundingBox()
+  assert.ok(corner && corner.x<30 && corner.y<60 && corner.width>=44,'Início no canto de cima, à esquerda')
+  await p.tap('#railHome')
+  await p.waitForSelector('#home[open]')
+  await p.locator('#home .resume').tap()
+  await p.waitForSelector('#home:not([open])',{state:'attached'})
+  assert.equal(await p.textContent('.phoneHead'),song)
+  assert.deepEqual(p.errors,[])
+  await p.context().close()
+  console.log('Início ok')
+}
+
 async function espera(b){
   const p=await open(b,390,844,android)
   await p.tap('#phoneMic')
@@ -245,7 +266,7 @@ async function espera(b){
 
 ;(async()=>{
   const b=await chromium.launch({channel:'chrome'})
-  const jobs=[roda(b,390,844,iphone),roda(b,412,915,android),roda(b,844,390,iphone),roda(b,740,360,android),roda(b,320,568,iphone),espera(b)]
+  const jobs=[roda(b,390,844,iphone),roda(b,412,915,android),roda(b,844,390,iphone),roda(b,740,360,android),roda(b,320,568,iphone),espera(b),inicio(b)]
   const failed=(await Promise.allSettled(jobs)).filter(r=>r.status==='rejected')
   for(const {reason} of failed)console.error(reason)
   await b.close()
