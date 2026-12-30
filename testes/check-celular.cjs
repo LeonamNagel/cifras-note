@@ -204,6 +204,7 @@ async function roda(b,width,height,userAgent){
   assert.equal((await p.state()).find,'Músicas')
   await p.tap('#phoneFind')
   await p.waitForSelector('#library[open]')
+  await p.waitForFunction(()=>!document.querySelector('#library').getAnimations({subtree:true}).length)
   // O repertório ocupa a tela, e o teclado só abre quando alguém toca na busca.
   const lib=await p.evaluate(()=>{const r=document.querySelector('#library').getBoundingClientRect()
     return {full:r.width===innerWidth && r.height===innerHeight,typing:document.activeElement.id==='query',
@@ -245,9 +246,36 @@ async function espera(b){
   console.log('espera e gravação ok')
 }
 
+// Abrir uma música no celular já liga a escuta, a não ser que a pessoa a
+// tenha desligado no botão.
+async function automatica(b){
+  const p=await open(b,390,844,android)
+  const pick=async name=>{
+    await p.tap('#phoneFind')
+    await p.waitForSelector('#library[open]')
+    await p.fill('#query',name);await p.waitForTimeout(200)
+    await p.locator('#library .track>button').first().tap()
+    await p.waitForFunction(n=>document.querySelector('.phoneHead')?.textContent.includes(n),name)
+    await p.waitForTimeout(100)
+  }
+  assert.equal((await p.state()).mic,'Ligar voz','sem microfone liberado, abrir o app não liga')
+  await pick('Outra Canção')
+  assert.equal((await p.state()).mic,'Ouvindo')
+  await p.tap('#phoneMic')
+  assert.equal((await p.state()).mic,'Ligar voz')
+  await pick('Varanda Acesa')
+  assert.equal((await p.state()).mic,'Ligar voz','desligada no botão, continua desligada')
+  await p.tap('#phoneMic')
+  await pick('Outra Canção')
+  assert.equal((await p.state()).mic,'Ouvindo')
+  assert.deepEqual(p.errors,[])
+  await p.context().close()
+  console.log('escuta automática ok')
+}
+
 ;(async()=>{
   const b=await chromium.launch({channel:'chrome'})
-  const jobs=[roda(b,390,844,iphone),roda(b,412,915,android),roda(b,844,390,iphone),roda(b,740,360,android),roda(b,320,568,iphone),espera(b)]
+  const jobs=[roda(b,390,844,iphone),roda(b,412,915,android),roda(b,844,390,iphone),roda(b,740,360,android),roda(b,320,568,iphone),espera(b),automatica(b)]
   const failed=(await Promise.allSettled(jobs)).filter(r=>r.status==='rejected')
   for(const {reason} of failed)console.error(reason)
   await b.close()

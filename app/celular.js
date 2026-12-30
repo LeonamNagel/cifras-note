@@ -99,10 +99,14 @@ export function setupPhone({main,icon,toast,roll,wake,playing,now,home,go,next,i
     if(isPhone() && !playing() && !$('dialog[open]') && !body.classList.contains('keys'))$('#voice').click()
   })
   new MutationObserver(show).observe(heard,{childList:true,characterData:true,subtree:true})
+  // Quem desliga no botão continua desligado nas próximas músicas, até ligar de novo.
+  const wish='cifras:phoneVoice'
   mic.onclick=()=>{
     returning=false
     $('#voice').click()
+    try{localStorage.setItem(wish,String(playing()))}catch{}
   }
+  const wanted=()=>{try{return localStorage.getItem(wish)!=='false'}catch{return true}}
 
   // O dedo arrasta a letra e o embalo continua ao soltar.
   let finger=null,coast
@@ -234,5 +238,5 @@ export function setupPhone({main,icon,toast,roll,wake,playing,now,home,go,next,i
   show()
   // Música nova começa do começo: nada de "Ao verso" nem "Voltar" da anterior.
   function reset(){release();drop()}
-  return {line,listening,release,reset,dress,next:following,reading:()=>free}
+  return {line,listening,release,reset,wanted,dress,next:following,reading:()=>free}
 }

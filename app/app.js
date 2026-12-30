@@ -398,6 +398,12 @@ function slide(direction,outgoing){
   }
 }
 let shownId
+// No celular, a música abre já ouvindo: as mãos estão no violão.
+function phoneListen(){
+  if(!isPhone() || listening || !handheld.wanted() || document.querySelector('dialog[open]') || piano.opened() || strum.opened())return
+  if(!(window.SpeechRecognition || window.webkitSpeechRecognition) || !song.sections.some(s=>s.lines.length))return
+  $('#voice').click()
+}
 function select(anchor,keep=false){
   lastBack=-Infinity
   marker=null
@@ -433,6 +439,7 @@ function select(anchor,keep=false){
   if(shownId!==undefined && shownId!==songId(base)){
     listen.close()
     handheld.reset()
+    setTimeout(phoneListen)
   }
   shownId=songId(base)
   listen.load(true)
@@ -993,6 +1000,9 @@ if(isPhone())far(true)
 select(session.id===songId(base)?session.position:null)
 if(link)browse.record(base)
 if(landing(link))start.open()
+// Ao abrir o app, só liga sozinha se o microfone já foi liberado antes:
+// sem toque, o navegador não mostraria o pedido.
+else if(isPhone())navigator.permissions?.query({name:'microphone'}).then(p=>{if(p.state==='granted')phoneListen()},()=>{})
 loadIndex().then(()=>{strum.load();listen.load(true)})
 const storage=setupStorage(toast)
 if(!loaded.variants.some(v=>v.variant.startsWith('simplificada')))await loadExtras(loaded)
