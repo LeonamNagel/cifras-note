@@ -19,6 +19,8 @@ const url=process.env.CIFRAS_URL || 'http://127.0.0.1:4184/'
         abort(){queueMicrotask(()=>this.onend?.())}
         stop(){queueMicrotask(()=>this.onend?.())}
       }
+      // Sem microfone de verdade: a gravação guarda só o acompanhamento.
+      if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=()=>Promise.reject(new Error('sem microfone'))
     })
     await p.goto(url)
     await p.waitForSelector('body[data-loaded=true]')
@@ -79,7 +81,42 @@ const url=process.env.CIFRAS_URL || 'http://127.0.0.1:4184/'
     await p.waitForFunction(()=>!document.querySelector('#title').textContent.startsWith('Tempo Perdido'))
     await p.waitForSelector('#listen[hidden]',{state:'attached'})
     assert.equal(await p.getAttribute('#listenOpen','aria-pressed'),'false')
+
+    // Achada pelo nome, a música não mostra aspas vazias de verso.
+    await p.click('#songs')
+    await p.fill('#query','Semente')
+    await p.waitForTimeout(250)
+    assert.equal(await p.$$eval('#library .lyricHit',els=>els.filter(el=>el.textContent==='“”').length),0)
+    await p.keyboard.press('Escape')
+    await p.keyboard.press('Escape')
+
+    // A Distância liga a voz e a gravação começa. Saindo da Distância, a voz
+    // segue para a gravação, e desliga quando ela para.
+    await p.click('#distance')
+    await p.waitForFunction(()=>document.querySelector('#stageVoice').ariaPressed==='true')
+    await p.click('#record')
+    await p.waitForSelector('#record[aria-pressed=true]')
+    await p.click('#distance')
+    await p.waitForFunction(()=>!document.body.matches('.distance,.stage'))
+    assert.equal(await voice(),'true','a gravação ainda usa a escuta')
+    await p.click('#record')
+    await p.waitForSelector('#record[aria-pressed=false]')
+    await p.waitForFunction(()=>document.querySelector('#stageVoice').ariaPressed==='false')
+
+    // Link vazio não avisa nada. Música que não existe avisa.
+    await p.goto(url+'?musica=')
+    await p.waitForSelector('body[data-loaded=true]')
+    assert.doesNotMatch(await toast(),/Não achei/)
+    await p.goto(url+'?musica=ninguem/nada')
+    await p.waitForSelector('body[data-loaded=true]')
+    assert.match(await toast(),/Não achei essa música\. O app abriu onde você estava/)
     assert.deepEqual(errors,[])
+
+    // Na primeira visita, não há onde voltar.
+    const fresh=await openPage(b,url,{viewport:{width:1440,height:900}})
+    await fresh.goto(url+'?musica=ninguem/nada')
+    await fresh.waitForSelector('body[data-loaded=true]')
+    assert.equal(await fresh.$eval('#toast',el=>el.textContent),'Não achei essa música.')
     console.log('Painéis conferidos.')
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exit(1)})

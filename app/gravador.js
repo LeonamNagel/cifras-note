@@ -88,7 +88,7 @@ export function fileName({inicio,musicas}){
 export const LIMIT=30*60
 const away=()=>!onNotebook(location.hostname)
 
-export function createRecorder({rail,toast,begin,about=()=>({}),quiet=()=>false}){
+export function createRecorder({rail,toast,begin,end=()=>{},about=()=>({}),quiet=()=>false}){
   let entries=null,origin=0,stream,media,chunks=[],busy=false,clock,seen=new Map()
   const button=document.createElement('button')
   button.id='record'
@@ -141,6 +141,7 @@ export function createRecorder({rail,toast,begin,about=()=>({}),quiet=()=>false}
     const saved=entries
     entries=null
     label()
+    end()
     if(media && media.state!=='inactive')await new Promise(resolve=>{
       media.onstop=resolve
       media.stop()

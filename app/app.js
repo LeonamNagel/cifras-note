@@ -93,9 +93,11 @@ function currentSession(){
 // volta ao verso em que a pessoa está.
 const link=asked(location.search)
 const session=link?{id:link}:currentSession()
-if(new URLSearchParams(location.search).has('musica')){
+const wanted=new URLSearchParams(location.search).get('musica')
+if(wanted!==null){
   history.replaceState(null,'',location.pathname+location.hash)
-  if(!link)toast('Não achei essa música. O app abriu onde você estava.')
+  // Link vazio não pede música nenhuma. Na primeira visita, não há onde voltar.
+  if(!link && wanted.trim())toast('Não achei essa música.'+(session.id?' O app abriu onde você estava.':''))
 }
 const {saved,first,initial,loaded}=await startCatalog(session)
 const songs=[loaded,...saved]
@@ -274,7 +276,11 @@ function roll(step){
 const fontKey=()=> 'cifras:font:'+(song.id || song.slug)
 let motions=[]
 let sliding=false, listening=false, lastBack=-Infinity
-const recorder=createRecorder({rail:$('#rail'),toast,begin:()=>voice.begin(),quiet:isPhone,
+// O que a gravação ligou sozinha, ela desliga ao parar. Na Distância, a escuta fica.
+let recVoice=false
+const recorder=createRecorder({rail:$('#rail'),toast,quiet:isPhone,
+  begin(){recVoice=!listening;voice.begin()},
+  end(){if(recVoice && listening && !distance)voice.stop();recVoice=false},
   about:()=>({artista:song.artist || '',musica:song.name,versao:song.variant,tom:song.key || '',forma:song.shape || '',capo:song.capo || 0,
     slug:song.slug || '',modo:isPhone()?'celular':distance?'distância':'colunas'})})
 // O que a pessoa escolheu para esta música vale mais que a dedução pela letra.
@@ -740,7 +746,8 @@ function far(active){
   active=active || isPhone()
   if(!active && distance){
     // A gravação da roda precisa da escuta: com ela ligada, a voz continua.
-    if(farVoice && listening && !recorder.active())voice.stop()
+    // Ela desliga quando a gravação parar.
+    if(farVoice && listening){if(recorder.active())recVoice=true;else voice.stop()}
     farStage=farVoice=farWaiting=false
   }
   marker=null

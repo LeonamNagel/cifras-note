@@ -188,7 +188,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     name.append(node('small',[artist(s),s.version,data.count && data.count+' ac.',data.capo && 'capo '+data.capo].filter(Boolean).join(' · ')))
     open.append(name,node('span',data.key?'Tom '+data.key:'','trackKey'))
     // Um texto é o verso achado pela busca. Uma lista são os acordes em comum.
-    if(typeof suffix==='string')name.append(node('small','“'+suffix+'”','lyricHit'))
+    if(suffix && typeof suffix==='string')name.append(node('small','“'+suffix+'”','lyricHit'))
     else if(suffix?.length){
       const passage=node('small','','passage')
       for(const chord of suffix)passage.append(node('span',chord))
