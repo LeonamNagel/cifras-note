@@ -724,22 +724,42 @@ full.onclick=async()=>{
   stage(true)
   try{await document.documentElement.requestFullscreen()}catch{}
 }
+// O que a Distância ligou sozinha, ela desliga ao sair. O que já estava ligado fica.
+let farStage=false, farVoice=false
 function far(active){
   active=active || isPhone()
+  if(!active && distance){
+    // A gravação da roda precisa da escuta: com ela ligada, a voz continua.
+    if(farVoice && listening && !recorder.active())voice.stop()
+    farStage=farVoice=false
+  }
   marker=null
   distance=active
   document.body.classList.toggle('distance',active)
   $('#distance').ariaPressed=String(active)
 }
-// O modo Distância usa a tela cheia do Palco. Sair do Palco sai dos dois.
-$('#distance').onclick=()=>{
+// O modo Distância usa a tela cheia do Palco. Sair do Palco sai dos dois, e
+// sair da Distância também sai do Palco quando foi ela que o abriu.
+$('#distance').onclick=async()=>{
   $('#distance').blur()
-  far(!distance)
-  if(distance && !document.body.classList.contains('stage'))full.click()
+  if(distance && !isPhone()){
+    const owned=farStage
+    far(false)
+    if(owned && document.body.classList.contains('stage')){
+      if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{})
+      if(document.body.classList.contains('stage'))stage(false)
+    }else layout()
+    return
+  }
+  far(true)
+  if(!document.body.classList.contains('stage')){farStage=true;full.click()}
   else layout()
   // De longe, as mãos estão no violão. A escuta já começa ligada.
   // Com o piano aberto, o alto-falante confundiria a escuta: ela espera ele fechar.
-  if(distance && !listening && !piano.opened() && !strum.opened() && (window.SpeechRecognition || window.webkitSpeechRecognition))$('#voice').click()
+  if(!listening && !piano.opened() && !strum.opened() && (window.SpeechRecognition || window.webkitSpeechRecognition)){
+    $('#voice').click()
+    farVoice=listening
+  }
 }
 $('#stageVoice').onclick=()=>{
   $('#stageVoice').blur()
