@@ -50,12 +50,18 @@ function walk(node,visit){
 }
 class Refused extends Error{}
 async function ask(address,options={}){
-  for(let i=0;;i++){
+  for(let i=0,offline=0;;i++){
     let response
     try{
       response=await fetch(address,{headers,signal:AbortSignal.timeout(20000),...options})
       if(response.ok)return await response.text()
-    }catch(error){if(i>1)throw error}
+    }catch(error){
+      // Sem internet: espere voltar, por até dez minutos.
+      if(++offline>20)throw new Refused('Sem conexão com o YouTube ('+(error.cause?.code || error.message)+'). Rode de novo mais tarde.')
+      await new Promise(r=>setTimeout(r,30000))
+      i=-1
+      continue
+    }
     // Limite de pedidos: pare tudo, sem insistir.
     if(response && [403,429].includes(response.status))throw new Refused('O YouTube respondeu '+response.status+'. Rode de novo mais tarde.')
     if(i>1)throw Error('O YouTube respondeu '+response?.status)
