@@ -32,10 +32,13 @@ export function summary(entries){
     if(last!==null && t-last>DEAF)gaps.push({de:seconds(last),ate:seconds(t),verso:verse})
     last=t
   }
+  // A ficha e os versos vêm só na primeira entrada de cada música.
+  const known=new Map()
   for(const entry of entries){
+    if(entry.tipo==='musica' && entry.ficha)known.set(entry.chave,entry)
     if(entry.tipo==='musica' && entry.chave!==current?.chave){
       if(current)current.ate=entry.t
-      const {chave,ficha={},versos=[]}=entry
+      const {chave}=entry,{ficha={},versos=[]}=known.get(chave) || entry
       songs.push(current={chave,...ficha,versos:versos.length,de:entry.t,ate:end})
     }
     if(entry.tipo==='escuta' && last===null)last=entry.t
@@ -49,6 +52,18 @@ export function summary(entries){
     musicas:songs.map(s=>({...s,de:seconds(s.de),ate:seconds(s.ate)})),
     toques:count('toque'),escutasNovas:entries.filter(e=>e.tipo==='escuta' && e.motivo).length,
     semTexto:gaps}
+}
+// Cada virada de página registra a música de novo. A ficha e os versos só
+// entram quando mudam; nas repetições fica "repetida", e quem analisa acha o
+// resto na última entrada completa da mesma chave.
+export function once(seen,dados,ficha){
+  const full=JSON.stringify([ficha,dados.versos])
+  if(seen.get(dados.chave)===full){
+    const {versos,...rest}=dados
+    return {...rest,repetida:true}
+  }
+  seen.set(dados.chave,full)
+  return {...dados,ficha}
 }
 const seconds=ms=>Math.round(ms/100)/10
 // Hora do relógio de quem gravou, e não a de Londres.
@@ -74,7 +89,7 @@ export const LIMIT=30*60
 const away=()=>!onNotebook(location.hostname)
 
 export function createRecorder({rail,toast,begin,about=()=>({}),quiet=()=>false}){
-  let entries=null,origin=0,stream,media,chunks=[],busy=false,clock
+  let entries=null,origin=0,stream,media,chunks=[],busy=false,clock,seen=new Map()
   const button=document.createElement('button')
   button.id='record'
   button.type='button'
@@ -87,7 +102,7 @@ export function createRecorder({rail,toast,begin,about=()=>({}),quiet=()=>false}
   }
   function log(tipo,dados={}){
     if(!entries || entries.length>=200000)return
-    if(tipo==='musica')dados={...dados,ficha:about()}
+    if(tipo==='musica')dados=once(seen,dados,about())
     entries.push({t:Math.round(performance.now()-origin),tipo,...dados})
   }
   async function start(){
@@ -108,6 +123,7 @@ export function createRecorder({rail,toast,begin,about=()=>({}),quiet=()=>false}
       stream?.getTracks().forEach(track=>track.stop())
     }
     entries=[]
+    seen=new Map()
     origin=performance.now()
     log('inicio',{som:audio,data:new Date().toISOString(),navegador:navigator.userAgent,tela:[innerWidth,innerHeight]})
     clock=setInterval(()=>{

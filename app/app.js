@@ -659,7 +659,12 @@ main.onclick=e=>{
 onkeydown=e=>{
   if($('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey) return
   if(e.defaultPrevented || e.target.closest('input,textarea,select,[contenteditable]'))return
-  if(e.key==='Escape' && document.body.classList.contains('stage')){full.click();return}
+  // Esc fecha primeiro o painel aberto, e só depois sai do Palco.
+  if(e.key==='Escape'){
+    const panel=piano.opened()?'#pianoClose':strum.opened()?'#strumClose':listen.opened()?'#listenClose':null
+    if(panel){e.preventDefault();$(panel).click();return}
+    if(document.body.classList.contains('stage')){full.click();return}
+  }
   const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming',d:'#distance',p:'#pianoOpen',o:'#listenOpen',b:'#strumOpen',h:'#goHome',v:'#favorite'}[e.key.toLowerCase()]
   if(hot && !e.repeat){e.preventDefault();$(hot).click();return}
   // O botão desabilitado no limite também segura o atalho.
@@ -725,13 +730,13 @@ full.onclick=async()=>{
   try{await document.documentElement.requestFullscreen()}catch{}
 }
 // O que a Distância ligou sozinha, ela desliga ao sair. O que já estava ligado fica.
-let farStage=false, farVoice=false
+let farStage=false, farVoice=false, farWaiting=false
 function far(active){
   active=active || isPhone()
   if(!active && distance){
     // A gravação da roda precisa da escuta: com ela ligada, a voz continua.
     if(farVoice && listening && !recorder.active())voice.stop()
-    farStage=farVoice=false
+    farStage=farVoice=farWaiting=false
   }
   marker=null
   distance=active
@@ -754,12 +759,27 @@ $('#distance').onclick=async()=>{
   far(true)
   if(!document.body.classList.contains('stage')){farStage=true;full.click()}
   else layout()
-  // De longe, as mãos estão no violão. A escuta já começa ligada.
-  // Com o piano aberto, o alto-falante confundiria a escuta: ela espera ele fechar.
-  if(!listening && !piano.opened() && !strum.opened() && (window.SpeechRecognition || window.webkitSpeechRecognition)){
-    $('#voice').click()
-    farVoice=listening
+  farListen()
+}
+// De longe, as mãos estão no violão. A escuta já começa ligada.
+// Com o piano ou a batida aberta, o alto-falante confundiria a escuta: ela
+// espera o painel fechar e liga nessa hora.
+function farListen(){
+  if(!distance || listening || !(window.SpeechRecognition || window.webkitSpeechRecognition))return
+  farWaiting=piano.opened() || strum.opened()
+  if(farWaiting)return
+  $('#voice').click()
+  farVoice=listening
+}
+const panelClosed=()=>{if(farWaiting && !piano.opened() && !strum.opened())farListen()}
+// Quem está longe não vê o botão mudar: o aviso diz por que a escuta parou.
+function pauseFor(what){
+  const active=listening
+  if(active){
+    voice.stop()
+    toast('Escuta pausada enquanto '+what+' toca. Ela volta quando fechar.')
   }
+  return active
 }
 $('#stageVoice').onclick=()=>{
   $('#stageVoice').blur()
@@ -813,12 +833,9 @@ const piano=setupPiano({
     if(pianoShown){listen.close();strum.close()}
     sliding=voiceSliding || pianoShown
     layout()
+    panelClosed()
   },
-  pause(){
-    const active=listening
-    if(active)voice.stop()
-    return active
-  },
+  pause:()=>pauseFor('o piano'),
   resume:()=>{if(!listening)$('#voice').click()}
 })
 // O vídeo e o piano não tocam juntos.
@@ -851,12 +868,9 @@ const strum=setupStrum({getSong:()=>song,toast,
       listen.close()
     }
     layout()
+    panelClosed()
   },
-  pause(){
-    const active=listening
-    if(active)voice.stop()
-    return active
-  },
+  pause:()=>pauseFor('a batida'),
   resume:()=>{if(!listening)$('#voice').click()}
 })
 const importer=$('#importer'), target=$('#target'), input=$('#text')

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {summary,fileName} from '../app/gravador.js'
+import {summary,fileName,once} from '../app/gravador.js'
 
 const song=(t,chave,musica)=>({t,tipo:'musica',chave,ficha:{artista:'Banda do Cais',musica,versao:'main',tom:'G',capo:2},versos:[['0-0','a'],['0-1','b']]})
 const entries=[{t:0,tipo:'inicio',data:'2026-12-20T14:26:07.320Z'},song(1,'x','Canção do Pôr & Sol'),{t:2,tipo:'escuta'},
@@ -26,4 +26,17 @@ test('nome do arquivo traz data local, artista e música aceitos pelo servidor',
 })
 test('sem dados da música, o nome guarda só a data',()=>{
   assert.match(fileName(summary([entries[0],{t:5,tipo:'fim'}])),/^roda-[\dT-]{19}\.json$/)
+})
+test('a ficha da música entra uma vez, e voltar a ela no resumo ainda acha a ficha',()=>{
+  const seen=new Map(),ficha={artista:'Banda do Cais',musica:'Canção',tom:'G'},versos=[['0-0','a']]
+  const first=once(seen,{chave:'x',pagina:0,versos},ficha)
+  assert.deepEqual(first.ficha,ficha)
+  const again=once(seen,{chave:'x',pagina:1,versos},ficha)
+  assert.deepEqual(again,{chave:'x',pagina:1,repetida:true})
+  // Tom novo muda a ficha: ela entra de novo.
+  assert.equal(once(seen,{chave:'x',pagina:1,versos},{...ficha,tom:'A'}).ficha.tom,'A')
+  const list=[{t:0,tipo:'inicio',data:'2026-12-20T14:26:07.320Z'},{t:1,tipo:'musica',...first},
+    {t:5,tipo:'musica',...once(seen,{chave:'y',versos},{musica:'Outra'})},{t:9,tipo:'musica',chave:'x',repetida:true},{t:12,tipo:'fim'}]
+  const s=summary(list)
+  assert.deepEqual(s.musicas.map(m=>[m.musica,m.versos]),[['Canção',1],['Outra',1],['Canção',1]])
 })
