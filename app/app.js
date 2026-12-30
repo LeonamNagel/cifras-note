@@ -886,8 +886,15 @@ const strum=setupStrum({getSong:()=>song,toast,
   resume:()=>{if(!listening)$('#voice').click()}
 })
 const importer=$('#importer'), target=$('#target'), input=$('#text')
+// Importar pausa a escuta. Ao fechar, salvando ou não, ela volta.
+let importResume=false
+importer.addEventListener('close',()=>{
+  if(importResume && !listening)$('#voice').click()
+  importResume=false
+})
 $('#add').onclick=()=>{
   $('#options').close()
+  importResume=listening
   voice.stop()
   $('#save').reset()
   $('#copy').textContent='Nova versão de '+song.name
