@@ -204,6 +204,7 @@ export function setupPhone({main,icon,toast,roll,wake,playing,now,home,go,next,i
     body.classList.toggle('recording',record.ariaPressed==='true')
     if(sheet.open)draw()
   }).observe(record,{attributes:true,attributeFilter:['aria-pressed'],childList:true,characterData:true,subtree:true})
+  $('#railHome').onclick=e=>{e.stopPropagation();$('#goHome').click()}
   $('#phoneTune').onclick=()=>{draw();sheet.showModal()}
   const press=(id,action)=>$(id).onclick=()=>{action();draw()}
   press('#phoneLess',()=>size(-1))
