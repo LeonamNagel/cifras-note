@@ -67,6 +67,18 @@ const url=process.env.CIFRAS_URL || 'http://127.0.0.1:4184/'
     await p.keyboard.press('Escape')
     await p.waitForFunction(()=>!document.body.matches('.distance,.stage'))
     assert.equal(await voice(),'false')
+
+    // Trocar de música fecha o Ouvir: o vídeo da seguinte não toca sozinho.
+    await p.route(/youtube|ytimg|googlevideo/,route=>route.fulfill({status:200,contentType:'text/html',body:'<html></html>'}))
+    await p.keyboard.press('o')
+    await p.waitForSelector('#listen:not([hidden])')
+    await p.click('#songs')
+    await p.fill('#query','Semente')
+    await p.waitForTimeout(250)
+    await p.press('#query','Enter')
+    await p.waitForFunction(()=>!document.querySelector('#title').textContent.startsWith('Tempo Perdido'))
+    await p.waitForSelector('#listen[hidden]',{state:'attached'})
+    assert.equal(await p.getAttribute('#listenOpen','aria-pressed'),'false')
     assert.deepEqual(errors,[])
     console.log('Painéis conferidos.')
   }finally{await b.close()}

@@ -386,6 +386,7 @@ function slide(direction,outgoing){
     if(col.matches('.outgoing'))motion.onfinish=()=>col.remove()
   }
 }
+let shownId
 function select(anchor,keep=false){
   lastBack=-Infinity
   marker=null
@@ -415,6 +416,10 @@ function select(anchor,keep=false){
   layout()
   piano.load()
   strum.load()
+  // Trocar de música fecha o vídeo: nada toca sozinho na música seguinte.
+  // Trocar de versão ou de tom mantém o vídeo aberto, na mesma música.
+  if(shownId!==undefined && shownId!==songId(base))listen.close()
+  shownId=songId(base)
   listen.load(true)
   document.title=song.name+' · Cifras Note'
 }
