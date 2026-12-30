@@ -12,7 +12,11 @@
 
 /* Em que parte da música estamos */
 [data-phone] #rail{height:40px;padding:0 16px;gap:12px;border:0;background:var(--bg);cursor:pointer}
-[data-phone] #rail>:not(#map,#markers,#favorite,#stopBeat,#endLoop){display:none}
+[data-phone] #rail>:not(#railHome,#map,#markers,#favorite,#stopBeat,#endLoop){display:none}
+/* No canto de cima, o caminho de volta ao Início, como em qualquer app. */
+#railHome{display:none}
+[data-phone] #rail #railHome{display:flex;width:44px;height:40px;margin-left:-12px;padding:0;justify-content:center;color:var(--phone-soft)}
+[data-phone] #rail #railHome svg{width:22px;height:22px}
 [data-phone] #rail #map{max-width:46%;font-size:14px;color:var(--phone-soft)}
 [data-phone] #map i{display:none}
 [data-phone] #rail #markers{display:flex!important;gap:4px;pointer-events:none}
