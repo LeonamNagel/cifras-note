@@ -253,4 +253,17 @@ O site abre em `cifrasnote.leonamnagel.com.br` e no endereço `workers.dev`, com
 
 Os dados da conta ficam em `nuvem/conta.json`, fora do Git, com os campos `nome`, `endereco`, `equipe`, `aud`, `conta`, `kv`, `d1` e `conteudo`. Na publicação automática, o mesmo JSON vem da variável `CIFRAS_CONTA`. Na primeira vez, crie o banco com `nuvem/banco.sql`, publique com `--vazio`, ligue o Access no endereço e só então publique tudo.
 
+### QA
+
+A QA é uma cópia separada, em `cifras-note-qa.leonamnagel.workers.dev`, para testar um ramo antes da `main`. Ela tem Worker, login, gravações e ajustes próprios, e mostra o selo **QA** com o nome do ramo.
+
+```bash
+node ferramentas/publicar.mjs --qa
+node ferramentas/publicar.mjs --qa fix/qa-lote4
+```
+
+O primeiro comando publica a pasta atual, inclusive o que ainda não tem commit. O segundo publica outro ramo, sem trocar de pasta. As cifras, melodias e batidas vêm do armazenamento do site principal, só para leitura: música nova aparece na QA depois do publicar normal. Um ramo antigo, sem o `--qa` no `publicar.mjs`, ignora a opção e segue como publicação normal. Para ele, use sempre o segundo comando, a partir de uma pasta que já tenha o `--qa`.
+
+Os dados ficam em `nuvem/conta-qa.json`, fora do Git, com `nome`, `endereco`, `aud`, `kv`, `d1` e `banco`. O restante vem de `conta.json`. O comando para se algum desses campos for do site principal, confere o login antes e depois do envio e tira a QA do ar se ela ficar aberta.
+
 Os ajustes são separados por pessoa e sincronizam entre os aparelhos dela. Só o que mudou é enviado. Sem rede, a mudança espera no navegador. Cada gravação pode ter até 25 MB, com 20 por dia e 300 MB no total por pessoa.

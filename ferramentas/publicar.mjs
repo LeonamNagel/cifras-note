@@ -6,7 +6,10 @@
 //   node ferramentas/publicar.mjs --vazio     publica sem conteúdo, antes de ligar o login
 //   node ferramentas/publicar.mjs --gravacoes só baixa as gravações novas
 //   node ferramentas/publicar.mjs --montar    só monta nuvem/site, sem enviar
-import {cp,mkdir,mkdtemp,readFile,readdir,rm,writeFile,access} from 'node:fs/promises'
+//   node ferramentas/publicar.mjs --qa        publica a pasta atual só na QA
+//   node ferramentas/publicar.mjs --qa ramo   publica outro ramo só na QA
+//   node ferramentas/publicar.mjs --qa --vazio  QA sem conteúdo, antes de ligar o login
+import {cp,mkdir,mkdtemp,readFile,readdir,rm,writeFile,access,appendFile} from 'node:fs/promises'
 import {execFile,spawn} from 'node:child_process'
 import {promisify} from 'node:util'
 import {fileURLToPath} from 'node:url'
@@ -20,7 +23,7 @@ export const recording=/^roda-[\dT-]{10,25}(?:[a-z0-9-]{1,110})?\.json$/
 const exists=file=>access(file).then(()=>true,()=>false)
 
 // Só entra o que o app lê. Originais, gravações e ajustes nunca sobem.
-export async function build(from=root,to=site,content=from){
+export async function build(from=root,to=site,content=from,label=''){
   await rm(to,{recursive:true,force:true})
   await mkdir(to,{recursive:true})
   const visible=source=>!path.basename(source).startsWith('.')
@@ -41,8 +44,25 @@ export async function build(from=root,to=site,content=from){
     await cp(beats,path.join(to,'batidas/indice.json'))
     count.batidas=Object.keys(JSON.parse(await readFile(beats,'utf8'))).length
   }
+  if(label)await stamp(to,label)
   await speed(to)
   return count
+}
+// O selo da QA entra só na montagem. Vai no style.css, que já abre sem internet,
+// e não recebe toques.
+async function stamp(to,label){
+  const change=async(name,from,into)=>{
+    const file=path.join(to,name),text=await readFile(file,'utf8')
+    if(!text.includes(from))throw Error(name+' mudou: não achei onde pôr o selo da QA.')
+    await writeFile(file,text.replaceAll(from,()=>into))
+  }
+  await change('index.html','<title>Cifras Note</title>','<title>QA · Cifras Note</title>')
+  await change('manifest.webmanifest','"Cifras Note"','"QA Cifras Note"')
+  await change('app/app.js',"' · Cifras Note'","' · QA Cifras Note'")
+  const name='QA · '+label.replace(/[^\p{L}\p{N}._/-]/gu,'-')
+  await appendFile(path.join(to,'app/style.css'),`
+html::after,dialog:modal::after{content:"${name}";position:fixed;z-index:2147483647;left:50%;bottom:0;transform:translateX(-50%);max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 7px;border-radius:5px 5px 0 0;background:#b3261e;color:#fff;font:600 9px/1.3 system-ui,sans-serif;pointer-events:none}
+`)
 }
 // Só o próprio site roda, e só ele usa o microfone.
 const HEADERS=`/*
@@ -89,20 +109,20 @@ export function config(account,empty=false){
     ...(empty?{}:{assets:{directory:'./site',run_worker_first:['/dados/*','/gravacoes/*']}}),
     vars:{EQUIPE:account.equipe,AUD:account.aud || ''},
     kv_namespaces:[{binding:'GRAVACOES',id:account.kv}],
-    d1_databases:[{binding:'AJUSTES',database_name:'cifras-note',database_id:account.d1}]}
+    d1_databases:[{binding:'AJUSTES',database_name:account.banco || 'cifras-note',database_id:account.d1}]}
 }
 // O domínio próprio foi ligado ao Worker no painel e abre o mesmo site.
 const DOMAIN='https://cifrasnote.leonamnagel.com.br'
 // As cifras são de terceiros. Sem o login na frente de todos os endereços, nada sobe.
 export async function guarded(account,ask=fetch){
-  for(const address of [account.endereco,DOMAIN])for(const file of ['/','/app/app.js','/cifras/teste.txt','/melodias/indice.json','/batidas/indice.json','/dados/ajustes.json']){
+  for(const address of account.qa?[account.endereco]:[account.endereco,DOMAIN])for(const file of ['/','/app/app.js','/cifras/teste.txt','/melodias/indice.json','/batidas/indice.json','/dados/ajustes.json']){
     const response=await ask(address+file,{redirect:'manual',headers:{'User-Agent':'cifras-note-publicar/1.0'}})
     const to=response.headers.get('Location')
     if(response.status!==302 || !to || new URL(to,address).origin!==account.equipe)return false
   }
   return true
 }
-const run=args=>new Promise((resolve,reject)=>spawn('npx',[...TOOL,...args],{cwd:cloud,stdio:'inherit'})
+const run=(args,cwd=cloud)=>new Promise((resolve,reject)=>spawn('npx',[...TOOL,...args],{cwd,stdio:'inherit'})
   .on('error',reject).on('exit',code=>code?reject(Error('O wrangler parou com o código '+code+'.')):resolve()))
 const read=async args=>(await promisify(execFile)('npx',[...TOOL,...args],{cwd:cloud,maxBuffer:64*1024*1024})).stdout
 
@@ -182,7 +202,59 @@ async function fetchRecordings(account){
   console.log('Gravações novas: '+fresh+'.')
 }
 
+// A QA tem Worker, endereço, gravações, ajustes e login próprios. Um campo igual
+// ao do site principal pararia aqui, antes de qualquer envio.
+export function separate(qa,main,empty=false){
+  for(const name of ['nome','endereco','kv','d1','banco','aud']){
+    if(name==='aud' && empty && !qa.aud)continue
+    if(!qa[name])throw Error('Falta "'+name+'" em nuvem/conta-qa.json. Nada foi enviado.')
+    if(Object.values(main).includes(qa[name]) || name==='banco' && qa.banco==='cifras-note')throw Error('"'+name+'" da QA é do site principal. Nada foi enviado.')
+  }
+  if(!/^https:\/\/[a-z0-9.-]+$/.test(qa.endereco) || qa.endereco===DOMAIN)throw Error('Endereço da QA inválido. Nada foi enviado.')
+  // Conta, equipe e conteúdo são os mesmos. O conteúdo daqui só é lido.
+  return {...qa,conta:main.conta,equipe:main.equipe,conteudo:main.conteudo,qa:true}
+}
+async function publishQa(args){
+  const empty=args.includes('--vazio'),[branch,...rest]=args.filter(a=>a!=='--qa' && a!=='--vazio')
+  if(rest.length || branch?.startsWith('-'))throw Error('Use --qa, --qa ramo ou --qa --vazio. Nada foi enviado.')
+  const git=async(...a)=>(await promisify(execFile)('git',a,{cwd:root})).stdout.trim()
+  // Os dados da conta ficam só na pasta principal, fora do Git.
+  const home=path.join(path.dirname(await git('rev-parse','--path-format=absolute','--git-common-dir')),'nuvem')
+  const json=async name=>JSON.parse(await readFile(path.join(home,name),'utf8'))
+  const account=separate(await json('conta-qa.json'),await json('conta.json'),empty)
+  const work=await mkdtemp(path.join(tmpdir(),'cifras-qa-'))
+  let content
+  try{
+    let from=root,label=branch
+    if(branch){
+      const commit=await git('rev-parse','--verify','--quiet','--end-of-options',branch+'^{commit}').catch(()=>{throw Error('Não achei o ramo '+branch+'. Nada foi enviado.')})
+      from=path.join(work,'codigo')
+      await mkdir(from)
+      await git('archive','--format=tar','-o',path.join(work,'codigo.tar'),commit)
+      await promisify(execFile)('tar',['-xf',path.join(work,'codigo.tar'),'-C',from])
+    }else label=await git('branch','--show-current') || await git('rev-parse','--short','HEAD')
+    await cp(path.join(from,'nuvem/worker.js'),path.join(work,'worker.js'))
+    const setup=(empty,open=true)=>writeFile(path.join(work,'wrangler.json'),JSON.stringify({...config(account,empty),workers_dev:open},null,2)+'\n')
+    await setup(empty)
+    if(empty)return await run(['deploy'],work)
+    if(!await guarded(account))throw Error('O login não está na frente de '+account.endereco+'. Nada foi enviado.')
+    content=await loadContent(account)
+    const count=await build(from,path.join(work,'site'),content,label)
+    await run(['deploy'],work)
+    if(!await guarded(account).catch(()=>false)){
+      await setup(true,false)
+      await run(['deploy'],work)
+      throw Error('A QA ficou sem login e foi tirada do ar. Confira o Access de '+account.endereco+'.')
+    }
+    console.log('QA publicada em '+account.endereco+' com '+label+': '+count.cifras+' cifras e '+count.melodias+' melodias.')
+  }finally{
+    await rm(work,{recursive:true,force:true})
+    if(content)await rm(content,{recursive:true,force:true})
+  }
+}
+
 async function main(flags){
+  if(flags.includes('--qa'))return publishQa(flags)
   if(flags.includes('--montar'))return console.log('Montado em nuvem/site:',await build())
   const account=JSON.parse(process.env.CIFRAS_CONTA || await readFile(path.join(cloud,'conta.json'),'utf8'))
   const empty=flags.includes('--vazio'),github=flags.includes('--github')
