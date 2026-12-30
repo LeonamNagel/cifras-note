@@ -427,9 +427,13 @@ function select(anchor,keep=false){
   layout()
   piano.load()
   strum.load()
-  // Trocar de música fecha o vídeo: nada toca sozinho na música seguinte.
+  // Trocar de música fecha o vídeo e esquece a leitura adiante da anterior:
+  // nada toca sozinho na música seguinte, e o botão volta a ser Músicas.
   // Trocar de versão ou de tom mantém o vídeo aberto, na mesma música.
-  if(shownId!==undefined && shownId!==songId(base))listen.close()
+  if(shownId!==undefined && shownId!==songId(base)){
+    listen.close()
+    handheld.reset()
+  }
   shownId=songId(base)
   listen.load(true)
   document.title=song.name+' · Cifras Note'

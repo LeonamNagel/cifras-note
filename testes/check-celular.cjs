@@ -200,8 +200,10 @@ async function roda(b,width,height,userAgent){
   await p.shot('fim')
   await p.tap('.phoneNext');await p.settled()
   assert.match(await p.textContent('.phoneHead'),/Outra Canção/)
+  // Música nova começa do começo: o botão volta a ser Músicas, e um toque abre.
+  assert.equal((await p.state()).find,'Músicas')
   await p.tap('#phoneFind')
-  if(await p.locator('#library').isVisible()===false)await p.tap('#phoneFind')
+  await p.waitForSelector('#library[open]')
   // O repertório ocupa a tela, e o teclado só abre quando alguém toca na busca.
   const lib=await p.evaluate(()=>{const r=document.querySelector('#library').getBoundingClientRect()
     return {full:r.width===innerWidth && r.height===innerHeight,typing:document.activeElement.id==='query',

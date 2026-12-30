@@ -232,5 +232,7 @@ export function setupPhone({main,icon,toast,roll,wake,playing,now,home,go,next,i
   })
   hint()
   show()
-  return {line,listening,release,dress,next:following,reading:()=>free}
+  // Música nova começa do começo: nada de "Ao verso" nem "Voltar" da anterior.
+  function reset(){release();drop()}
+  return {line,listening,release,reset,dress,next:following,reading:()=>free}
 }
