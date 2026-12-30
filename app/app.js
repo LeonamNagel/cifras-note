@@ -52,9 +52,14 @@ function read(key, fallback){
 }
 const library='cifras:library'
 let timer
+// Dois avisos no mesmo instante aparecem juntos, e nenhum some antes de ser lido.
+let toastAt=-Infinity
 function toast(message){
   clearTimeout(timer)
   const el=$('#toast')
+  const along=!el.hidden && performance.now()-toastAt<600 && !el.textContent.includes(message)
+  if(along)message=el.textContent+' '+message
+  toastAt=performance.now()
   el.textContent=message
   el.hidden=false
   // Por cima da Biblioteca e das outras janelas abertas.
@@ -66,7 +71,7 @@ function toast(message){
   timer=setTimeout(()=>{
     el.hidden=true
     if(el.matches?.(':popover-open'))el.hidePopover()
-  },3200)
+  },along?5200:3200)
 }
 for(const dialog of document.querySelectorAll('dialog.sheet')){
   const close=document.createElement('button')
@@ -785,13 +790,20 @@ function farListen(){
 }
 const panelClosed=()=>{if(farWaiting && !piano.opened() && !strum.opened())farListen()}
 // Quem está longe não vê o botão mudar: o aviso diz por que a escuta parou.
+// Trocar de um painel para o outro mantém a pausa até o último fechar.
+let panelPaused=false
 function pauseFor(what){
-  const active=listening
-  if(active){
+  if(listening){
     voice.stop()
+    panelPaused=true
     toast('Escuta pausada enquanto '+what+' toca. Ela volta quando fechar.')
   }
-  return active
+  return panelPaused
+}
+function resumePanels(){
+  if(piano.opened() || strum.opened())return
+  if(panelPaused && !listening)$('#voice').click()
+  panelPaused=false
 }
 $('#stageVoice').onclick=()=>{
   $('#stageVoice').blur()
@@ -848,7 +860,7 @@ const piano=setupPiano({
     panelClosed()
   },
   pause:()=>pauseFor('o piano'),
-  resume:()=>{if(!listening)$('#voice').click()}
+  resume:resumePanels
 })
 // O vídeo e o piano não tocam juntos.
 const listen=setupListen({getClip:videoOf,getSong:()=>song,getId:()=>songId(base),read,write,tune:guitar.move,isPhone,
@@ -883,7 +895,7 @@ const strum=setupStrum({getSong:()=>song,toast,
     panelClosed()
   },
   pause:()=>pauseFor('a batida'),
-  resume:()=>{if(!listening)$('#voice').click()}
+  resume:resumePanels
 })
 const importer=$('#importer'), target=$('#target'), input=$('#text')
 // Importar pausa a escuta. Ao fechar, salvando ou não, ela volta.

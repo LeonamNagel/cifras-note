@@ -27,16 +27,20 @@ test('nome do arquivo traz data local, artista e música aceitos pelo servidor',
 test('sem dados da música, o nome guarda só a data',()=>{
   assert.match(fileName(summary([entries[0],{t:5,tipo:'fim'}])),/^roda-[\dT-]{19}\.json$/)
 })
-test('a ficha da música entra uma vez, e voltar a ela no resumo ainda acha a ficha',()=>{
-  const seen=new Map(),ficha={artista:'Banda do Cais',musica:'Canção',tom:'G'},versos=[['0-0','a']]
-  const first=once(seen,{chave:'x',pagina:0,versos},ficha)
+test('a ficha da música entra uma vez por arranjo, e voltar a ela no resumo ainda acha a ficha',()=>{
+  const seen=new Map(),ficha={artista:'Banda do Cais',musica:'Canção',tom:'G'},versos=[['0-0','a',[[0,0]]]]
+  const first=once(seen,{chave:'x',pagina:0,versos},ficha,1)
   assert.deepEqual(first.ficha,ficha)
-  const again=once(seen,{chave:'x',pagina:1,versos},ficha)
-  assert.deepEqual(again,{chave:'x',pagina:1,repetida:true})
+  const again=once(seen,{chave:'x',pagina:1,versos},ficha,2)
+  assert.deepEqual(again,{chave:'x',pagina:1,repetida:true,igual:1})
+  // O piano rearruma as páginas: entra de novo. Fechar volta ao primeiro arranjo.
+  const moved=[['0-0','a',[[1,0]]]]
+  assert.ok(once(seen,{chave:'x',pagina:1,versos:moved},ficha,3).versos)
+  assert.equal(once(seen,{chave:'x',pagina:0,versos},ficha,4).igual,1)
   // Tom novo muda a ficha: ela entra de novo.
-  assert.equal(once(seen,{chave:'x',pagina:1,versos},{...ficha,tom:'A'}).ficha.tom,'A')
+  assert.equal(once(seen,{chave:'x',pagina:1,versos},{...ficha,tom:'A'},5).ficha.tom,'A')
   const list=[{t:0,tipo:'inicio',data:'2026-12-20T14:26:07.320Z'},{t:1,tipo:'musica',...first},
-    {t:5,tipo:'musica',...once(seen,{chave:'y',versos},{musica:'Outra'})},{t:9,tipo:'musica',chave:'x',repetida:true},{t:12,tipo:'fim'}]
+    {t:6,tipo:'musica',...once(seen,{chave:'y',versos},{musica:'Outra'},6)},{t:9,tipo:'musica',...once(seen,{chave:'x',pagina:0,versos},ficha,9)},{t:12,tipo:'fim'}]
   const s=summary(list)
   assert.deepEqual(s.musicas.map(m=>[m.musica,m.versos]),[['Canção',1],['Outra',1],['Canção',1]])
 })

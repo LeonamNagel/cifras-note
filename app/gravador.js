@@ -32,13 +32,13 @@ export function summary(entries){
     if(last!==null && t-last>DEAF)gaps.push({de:seconds(last),ate:seconds(t),verso:verse})
     last=t
   }
-  // A ficha e os versos vêm só na primeira entrada de cada música.
+  // Nas repetidas, a ficha e os versos estão na entrada apontada por "igual".
   const known=new Map()
   for(const entry of entries){
-    if(entry.tipo==='musica' && entry.ficha)known.set(entry.chave,entry)
+    if(entry.tipo==='musica' && entry.ficha)known.set(entry.t,entry)
     if(entry.tipo==='musica' && entry.chave!==current?.chave){
       if(current)current.ate=entry.t
-      const {chave}=entry,{ficha={},versos=[]}=known.get(chave) || entry
+      const {chave}=entry,{ficha={},versos=[]}=known.get(entry.igual) || entry
       songs.push(current={chave,...ficha,versos:versos.length,de:entry.t,ate:end})
     }
     if(entry.tipo==='escuta' && last===null)last=entry.t
@@ -54,15 +54,18 @@ export function summary(entries){
     semTexto:gaps}
 }
 // Cada virada de página registra a música de novo. A ficha e os versos só
-// entram quando mudam; nas repetições fica "repetida", e quem analisa acha o
-// resto na última entrada completa da mesma chave.
-export function once(seen,dados,ficha){
+// entram quando são novos. Abrir o piano rearruma as páginas e fechar volta
+// ao arranjo anterior: o que já foi registrado vem como "repetida", com "igual"
+// apontando o tempo da entrada completa que vale.
+export function once(seen,dados,ficha,t){
   const full=JSON.stringify([ficha,dados.versos])
-  if(seen.get(dados.chave)===full){
+  const known=seen.get(dados.chave) || new Map()
+  seen.set(dados.chave,known)
+  if(known.has(full)){
     const {versos,...rest}=dados
-    return {...rest,repetida:true}
+    return {...rest,repetida:true,igual:known.get(full)}
   }
-  seen.set(dados.chave,full)
+  known.set(full,t)
   return {...dados,ficha}
 }
 const seconds=ms=>Math.round(ms/100)/10
@@ -102,8 +105,9 @@ export function createRecorder({rail,toast,begin,end=()=>{},about=()=>({}),quiet
   }
   function log(tipo,dados={}){
     if(!entries || entries.length>=200000)return
-    if(tipo==='musica')dados=once(seen,dados,about())
-    entries.push({t:Math.round(performance.now()-origin),tipo,...dados})
+    const t=Math.round(performance.now()-origin)
+    if(tipo==='musica')dados=once(seen,dados,about(),t)
+    entries.push({t,tipo,...dados})
   }
   async function start(){
     chunks=[]

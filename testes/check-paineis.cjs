@@ -63,6 +63,17 @@ const url=process.env.CIFRAS_URL || 'http://127.0.0.1:4184/'
       await p.keyboard.press('Escape')
       await p.waitForSelector('#strum[hidden]',{state:'attached'})
       await p.waitForFunction(()=>document.querySelector('#stageVoice').ariaPressed==='true')
+      // Trocar de um painel para o outro não religa a escuta no meio.
+      for(const [a,b,close] of [['p','b','#strum'],['b','p','#piano']]){
+        await p.keyboard.press(a)
+        await p.keyboard.press(b)
+        await p.waitForSelector(close+':not([hidden])')
+        await p.waitForTimeout(200)
+        assert.equal(await voice(),'false','escuta parada com '+close.slice(1)+' tocando')
+        await p.keyboard.press('Escape')
+        await p.waitForSelector(close+'[hidden]',{state:'attached'})
+        await p.waitForFunction(()=>document.querySelector('#stageVoice').ariaPressed==='true')
+      }
     }
 
     // Sem painel aberto, o Esc sai do Palco e da Distância, e a voz desliga.
@@ -81,6 +92,20 @@ const url=process.env.CIFRAS_URL || 'http://127.0.0.1:4184/'
     await p.waitForFunction(()=>!document.querySelector('#title').textContent.startsWith('Tempo Perdido'))
     await p.waitForSelector('#listen[hidden]',{state:'attached'})
     assert.equal(await p.getAttribute('#listenOpen','aria-pressed'),'false')
+
+    // Semente abre o piano em melodia corrida: os dois avisos aparecem juntos.
+    if(list.includes('armandinho--semente')){
+      await p.click('#voice')
+      await p.waitForFunction(()=>document.querySelector('#stageVoice').ariaPressed==='true')
+      await p.keyboard.press('p')
+      await p.waitForSelector('#piano:not([hidden])')
+      const both=await toast()
+      if(/Melodia corrida/.test(both))assert.match(both,/Escuta pausada enquanto o piano toca/)
+      await p.keyboard.press('Escape')
+      await p.waitForFunction(()=>document.querySelector('#stageVoice').ariaPressed==='true')
+      await p.click('#voice')
+      await p.waitForFunction(()=>document.querySelector('#stageVoice').ariaPressed==='false')
+    }
 
     // Achada pelo nome, a música não mostra aspas vazias de verso.
     await p.click('#songs')
