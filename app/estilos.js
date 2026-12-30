@@ -81,7 +81,7 @@ const byMood={
     raul-seixas: maluco-beleza cowboy-fora-da-lei metamorfose-ambulante medo-da-chuva gita tente-outra-vez sociedade-alternativa
     rita-lee: mania-de-voce ovelha-negra lanca-perfume erva-venenosa doce-vampiro
     adoniran-barbosa: trem-das-onze
-    the-beatles: let-it-be hey-jude twist-and-shout- yellow-submarine
+    the-beatles: let-it-be hey-jude twist-and-shout- yellow-submarine all-you-need-is-love strawberry-fields-forever
     oasis: wonderwall dont-look-back-in-anger
     bob-marley: no-woman-no-cry three-little-birds is-this-love
     creedence-clearwater-revival: have-you-ever-seen-the-rain
@@ -135,7 +135,7 @@ const byMood={
     raul-seixas: maluco-beleza medo-da-chuva coisas-do-coracao
     rita-lee: coisas-da-vida ovelha-negra menino-bonito minha-vida-in-my-life
     mutantes: baby balada-do-louco
-    the-beatles: let-it-be yesterday here-comes-the-sun-483 in-my-life across-the-universe blackbird michelle norwegian-wood and-i-love-her something
+    the-beatles: let-it-be yesterday here-comes-the-sun-483 in-my-life across-the-universe blackbird michelle norwegian-wood and-i-love-her something strawberry-fields-forever i-will here-there-and-everywhere if-fell julia two-of-us ill-follow-the-sun till-there-was-you ive-just-seen-face now-and-then
     guns-n-roses: patience
     nirvana: about-girl polly
     red-hot-chili-peppers: road-trippin my-friends
@@ -306,7 +306,7 @@ const byMood={
     raul-seixas: tu-es-mdc-da-minha-vida coisas-do-coracao
     rita-lee: mania-de-voce desculpe-aue caso-serio baila-comigo doce-vampiro menino-bonito
     mutantes: a-minha-menina
-    the-beatles: all-my-loving something girl michelle and-i-love-her i-want-to-hold-your-hand love-me-do
+    the-beatles: all-my-loving something girl michelle and-i-love-her i-want-to-hold-your-hand love-me-do here-there-and-everywhere if-fell i-will till-there-was-you do-you-want-to-know-secret this-boy oh-darling
     guns-n-roses: patience sweet-child-omine dont-cry november-rain since-i-dont-have-you
     oasis: wonderwall songbird stand-by-me
     foo-fighters: walking-after-you big-me

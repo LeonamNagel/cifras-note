@@ -26,8 +26,10 @@ test('a versão em outro tom e a escolha da pessoa contam',()=>{
   assert.equal(videoFor('oasis/wonderwall','main').desvio,0)
   assert.equal(videoFor('oasis/wonderwall','simplificada').desvio,-2)
   assert.deepEqual(videoFor('oasis/wonderwall','main',{id:'FVdjZYfDuLE',desvio:1}),{id:'FVdjZYfDuLE',desvio:1})
-  // A cifra está em Lá bemol e o clipe em Sol: tocada em Sol, o vídeo não muda.
-  assert.equal(semitones(-1,videoFor('armandinho/rosa-norte','main').desvio),0)
+  // A simplificada está dois semitons abaixo do clipe: subindo dois, o vídeo não muda.
+  assert.equal(semitones(2,videoFor('oasis/wonderwall','simplificada').desvio),0)
+  // Trocado pela gravação de estúdio, sem tom medido: avisa para conferir.
+  assert.deepEqual(videoFor('armandinho/rosa-norte','main'),{id:'aARohiId07c',desvio:0,conferir:true})
   assert.equal(videoFor('nao/existe','main'),null)
   assert(!validVideo({id:'curto'}) && !validVideo({id:'FVdjZYfDuLE',desvio:40}) && !validVideo(null))
 })

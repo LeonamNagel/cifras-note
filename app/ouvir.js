@@ -8,7 +8,7 @@ const step=n=>(n>0?'+':'−')+Math.abs(n)+(Math.abs(n)===1?' semitom':' semitons
 export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhone}){
   const panel=$('#listen'),button=$('#listenOpen'),stage=$('#listenVideo'),more=$('#listenMore'),extra=$('#listenExtra')
   let frame=null,playing=null,found=false,trouble='',timer
-  let from=0,at=0,state=0,lost=0
+  let from=0,at=0,state=0,falls=[]
   // Cantando por cima do karaokê, e não ouvindo a gravação.
   let sing=false
   const opened=()=>!panel.hidden
@@ -74,7 +74,8 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
     frame=playing=null
     found=false
     trouble=''
-    from=at=state=lost=0
+    from=at=state=0
+    falls=[]
   }
   function mount(start,second=0){
     const player=frame=document.createElement('iframe')
@@ -95,19 +96,21 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
     stage.replaceChildren(player)
   }
   // O player às vezes perde a transmissão no meio e fica preto, sem erro.
-  // Abra o vídeo de novo do ponto em que parou, sem insistir se não andar.
+  // Abra o vídeo de novo do ponto em que parou, no máximo duas vezes em dois
+  // minutos: reabrir a cada queda deixa o vídeo piscando sem parar.
   function watch({playerState,currentTime}){
     // Tocando ou carregando (1 e 3), depois de já ter andado.
     if(playerState===-1 && (state===1 || state===3) && at>1 && at>from){
-      lost=at-from>10?1:lost+1
-      if(lost<3)return mount(true,Math.floor(at))
-      trouble='O YouTube parou este vídeo. Aperte tocar nele, ou use Trocar vídeo.'
+      const now=Date.now()
+      falls=[...falls.filter(t=>now-t<120000),now]
+      if(falls.length<3)return mount(true,Math.floor(at))
+      trouble='O YouTube fica derrubando este vídeo aqui. Abra ele no YouTube, ou use Trocar vídeo.'
+      extra.hidden=false
       draw()
     }
     // Pausar ou buscar outro ponto não é queda.
     if(Number.isInteger(playerState))state=playerState
-    if(playerState===1 && lost>2){
-      lost=0
+    if(playerState===1 && falls.length>2 && trouble){
       trouble=''
       draw()
     }
