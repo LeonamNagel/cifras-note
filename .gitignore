@@ -28,5 +28,6 @@ roda-*.json
 # Site montado para publicar e dados da conta na nuvem
 /nuvem/site/
 /nuvem/conta.json
+/nuvem/conta-qa.json
 /nuvem/wrangler.json
 /nuvem/.wrangler/

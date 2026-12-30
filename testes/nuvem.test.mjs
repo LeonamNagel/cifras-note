@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import worker from '../nuvem/worker.js'
 import {createSync} from '../app/nuvem.js'
-import {build,guarded,config,recording,gather,spread,shrunk} from '../ferramentas/publicar.mjs'
+import {build,guarded,config,recording,gather,spread,shrunk,separate} from '../ferramentas/publicar.mjs'
 
 const team='https://equipe.cloudflareaccess.com', site='https://cifras.exemplo.workers.dev', AUD='abc'
 const rsa={name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'}
@@ -238,4 +238,46 @@ test('só publica com o login na frente de tudo',async()=>{
 test('o modo offline guarda todos os módulos do app',async()=>{
   const worker=await readFile(new URL('../sw.js',import.meta.url),'utf8')
   for(const file of await readdir(new URL('../app/',import.meta.url)))if(file.endsWith('.js'))assert.ok(worker.includes("'app/"+file+"'"),file)
+})
+
+const principal={nome:'cifras-note',endereco:site,equipe:team,aud:'abc',conta:'c1',kv:'k1',d1:'d1',conteudo:'t1'}
+const teste={nome:'cifras-note-qa',endereco:'https://cifras-qa.exemplo.workers.dev',aud:'qa',kv:'k2',d1:'d2',banco:'cifras-note-qa'}
+test('a configuração do site principal não muda com a QA',()=>{
+  assert.deepEqual(config(principal),{name:'cifras-note',main:'worker.js',compatibility_date:'2026-12-01',account_id:'c1',workers_dev:true,preview_urls:false,
+    assets:{directory:'./site',run_worker_first:['/dados/*','/gravacoes/*']},vars:{EQUIPE:team,AUD:'abc'},
+    kv_namespaces:[{binding:'GRAVACOES',id:'k1'}],d1_databases:[{binding:'AJUSTES',database_name:'cifras-note',database_id:'d1'}]})
+})
+test('a QA nunca usa um recurso do site principal',async()=>{
+  const qa=separate(teste,principal),made=JSON.stringify(config(qa))
+  for(const id of ['"k1"','"d1"','"t1"','"cifras-note"','"abc"'])assert.ok(!made.includes(id),id)
+  assert.equal(config(qa).d1_databases[0].database_name,'cifras-note-qa')
+  for(const name of ['nome','endereco','kv','d1','aud'])assert.throws(()=>separate({...teste,[name]:principal[name]},principal),/site principal/)
+  assert.throws(()=>separate({...teste,kv:'t1'},principal),/site principal/)
+  assert.throws(()=>separate({...teste,banco:'cifras-note'},principal),/site principal/)
+  assert.throws(()=>separate({...teste,endereco:'https://cifrasnote.leonamnagel.com.br'},principal),/inválido/)
+  for(const name of Object.keys(teste))assert.throws(()=>separate({...teste,[name]:''},principal),/Falta/)
+  assert.equal(separate({...teste,aud:''},principal,true).aud,'')
+  const asked=new Set(),gate=async url=>{asked.add(new URL(url).origin);return new Response(null,{status:302,headers:{Location:team}})}
+  assert.equal(await guarded(qa,gate),true)
+  assert.deepEqual([...asked],[teste.endereco])
+  assert.equal(await guarded(qa,async()=>new Response('oi')),false)
+})
+test('o selo entra só na QA',async()=>{
+  const root=path.dirname(path.dirname(new URL(import.meta.url).pathname)).replaceAll('%20',' ')
+  const temp=await mkdtemp(path.join(tmpdir(),'cifras-'))
+  try{
+    for(const [name,file] of [['cifras','a.txt'],['melodias','b.json']]){await mkdir(path.join(temp,name));await writeFile(path.join(temp,name,file),'x')}
+    const make=async label=>{
+      const to=path.join(temp,'saida')
+      await build(root,to,temp,label)
+      return Promise.all(['app/style.css','index.html','manifest.webmanifest','app/app.js'].map(f=>readFile(path.join(to,f),'utf8')))
+    }
+    const plain=await make(),marked=await make('fix/a"}b')
+    assert.equal(plain[0],await readFile(path.join(root,'app/style.css'),'utf8'))
+    for(const text of plain)assert.ok(!/QA · |QA Cifras/.test(text))
+    assert.ok(marked[0].includes('content:"QA · fix/a--b"'))
+    assert.ok(marked[1].includes('<title>QA · Cifras Note</title>'))
+    assert.equal(JSON.parse(marked[2]).short_name,'QA Cifras Note')
+    assert.ok(marked[3].includes('QA Cifras Note'))
+  }finally{await rm(temp,{recursive:true})}
 })
