@@ -2,6 +2,8 @@
 /* Apagado, mas legível para quem canta atrasado. */
 .sung{opacity:.7}
 .singing{opacity:1}
+/* No tema claro, o dourado apagado fica fraco demais. O mais escuro segura 4,5:1. */
+[data-theme=light] .sung .chords{color:var(--gold-strong)}
 main.listening .sung{transition:opacity .25s}
 /* A entrada da página nova pisca duas vezes. */
 .arrive{animation:arrive .55s ease-out 2}

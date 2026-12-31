@@ -48,6 +48,7 @@
 #phoneMic[aria-pressed=true]::after{content:'';width:10px;height:10px;border-radius:50%;background:var(--danger);animation:ouvindo 1.6s ease-in-out infinite}
 .waiting #phoneBar #phoneMic{background:none;color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
 .waiting #phoneMic::after{background:var(--gold)!important}
+@media(prefers-reduced-motion:reduce){#phoneMic[aria-pressed=true]::after{animation:none}}
 .recording #phoneTune{position:relative}
 .recording #phoneTune::after{content:'';position:absolute;top:7px;left:calc(50% + 14px);width:9px;height:9px;border-radius:50%;background:var(--danger)}
 [data-phone] .keys #phoneBar{display:none}

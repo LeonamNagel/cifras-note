@@ -61,12 +61,12 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
     more.ariaExpanded=String(!extra.hidden)
     $('#listenAdjust').hidden=!video
     $('#listenOffset').textContent=video?.desvio?step(video.desvio):'Mesmo tom'
-    $('#listenStatus').textContent=!video?'':trouble?trouble:
+    $('#listenStatus').textContent=!video?'':!navigator.onLine?'Sem internet, o vídeo não abre. A cifra e a escuta continuam funcionando.':trouble?trouble:
       found?n?'Vídeo '+step(n)+', junto com a cifra.':same:!n?same:
       found===null?isPhone()?'No celular o vídeo toca no tom original. A cifra pede '+step(n)+'.':
         'Vídeo no tom original. Para ele ir a '+step(n)+', ligue a extensão do Cifras Note no Chrome.':'Ajustando o tom…'
     // Por número, o YouTube barra os vídeos das gravadoras. Por nome, eles tocam.
-    if(video && location.hostname==='127.0.0.1')$('#listenStatus').append(' Se o vídeo não abrir, use localhost no lugar de 127.0.0.1 no endereço.')
+    if(video && navigator.onLine && location.hostname==='127.0.0.1')$('#listenStatus').append(' Se o vídeo não abrir, use localhost no lugar de 127.0.0.1 no endereço.')
   }
   function clear(){
     clearTimeout(timer)
@@ -78,6 +78,8 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
     falls=[]
   }
   function mount(start,second=0){
+    // Sem internet, o player só mostraria um quadro preto.
+    if(!navigator.onLine){frame=null;stage.replaceChildren();return}
     const player=frame=document.createElement('iframe')
     from=at=second
     state=0
@@ -190,5 +192,8 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
     field.value=''
     choose({id,desvio:0})
   }
+  // A internet voltou: abra o vídeo que ficou esperando.
+  addEventListener('online',()=>{if(opened() && !frame){clear();load()}})
+  addEventListener('offline',()=>{if(opened())draw()})
   return {opened,close:()=>toggle(false),load}
 }

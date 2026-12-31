@@ -13,6 +13,7 @@
 .distance main :is(.note,.exception){font-size:.6em}
 /* O que passou fica de lado, sem competir com o verso atual. */
 .distance .sung{opacity:.45}
+[data-theme=light] .distance .sung{opacity:.6}
 #rail #distance[aria-pressed=true]{color:var(--gold)}
 @media(max-width:899px){#rail #distance:not([aria-pressed=true]){display:none}}
 /* Fora do modo compacto o microfone já está no topo, e aqui ele não aparece. */
