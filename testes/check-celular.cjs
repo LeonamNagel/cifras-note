@@ -200,8 +200,11 @@ async function roda(b,width,height,userAgent){
   await p.shot('fim')
   await p.tap('.phoneNext');await p.settled()
   assert.match(await p.textContent('.phoneHead'),/Outra Canção/)
+  // Música nova começa do começo: o botão volta a ser Músicas, e um toque abre.
+  assert.equal((await p.state()).find,'Músicas')
   await p.tap('#phoneFind')
-  if(await p.locator('#library').isVisible()===false)await p.tap('#phoneFind')
+  await p.waitForSelector('#library[open]')
+  await p.waitForFunction(()=>!document.querySelector('#library').getAnimations({subtree:true}).length)
   // O repertório ocupa a tela, e o teclado só abre quando alguém toca na busca.
   const lib=await p.evaluate(()=>{const r=document.querySelector('#library').getBoundingClientRect()
     return {full:r.width===innerWidth && r.height===innerHeight,typing:document.activeElement.id==='query',
@@ -224,27 +227,6 @@ async function roda(b,width,height,userAgent){
 }
 
 // A espera depende do relógio: um caso só.
-// O botão no canto de cima volta ao Início, e de lá dá para continuar a música.
-async function inicio(b){
-  const p=await open(b,390,844,iphone)
-  await p.tap('#phoneFind')
-  await p.waitForSelector('#library[open]')
-  await p.fill('#query','Outra Canção');await p.waitForTimeout(200)
-  await p.locator('#library .track>button').first().tap()
-  await p.waitForFunction(()=>document.querySelector('.phoneHead')?.textContent.includes('Outra Canção'))
-  const song=await p.textContent('.phoneHead')
-  const corner=await p.locator('#railHome').boundingBox()
-  assert.ok(corner && corner.x<30 && corner.y<60 && corner.width>=44,'Início no canto de cima, à esquerda')
-  await p.tap('#railHome')
-  await p.waitForSelector('#home[open]')
-  await p.locator('#home .resume').tap()
-  await p.waitForSelector('#home:not([open])',{state:'attached'})
-  assert.equal(await p.textContent('.phoneHead'),song)
-  assert.deepEqual(p.errors,[])
-  await p.context().close()
-  console.log('Início ok')
-}
-
 async function espera(b){
   const p=await open(b,390,844,android)
   await p.tap('#phoneMic')
@@ -264,9 +246,44 @@ async function espera(b){
   console.log('espera e gravação ok')
 }
 
+// Abrir uma música no celular já liga a escuta, a não ser que a pessoa a
+// tenha desligado no botão.
+async function automatica(b){
+  const p=await open(b,390,844,android)
+  const pick=async name=>{
+    await p.tap('#phoneFind')
+    await p.waitForSelector('#library[open]')
+    await p.fill('#query',name);await p.waitForTimeout(200)
+    await p.locator('#library .track>button').first().tap()
+    await p.waitForFunction(n=>document.querySelector('.phoneHead')?.textContent.includes(n),name)
+    await p.waitForTimeout(100)
+  }
+  assert.equal((await p.state()).mic,'Ligar voz','sem microfone liberado, abrir o app não liga')
+  await pick('Outra Canção')
+  assert.equal((await p.state()).mic,'Ouvindo')
+  await p.tap('#phoneMic')
+  assert.equal((await p.state()).mic,'Ligar voz')
+  await pick('Varanda Acesa')
+  assert.equal((await p.state()).mic,'Ligar voz','desligada no botão, continua desligada')
+  await p.tap('#phoneMic')
+  await pick('Outra Canção')
+  assert.equal((await p.state()).mic,'Ouvindo')
+  // O botão no canto de cima volta ao Início, e de lá dá para continuar a música.
+  const corner=await p.locator('#railHome').boundingBox()
+  assert.ok(corner && corner.x<30 && corner.y<60 && corner.width>=44,'Início no canto de cima, à esquerda')
+  await p.tap('#railHome')
+  await p.waitForSelector('#home[open]')
+  await p.locator('#home .resume').tap()
+  await p.waitForSelector('#home:not([open])',{state:'attached'})
+  assert.ok((await p.textContent('.phoneHead')).includes('Outra Canção'))
+  assert.deepEqual(p.errors,[])
+  await p.context().close()
+  console.log('escuta automática ok')
+}
+
 ;(async()=>{
   const b=await chromium.launch({channel:'chrome'})
-  const jobs=[roda(b,390,844,iphone),roda(b,412,915,android),roda(b,844,390,iphone),roda(b,740,360,android),roda(b,320,568,iphone),espera(b),inicio(b)]
+  const jobs=[roda(b,390,844,iphone),roda(b,412,915,android),roda(b,844,390,iphone),roda(b,740,360,android),roda(b,320,568,iphone),espera(b),automatica(b)]
   const failed=(await Promise.allSettled(jobs)).filter(r=>r.status==='rejected')
   for(const {reason} of failed)console.error(reason)
   await b.close()

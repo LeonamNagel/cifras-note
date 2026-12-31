@@ -1,4 +1,4 @@
-import {artist,clean,id,rank,profile,overlap,sequence,fits,interleave,alike} from './luau.js'
+import {artist,clean,id,rank,lyricLine,profile,overlap,sequence,fits,interleave,alike} from './luau.js'
 import {styles,stylesOf,moods,moodsOf} from './estilos.js'
 import {wasPlayed} from './tocadas.js'
 import {isChord} from './parser.js'
@@ -187,7 +187,9 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     const data=get(s)
     name.append(node('small',[artist(s),s.version,data.count && data.count+' ac.',data.capo && 'capo '+data.capo].filter(Boolean).join(' · ')))
     open.append(name,node('span',data.key?'Tom '+data.key:'','trackKey'))
-    if(suffix){
+    // Um texto é o verso achado pela busca. Uma lista são os acordes em comum.
+    if(suffix && typeof suffix==='string')name.append(node('small','“'+suffix+'”','lyricHit'))
+    else if(suffix?.length){
       const passage=node('small','','passage')
       for(const chord of suffix)passage.append(node('span',chord))
       name.append(passage)
@@ -222,9 +224,15 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     },'star')
     const add=button('',()=>{
       if(adding)return pick()
-      if(queue.includes(id(s)))updateQueue(queue.filter(key=>key!==id(s)))
-      else if(next)updateQueue([id(s),...queue])
-      else enqueue([id(s)])
+      // Um aviso curto em cada toque: outro toque no ✓ desfaz.
+      if(queue.includes(id(s))){
+        updateQueue(queue.filter(key=>key!==id(s)))
+        toast(s.name+' saiu da fila.')
+      }else{
+        if(next)updateQueue([id(s),...queue])
+        else enqueue([id(s)])
+        toast(s.name+' entrou na fila'+(queue.length>1?', na '+(queue.indexOf(id(s))+1)+'ª posição.':'.'))
+      }
       update()
     },'addQueue')
     function update(){
@@ -621,7 +629,8 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
         for(const s of top)result(s)
       }
       if(ranked.length>top.length && (top.length || !sortable || ranked.length===1))list.append(node('h4',top.length?'Outras músicas':(q?'Resultados · ':'Músicas · ')+ranked.length))
-      for(const {s} of ranked)if(!top.includes(s))result(s)
+      // Achada pela letra, a música mostra o verso que tem o que foi buscado.
+      for(const {s,score} of ranked)if(!top.includes(s))result(s,q && [6,4,2].includes(score)?lyricLine(s,q):'')
     }
     buttons=[...list.querySelectorAll('.trackName')]
     if(filter!=='queue'){
@@ -650,7 +659,13 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
   input.oninput=()=>{byArtist='';render()}
   input.onkeydown=e=>{
     if(e.isComposing)return
-    if(e.key==='Escape'){e.preventDefault();dialog.close()}
+    // Com algo digitado, o primeiro Esc só limpa a busca.
+    if(e.key==='Escape'){
+      e.preventDefault()
+      if(input.value){input.value='';byArtist='';render()}
+      else dialog.close()
+      return
+    }
     if(!buttons.length)return
     if(e.key==='Enter'){
       e.preventDefault()
@@ -706,7 +721,11 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     queue:()=>queue,recent:()=>recent,sets:()=>sets,stylesOf:styled,moodsOf:mooded,
     known:key=>familiar(key,status(key)),fresh(){played=null},
     openIdea:(name,label=name)=>open('queue',()=>{part='ideas';idea={name,label,song:id(current())}}),
-    openSet:(set=null)=>open('queue',()=>{part='sets';opened=set}),
+    // Sem repertório escolhido, quem abriu quer montar um: o nome já espera.
+    openSet(set=null){
+      open('queue',()=>{part='sets';opened=set})
+      if(!set && setName.isConnected)setName.focus()
+    },
     refresh(done=false){
     complete||=done
     if(!dialog.open)return

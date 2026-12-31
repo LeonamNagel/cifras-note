@@ -52,12 +52,26 @@ function read(key, fallback){
 }
 const library='cifras:library'
 let timer
+// Dois avisos no mesmo instante aparecem juntos, e nenhum some antes de ser lido.
+let toastAt=-Infinity
 function toast(message){
   clearTimeout(timer)
   const el=$('#toast')
+  const along=!el.hidden && performance.now()-toastAt<600 && !el.textContent.includes(message)
+  if(along)message=el.textContent+' '+message
+  toastAt=performance.now()
   el.textContent=message
   el.hidden=false
-  timer=setTimeout(()=>el.hidden=true,3200)
+  // Por cima da Biblioteca e das outras janelas abertas.
+  if(el.showPopover){
+    el.popover='manual'
+    if(el.matches(':popover-open'))el.hidePopover()
+    el.showPopover()
+  }
+  timer=setTimeout(()=>{
+    el.hidden=true
+    if(el.matches?.(':popover-open'))el.hidePopover()
+  },along?5200:3200)
 }
 for(const dialog of document.querySelectorAll('dialog.sheet')){
   const close=document.createElement('button')
@@ -84,7 +98,12 @@ function currentSession(){
 // volta ao verso em que a pessoa está.
 const link=asked(location.search)
 const session=link?{id:link}:currentSession()
-if(new URLSearchParams(location.search).has('musica'))history.replaceState(null,'',location.pathname+location.hash)
+const wanted=new URLSearchParams(location.search).get('musica')
+if(wanted!==null){
+  history.replaceState(null,'',location.pathname+location.hash)
+  // Link vazio não pede música nenhuma. Na primeira visita, não há onde voltar.
+  if(!link && wanted.trim())toast('Não achei essa música.'+(session.id?' O app abriu onde você estava.':''))
+}
 const {saved,first,initial,loaded}=await startCatalog(session)
 const songs=[loaded,...saved]
 let base=initial || loaded
@@ -262,7 +281,11 @@ function roll(step){
 const fontKey=()=> 'cifras:font:'+(song.id || song.slug)
 let motions=[]
 let sliding=false, listening=false, lastBack=-Infinity
-const recorder=createRecorder({rail:$('#rail'),toast,begin:()=>voice.begin(),quiet:isPhone,
+// O que a gravação ligou sozinha, ela desliga ao parar. Na Distância, a escuta fica.
+let recVoice=false
+const recorder=createRecorder({rail:$('#rail'),toast,quiet:isPhone,
+  begin(){recVoice=!listening;voice.begin()},
+  end(){if(recVoice && listening && !distance)voice.stop();recVoice=false},
   about:()=>({artista:song.artist || '',musica:song.name,versao:song.variant,tom:song.key || '',forma:song.shape || '',capo:song.capo || 0,
     slug:song.slug || '',modo:isPhone()?'celular':distance?'distância':'colunas'})})
 // O que a pessoa escolheu para esta música vale mais que a dedução pela letra.
@@ -374,6 +397,13 @@ function slide(direction,outgoing){
     if(col.matches('.outgoing'))motion.onfinish=()=>col.remove()
   }
 }
+let shownId
+// No celular, a música abre já ouvindo: as mãos estão no violão.
+function phoneListen(){
+  if(!isPhone() || listening || !handheld.wanted() || document.querySelector('dialog[open]') || piano.opened() || strum.opened())return
+  if(!(window.SpeechRecognition || window.webkitSpeechRecognition) || !song.sections.some(s=>s.lines.length))return
+  $('#voice').click()
+}
 function select(anchor,keep=false){
   lastBack=-Infinity
   marker=null
@@ -403,6 +433,15 @@ function select(anchor,keep=false){
   layout()
   piano.load()
   strum.load()
+  // Trocar de música fecha o vídeo e esquece a leitura adiante da anterior:
+  // nada toca sozinho na música seguinte, e o botão volta a ser Músicas.
+  // Trocar de versão ou de tom mantém o vídeo aberto, na mesma música.
+  if(shownId!==undefined && shownId!==songId(base)){
+    listen.close()
+    handheld.reset()
+    setTimeout(phoneListen)
+  }
+  shownId=songId(base)
   listen.load(true)
   document.title=song.name+' · Cifras Note'
 }
@@ -647,7 +686,12 @@ main.onclick=e=>{
 onkeydown=e=>{
   if($('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey) return
   if(e.defaultPrevented || e.target.closest('input,textarea,select,[contenteditable]'))return
-  if(e.key==='Escape' && document.body.classList.contains('stage')){full.click();return}
+  // Esc fecha primeiro o painel aberto, e só depois sai do Palco.
+  if(e.key==='Escape'){
+    const panel=piano.opened()?'#pianoClose':strum.opened()?'#strumClose':listen.opened()?'#listenClose':null
+    if(panel){e.preventDefault();$(panel).click();return}
+    if(document.body.classList.contains('stage')){full.click();return}
+  }
   const hot={s:'#map',e:'#practice',f:'#full',n:'#upcoming',d:'#distance',p:'#pianoOpen',o:'#listenOpen',b:'#strumOpen',h:'#goHome',v:'#favorite'}[e.key.toLowerCase()]
   if(hot && !e.repeat){e.preventDefault();$(hot).click();return}
   // O botão desabilitado no limite também segura o atalho.
@@ -712,22 +756,65 @@ full.onclick=async()=>{
   stage(true)
   try{await document.documentElement.requestFullscreen()}catch{}
 }
+// O que a Distância ligou sozinha, ela desliga ao sair. O que já estava ligado fica.
+let farStage=false, farVoice=false, farWaiting=false
 function far(active){
   active=active || isPhone()
+  if(!active && distance){
+    // A gravação da roda precisa da escuta: com ela ligada, a voz continua.
+    // Ela desliga quando a gravação parar.
+    if(farVoice && listening){if(recorder.active())recVoice=true;else voice.stop()}
+    farStage=farVoice=farWaiting=false
+  }
   marker=null
   distance=active
   document.body.classList.toggle('distance',active)
   $('#distance').ariaPressed=String(active)
 }
-// O modo Distância usa a tela cheia do Palco. Sair do Palco sai dos dois.
-$('#distance').onclick=()=>{
+// O modo Distância usa a tela cheia do Palco. Sair do Palco sai dos dois, e
+// sair da Distância também sai do Palco quando foi ela que o abriu.
+$('#distance').onclick=async()=>{
   $('#distance').blur()
-  far(!distance)
-  if(distance && !document.body.classList.contains('stage'))full.click()
+  if(distance && !isPhone()){
+    const owned=farStage
+    far(false)
+    if(owned && document.body.classList.contains('stage')){
+      if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{})
+      if(document.body.classList.contains('stage'))stage(false)
+    }else layout()
+    return
+  }
+  far(true)
+  if(!document.body.classList.contains('stage')){farStage=true;full.click()}
   else layout()
-  // De longe, as mãos estão no violão. A escuta já começa ligada.
-  // Com o piano aberto, o alto-falante confundiria a escuta: ela espera ele fechar.
-  if(distance && !listening && !piano.opened() && !strum.opened() && (window.SpeechRecognition || window.webkitSpeechRecognition))$('#voice').click()
+  farListen()
+}
+// De longe, as mãos estão no violão. A escuta já começa ligada.
+// Com o piano ou a batida aberta, o alto-falante confundiria a escuta: ela
+// espera o painel fechar e liga nessa hora.
+function farListen(){
+  if(!distance || listening || !(window.SpeechRecognition || window.webkitSpeechRecognition))return
+  farWaiting=piano.opened() || strum.opened()
+  if(farWaiting)return
+  $('#voice').click()
+  farVoice=listening
+}
+const panelClosed=()=>{if(farWaiting && !piano.opened() && !strum.opened())farListen()}
+// Quem está longe não vê o botão mudar: o aviso diz por que a escuta parou.
+// Trocar de um painel para o outro mantém a pausa até o último fechar.
+let panelPaused=false
+function pauseFor(what){
+  if(listening){
+    voice.stop()
+    panelPaused=true
+    toast('Escuta pausada enquanto '+what+' toca. Ela volta quando fechar.')
+  }
+  return panelPaused
+}
+function resumePanels(){
+  if(piano.opened() || strum.opened())return
+  if(panelPaused && !listening)$('#voice').click()
+  panelPaused=false
 }
 $('#stageVoice').onclick=()=>{
   $('#stageVoice').blur()
@@ -781,13 +868,10 @@ const piano=setupPiano({
     if(pianoShown){listen.close();strum.close()}
     sliding=voiceSliding || pianoShown
     layout()
+    panelClosed()
   },
-  pause(){
-    const active=listening
-    if(active)voice.stop()
-    return active
-  },
-  resume:()=>{if(!listening)$('#voice').click()}
+  pause:()=>pauseFor('o piano'),
+  resume:resumePanels
 })
 // O vídeo e o piano não tocam juntos.
 const listen=setupListen({getClip:videoOf,getSong:()=>song,getId:()=>songId(base),read,write,tune:guitar.move,isPhone,
@@ -819,17 +903,21 @@ const strum=setupStrum({getSong:()=>song,toast,
       listen.close()
     }
     layout()
+    panelClosed()
   },
-  pause(){
-    const active=listening
-    if(active)voice.stop()
-    return active
-  },
-  resume:()=>{if(!listening)$('#voice').click()}
+  pause:()=>pauseFor('a batida'),
+  resume:resumePanels
 })
 const importer=$('#importer'), target=$('#target'), input=$('#text')
+// Importar pausa a escuta. Ao fechar, salvando ou não, ela volta.
+let importResume=false
+importer.addEventListener('close',()=>{
+  if(importResume && !listening)$('#voice').click()
+  importResume=false
+})
 $('#add').onclick=()=>{
   $('#options').close()
+  importResume=listening
   voice.stop()
   $('#save').reset()
   $('#copy').textContent='Nova versão de '+song.name
@@ -912,6 +1000,9 @@ if(isPhone())far(true)
 select(session.id===songId(base)?session.position:null)
 if(link)browse.record(base)
 if(landing(link))start.open()
+// Ao abrir o app, só liga sozinha se o microfone já foi liberado antes:
+// sem toque, o navegador não mostraria o pedido.
+else if(isPhone())navigator.permissions?.query({name:'microphone'}).then(p=>{if(p.state==='granted')phoneListen()},()=>{})
 loadIndex().then(()=>{strum.load();listen.load(true)})
 const storage=setupStorage(toast)
 if(!loaded.variants.some(v=>v.variant.startsWith('simplificada')))await loadExtras(loaded)

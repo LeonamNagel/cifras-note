@@ -48,10 +48,11 @@ export function setupGuitar({getSong,getSource,getTone,change,study,easy}){
   for(let n=0;n<10;n++)capo.add(new Option(capoLabel(n),n))
   function render(){
     const song=getSong()
-    const shift=song.shift
+    // Mostra o caminho mais curto: um abaixo é "−1", não "+11".
+    const shift=((song.shift%12)+18)%12-6
     find('.tune-step b').textContent=song.key||'—'
     find('.tune-step small:last-child').textContent=shift?
-      (shift>0?'+':'')+shift+(Math.abs(shift)===1?' semitom':' semitons'):'Tom original'
+      (shift>0?'+':'−')+Math.abs(shift)+(Math.abs(shift)===1?' semitom':' semitons'):'Tom original'
     find('.tune-row b').textContent=song.shape||'Tom não informado'
     capo.value=song.capo
     const warning=find('.tune-offset')

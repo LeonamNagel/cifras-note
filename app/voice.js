@@ -555,7 +555,14 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     activate()
   }
   button.onclick=toggle
+  // Quem só foi conferir a voz e desistiu volta a ser ouvido.
+  let resume=false
+  dialog.addEventListener('close',()=>{
+    if(resume && !recognizer)activate()
+    resume=false
+  })
   $('#voiceSettings').onclick=()=>{
+    resume=!!recognizer
     stop()
     $('#voiceSettings').closest('dialog')?.close()
     prompt()

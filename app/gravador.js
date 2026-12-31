@@ -32,10 +32,13 @@ export function summary(entries){
     if(last!==null && t-last>DEAF)gaps.push({de:seconds(last),ate:seconds(t),verso:verse})
     last=t
   }
+  // Nas repetidas, a ficha e os versos estão na entrada apontada por "igual".
+  const known=new Map()
   for(const entry of entries){
+    if(entry.tipo==='musica' && entry.ficha)known.set(entry.t,entry)
     if(entry.tipo==='musica' && entry.chave!==current?.chave){
       if(current)current.ate=entry.t
-      const {chave,ficha={},versos=[]}=entry
+      const {chave}=entry,{ficha={},versos=[]}=known.get(entry.igual) || entry
       songs.push(current={chave,...ficha,versos:versos.length,de:entry.t,ate:end})
     }
     if(entry.tipo==='escuta' && last===null)last=entry.t
@@ -49,6 +52,21 @@ export function summary(entries){
     musicas:songs.map(s=>({...s,de:seconds(s.de),ate:seconds(s.ate)})),
     toques:count('toque'),escutasNovas:entries.filter(e=>e.tipo==='escuta' && e.motivo).length,
     semTexto:gaps}
+}
+// Cada virada de página registra a música de novo. A ficha e os versos só
+// entram quando são novos. Abrir o piano rearruma as páginas e fechar volta
+// ao arranjo anterior: o que já foi registrado vem como "repetida", com "igual"
+// apontando o tempo da entrada completa que vale.
+export function once(seen,dados,ficha,t){
+  const full=JSON.stringify([ficha,dados.versos])
+  const known=seen.get(dados.chave) || new Map()
+  seen.set(dados.chave,known)
+  if(known.has(full)){
+    const {versos,...rest}=dados
+    return {...rest,repetida:true,igual:known.get(full)}
+  }
+  known.set(full,t)
+  return {...dados,ficha}
 }
 const seconds=ms=>Math.round(ms/100)/10
 // Hora do relógio de quem gravou, e não a de Londres.
@@ -73,8 +91,8 @@ export function fileName({inicio,musicas}){
 export const LIMIT=30*60
 const away=()=>!onNotebook(location.hostname)
 
-export function createRecorder({rail,toast,begin,about=()=>({}),quiet=()=>false}){
-  let entries=null,origin=0,stream,media,chunks=[],busy=false,clock
+export function createRecorder({rail,toast,begin,end=()=>{},about=()=>({}),quiet=()=>false}){
+  let entries=null,origin=0,stream,media,chunks=[],busy=false,clock,seen=new Map()
   const button=document.createElement('button')
   button.id='record'
   button.type='button'
@@ -87,8 +105,9 @@ export function createRecorder({rail,toast,begin,about=()=>({}),quiet=()=>false}
   }
   function log(tipo,dados={}){
     if(!entries || entries.length>=200000)return
-    if(tipo==='musica')dados={...dados,ficha:about()}
-    entries.push({t:Math.round(performance.now()-origin),tipo,...dados})
+    const t=Math.round(performance.now()-origin)
+    if(tipo==='musica')dados=once(seen,dados,about(),t)
+    entries.push({t,tipo,...dados})
   }
   async function start(){
     chunks=[]
@@ -108,6 +127,7 @@ export function createRecorder({rail,toast,begin,about=()=>({}),quiet=()=>false}
       stream?.getTracks().forEach(track=>track.stop())
     }
     entries=[]
+    seen=new Map()
     origin=performance.now()
     log('inicio',{som:audio,data:new Date().toISOString(),navegador:navigator.userAgent,tela:[innerWidth,innerHeight]})
     clock=setInterval(()=>{
@@ -125,6 +145,7 @@ export function createRecorder({rail,toast,begin,about=()=>({}),quiet=()=>false}
     const saved=entries
     entries=null
     label()
+    end()
     if(media && media.state!=='inactive')await new Promise(resolve=>{
       media.onstop=resolve
       media.stop()

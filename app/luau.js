@@ -39,6 +39,23 @@ export function rank(s,q,tags={}){
   return parts.every(w=>meta.includes(w) || data.lyrics.includes(w) || data.words.some(part=>similar(w,part))) && q.length>=4 ? 2 : 0
 }
 
+// O verso que explica por que a música apareceu na busca: o que tem a frase
+// inteira ou, sem ela, o maior número das palavras buscadas.
+export function lyricLine(s,q){
+  const source=s.completa || s
+  const words=q.split(' ').filter(w=>w.length>1)
+  let best='',most=0
+  for(const line of (source.sections || []).flatMap(part=>part.lines)){
+    const text=String(line).replace(/\[[^\]]+\]/g,'').replace(/\s+/g,' ').trim()
+    const plain=clean(text)
+    if(!plain)continue
+    if(plain.includes(q))return text
+    const hits=words.filter(w=>plain.split(' ').includes(w)).length
+    if(hits>most){most=hits;best=text}
+  }
+  return most>=Math.min(2,words.length)?best:''
+}
+
 // Estimativa pela forma exibida. Uma posição desconhecida nunca conta como fácil.
 export function profile(song){
   const chords=chordList(song)

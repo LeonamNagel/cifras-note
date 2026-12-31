@@ -282,7 +282,7 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
     const found=whole()?melody.phrases[phrase]?.notes:melody && index>=0?lineNotes(melody,all,index):null
     notes=found?sounding(found,melody,getSong(),octave):[]
     getLines().forEach(el=>el.classList.toggle('tuned',opened() && el===line))
-    $('#pianoOctave').textContent=octave?(octave>0?'+':'−')+Math.abs(octave)+' oitava':'Oitava'
+    $('#pianoOctave').textContent=octave?(octave>0?'+':'−')+Math.abs(octave)+(Math.abs(octave)===1?' oitava':' oitavas'):'Oitava'
     const {key:tone,shift}=getSong()
     $('#pianoTone').textContent='Tom '+(tone || '')+(shift?' ('+(shift>0?'+':'−')+Math.abs(shift)+')':'')
     chords=notes.length && !whole()?harmony():[]
