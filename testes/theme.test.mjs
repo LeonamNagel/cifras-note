@@ -26,7 +26,7 @@ test('os dois temas definem as mesmas cores e mantêm o contraste',()=>{
 
 function run(saved){
   const store=new Map(saved===undefined?[]:[['cifras:theme',saved]])
-  const button={setAttribute(k,v){this[k]=v}},meta={},root={dataset:{}}
+  const button={setAttribute(k,v){this[k]=v},teclado:false,soltou:0,matches(){return this.teclado},blur(){this.soltou++}},meta={},root={dataset:{}}
   let ready
   vm.runInNewContext(read('app/theme.js'),{
     localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},
@@ -44,6 +44,12 @@ test('o tema começa escuro, alterna e persiste',()=>{
   assert.equal(page.meta.content,themes.light.bar)
   assert.equal(page.button.title,'Usar tema escuro')
   assert.equal(run(page.store.get('cifras:theme')).root.dataset.theme,'light')
+  // O mouse solta o foco. Pelo teclado, ele fica no botão.
+  assert.equal(page.button.soltou,1)
+  page.button.teclado=true
+  page.button.onclick()
+  assert.equal(page.button.soltou,1)
+  assert.equal(page.root.dataset.theme,'dark')
 })
 test('o backup aceita só os temas conhecidos',()=>{
   const store=new Map()
