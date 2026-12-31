@@ -687,6 +687,16 @@ main.onclick=e=>{
   // No celular, um esbarrão fora da letra não muda a posição.
   if(!isPhone())move(e.clientX<innerWidth/2?-1:1)
 }
+// Fechar um painel com o foco dentro dele (Esc ou o ×) devolve o foco ao botão
+// que o abriu: senão ele cai no body e quem usa teclado se perde.
+for(const [panel,close,opener] of [['#piano','#pianoClose','#pianoOpen'],['#strum','#strumClose','#strumOpen'],['#listen','#listenClose','#listenOpen']]){
+  $(close).addEventListener('pointerdown',()=>{$(close).dataset.pointer='1'})
+  $(close).addEventListener('click',()=>{
+    const inside=$(panel).contains(document.activeElement) && !$(close).dataset.pointer
+    delete $(close).dataset.pointer
+    if(inside)requestAnimationFrame(()=>$(opener).focus())
+  })
+}
 onkeydown=e=>{
   if($('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey) return
   if(e.defaultPrevented || e.target.closest('input,textarea,select,[contenteditable]'))return

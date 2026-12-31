@@ -106,7 +106,7 @@ function sectionBlock(section,index){
     return el
   }
   const anonymous=/^Estrofe \d+$/.test(title) && !times
-  el.innerHTML=(anonymous?'':'<h3><span>'+String(index+1).padStart(2,'0')+'</span>'+escape(title)+repeat+'</h3>')+rowsOf(section).join('')
+  el.innerHTML=(anonymous?'':'<h3 aria-level="2"><span>'+String(index+1).padStart(2,'0')+'</span>'+escape(title)+repeat+'</h3>')+rowsOf(section).join('')
   if(note)el.insertAdjacentHTML('beforeend','<div class="note">'+escape(note)+'</div>')
   if(exception)el.insertAdjacentHTML('beforeend','<div class="exception">'+escape(exception)+'</div>')
   return el

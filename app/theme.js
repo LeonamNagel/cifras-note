@@ -48,6 +48,8 @@
   document.addEventListener('DOMContentLoaded',()=>{
     apply()
     for(const button of buttons())button.onclick=()=>{
+      // Com o mouse, o foco sai para o Espaço voltar a passar a cifra.
+      if(!button.matches(':focus-visible'))button.blur()
       theme=theme==='light'?'dark':'light'
       try{localStorage.setItem(key,JSON.stringify(theme))}catch{}
       apply()

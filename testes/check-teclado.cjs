@@ -42,6 +42,14 @@ const offscreen=p=>p.evaluate(()=>[...document.querySelectorAll('button,[tabinde
     await p.keyboard.press('Escape')
     await p.waitForSelector('#piano[hidden]',{state:'attached'})
     assert.equal(await focused(p),'#pianoOpen','Esc no piano volta ao botão Piano')
+    // Com o foco dentro do painel, o Esc também volta ao botão Piano.
+    await p.keyboard.press('Enter')
+    await p.waitForSelector('#piano:not([hidden])')
+    await tabTo(p,'#piano button')
+    await p.keyboard.press('Escape')
+    await p.waitForSelector('#piano[hidden]',{state:'attached'})
+    await p.waitForTimeout(100)
+    assert.equal(await focused(p),'#pianoOpen','Esc de dentro do piano volta ao botão Piano')
   }
 
   // Distância: o foco fica, o Tab alcança mapa, Favorita e Ensaio, e nada
@@ -67,6 +75,7 @@ const offscreen=p=>p.evaluate(()=>[...document.querySelectorAll('button,[tabinde
   assert.match(await name('#songs'),/trocar de música/)
   assert.equal(await p.locator('main [data-chord]').first().getAttribute('aria-label'),null,'acorde lido só pelo nome')
   assert.match(await p.textContent('h1'),/Stand By Me/i)
+  assert.equal(await p.evaluate(()=>!!document.querySelector('h1').closest('header,main,nav,[role]')),true,'o h1 fica dentro de uma região')
   await p.keyboard.press('/')
   await p.waitForSelector('#library[open]')
   assert.equal(await p.locator('#library h4').count(),0,'sem pular nível de título')
