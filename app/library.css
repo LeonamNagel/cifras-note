@@ -24,7 +24,7 @@
 #library .track.missing{color:var(--muted);overflow-wrap:anywhere}
 #library #results .track .addQueue:not([aria-pressed]){color:var(--gold);font-size:16px}
 #library #results .track .addQueue:not([aria-pressed]):last-child{padding-inline:10px}
-#library .sorting h4{flex:1;margin:0;padding:0}
+#library .sorting h3{flex:1;margin:0;padding:0}
 #library .parts{display:flex;gap:4px;margin:8px 10px;padding:3px;border-radius:10px;background:var(--field)}
 #library #results .parts button{flex:1;min-width:0;min-height:38px;padding:5px;font-size:14px;color:var(--muted);background:none;border:0}
 #library #results .parts button[aria-pressed=true]{color:var(--text);background:var(--raised);font-weight:650}

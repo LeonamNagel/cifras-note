@@ -66,6 +66,8 @@ const highlighted=p=>p.locator(column+' .singing, footer.carry .singing')
 async function expectLine(p,line,col){
   assert.equal(await highlighted(p).count(),1,'Um único destaque')
   assert.equal(await anchor(highlighted(p)),line,'Verso em acompanhamento')
+  assert.equal(await p.locator('[aria-current=true]').count(),1,'Só o verso atual tem aria-current')
+  assert.equal(await highlighted(p).getAttribute('aria-current'),'true','O leitor de tela acha o verso atual')
   if(col!==undefined)assert.equal(await rows(p,col).evaluateAll(a=>a.some(el=>el.matches('.singing'))),
     true,'Esperava destaque na coluna '+(col+1))
 }

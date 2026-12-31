@@ -100,7 +100,7 @@ export function createRecorder({rail,toast,begin,end=()=>{},about=()=>({}),quiet
   function label(){
     const seconds=entries?Math.floor((performance.now()-origin)/1000):0
     button.ariaPressed=String(!!entries)
-    button.ariaLabel=button.title=entries?'Parar e salvar a gravação':'Gravar a roda para análise (som e acompanhamento'+(away()?', enviados para a nuvem do Cifras Note)':')')
+    button.ariaLabel=button.title=entries?'Gravando. Parar e salvar a gravação':'Gravar a roda para análise (som e acompanhamento'+(away()?', enviados para a nuvem do Cifras Note)':')')
     button.querySelector('span').textContent=entries?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):''
   }
   function log(tipo,dados={}){
@@ -172,7 +172,7 @@ export function createRecorder({rail,toast,begin,end=()=>{},about=()=>({}),quiet
   async function press(){
     if(busy)return
     busy=true
-    button.blur()
+    if(!button.matches(':focus-visible'))button.blur()
     try{await (entries?finish():start())}
     catch{toast('Não foi possível salvar a gravação.')}
     finally{busy=false}

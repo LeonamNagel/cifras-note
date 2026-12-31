@@ -352,7 +352,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     else upNext(now,start)
   }
   function upNext(now,start){
-    list.append(node('h4','Tocando · '+now.name))
+    list.append(node('h3','Tocando · '+now.name))
     const controls=node('div','','luauTools')
     if(queue.length){
       const go=button('Tocar próxima',next,'primary')
@@ -388,7 +388,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
       row.append(open,put)
       list.append(row)
     }
-    list.append(node('h4','Novo repertório'))
+    list.append(node('h3','Novo repertório'))
     const create=(ids,then)=>{
       const value=setName.value.trim()
       if(!value || sets.some(s=>clean(s.name)===clean(value))){
@@ -417,7 +417,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     show('all')
   }
   function openedSet(set){
-    list.append(node('h4',set.name+' · '+set.ids.length))
+    list.append(node('h3',set.name+' · '+set.ids.length))
     const tools=node('div','','luauTools')
     const put=button('Pôr na fila',()=>{enqueue(set.ids);luauPart('queue')},'primary')
     put.disabled=!set.ids.length
@@ -465,7 +465,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
         row.append(open)
         rows.push(row)
       }
-      if(rows.length)list.append(node('h4',title),...rows)
+      if(rows.length)list.append(node('h3',title),...rows)
     }
     const tools=node('div','','luauTools')
     tools.append(button('Marcar clima e estilo de '+now.name,configure))
@@ -481,7 +481,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
     const keys=order.get(name).filter(key=>tracks.has(key))
     // O que entrou depois, como uma cifra que acabou de carregar, vai para o fim.
     if(name!=='mix')keys.push(...[...tracks.keys()].filter(key=>!keys.includes(key)))
-    list.append(node('h4',label+' · '+keys.length))
+    list.append(node('h3',label+' · '+keys.length))
     const tools=node('div','','luauTools')
     const some=link?keys.slice(0,8):keys
     const put=button(link && keys.length>8?'Pôr as 8 primeiras na fila':'Pôr todas na fila',()=>{enqueue(some);luauPart('queue')},'primary')
@@ -507,7 +507,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
       for(const [title,group] of [['Mesma sequência, já no mesmo tom','ready'],
         ['Mesma sequência, em outro tom ou capo','moved'],['Passagens em comum','passage']]){
         const part=found.filter(r=>r.group===group)
-        if(part.length)list.append(node('h4',title+' · '+part.length))
+        if(part.length)list.append(node('h3',title+' · '+part.length))
         for(const {track,names} of part)result(find(track.id),names,true)
       }
     }else for(const key of keys)result(find(key),name==='medley'?overlap(start,tracks.get(key)):'',link)
@@ -523,7 +523,7 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
       render()
       list.querySelector('.sorting button')?.focus({preventScroll:true})
     }
-    bar.append(node('h4',title),button(shuffled?'Misturar de novo':'Misturar',()=>set(true)))
+    bar.append(node('h3',title),button(shuffled?'Misturar de novo':'Misturar',()=>set(true)))
     if(shuffled)bar.append(button('A a Z',()=>set(false),'','A a Z, voltar à ordem alfabética'))
     list.append(bar)
   }
@@ -625,10 +625,10 @@ export function createLibrary(songs,read,choose,{current,toast,refresh,prepared}
       const top=filter==='all' && !q && !random?recent.map(find).filter(s=>s && matches(s)).slice(0,3):[]
       if(sortable && ranked.length>1)mixing('Músicas · '+ranked.length)
       if(top.length){
-        list.append(node('h4','Tocadas recentemente'))
+        list.append(node('h3','Tocadas recentemente'))
         for(const s of top)result(s)
       }
-      if(ranked.length>top.length && (top.length || !sortable || ranked.length===1))list.append(node('h4',top.length?'Outras músicas':(q?'Resultados · ':'Músicas · ')+ranked.length))
+      if(ranked.length>top.length && (top.length || !sortable || ranked.length===1))list.append(node('h3',top.length?'Outras músicas':(q?'Resultados · ':'Músicas · ')+ranked.length))
       // Achada pela letra, a música mostra o verso que tem o que foi buscado.
       for(const {s,score} of ranked)if(!top.includes(s))result(s,q && [6,4,2].includes(score)?lyricLine(s,q):'')
     }

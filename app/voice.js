@@ -120,14 +120,17 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   let shadow=null,advanced=null,spent=null,tapped=-1,chosen=-1,begun=0
   let heardFrom=0,renewal,failures=0
   let align,recover,foreign,crowd,chant,refrain,sooner,kinds,guess,proposal,lastMove=0,lastWord=0,interval=0
+  // A região viva do botão só muda quando o texto muda: reescrever o mesmo
+  // texto faz o leitor de tela repetir "Parar" a cada verso.
   function status(text){
-    button.querySelector('span').textContent=text
+    const span=button.querySelector('span'),name=recognizer?'Parar microfone · '+text:'Acompanhar por voz'
+    if(span.textContent!==text)span.textContent=text
     button.ariaPressed=String(!!recognizer)
-    button.ariaLabel=recognizer?'Parar microfone · '+text:'Acompanhar por voz'
-    button.title=button.ariaLabel+' (Shift)'
+    if(button.ariaLabel!==name){button.ariaLabel=name;button.title=name+' (Shift)'}
   }
   function clear(){
     rows[cursor]?.el.classList.remove('singing')
+    rows[cursor]?.el.removeAttribute('aria-current')
     cursor=-1
   }
   function startPhrase(){
@@ -188,6 +191,8 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
     cursor=index
     const el=rows[cursor].el
     el.classList.add('singing')
+    // O leitor de tela acha o verso atual sem que ele seja anunciado a cada troca.
+    el.setAttribute('aria-current','true')
     onLine(el,manual)
   }
   // Da metade da coluna em diante, o trecho seguinte já aparece: quem toca
@@ -544,7 +549,7 @@ export function createVoice({advance,jump,setMode,clearCarry,onActive,onLine=()=
   const preference='cifras:anticipate'
   try{auto=localStorage.getItem(preference)!=='false'}catch{}
   function activate(){
-    button.blur()
+    if(!button.matches(':focus-visible'))button.blur()
     onActive(true)
     setMode(auto)
     listen()

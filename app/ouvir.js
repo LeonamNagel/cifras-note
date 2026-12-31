@@ -169,7 +169,7 @@ export function setupListen({getSong,getId,getClip,read,write,tune,resize,isPhon
   }
   $('#listenNormal').onclick=()=>change(false)
   $('#listenSing').onclick=()=>change(true)
-  button.onclick=()=>{button.blur();toggle(!opened())}
+  button.onclick=()=>{if(!button.matches(':focus-visible'))button.blur();toggle(!opened())}
   $('#listenClose').onclick=()=>toggle(false)
   $('#listenFlat').onclick=()=>tune(-1)
   $('#listenSharp').onclick=()=>tune(1)

@@ -1,8 +1,11 @@
 import {isChord} from './parser.js'
 
 const escape=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+// Na Distância a letra corre sozinha e os versos de fora da tela não aparecem:
+// ali o Tab fica só nos controles.
 function chordAttr(chord){
-  return ' data-chord="'+chord+'" role="button" tabindex="0" aria-label="Ver acorde '+chord+'"'
+  const far=globalThis.document?.body?.classList.contains('distance')
+  return ' data-chord="'+chord+'" role="button" tabindex="'+(far?-1:0)+'" title="Ver acorde '+chord+'"'
 }
 // Divida a sequência em ciclos. Cada volta repetida vale um só trecho com a
 // contagem, então "G D C G D C G" vira G D C 2× e G. Nenhum acorde se perde.

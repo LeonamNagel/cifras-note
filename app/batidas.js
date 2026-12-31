@@ -216,7 +216,7 @@ export function setupStrum({getSong,resize,pause,resume,toast}){
     draw()
   }
   button.onclick=()=>{
-    button.blur()
+    if(!button.matches(':focus-visible'))button.blur()
     if(!list.length)return toast('Esta música não tem batida sugerida.')
     toggle(!opened())
   }

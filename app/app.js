@@ -135,8 +135,11 @@ function shine(){
   button.ariaPressed=String(on)
   button.ariaLabel=button.title=(on?'Tirar das favoritas':'Favoritar')+' (V)'
 }
+// Depois do clique, o foco sai do botão para o Espaço voltar a passar a cifra.
+// Quem chegou pelo teclado continua nele: o Enter seguinte tem de funcionar.
+function letGo(el){if(el && !el.matches(':focus-visible'))el.blur()}
 $('#favorite').onclick=()=>{
-  $('#favorite').blur()
+  letGo($('#favorite'))
   toast(song.name+(browse.favor(song)?' entrou nas favoritas.':' saiu das favoritas.'))
 }
 function upcoming(){
@@ -411,9 +414,10 @@ function select(anchor,keep=false){
   const before=song.capo
   song=prepared(base)
   if(!keep && easyOn() && (song.capo || before))toast(song.capo?'Capo na '+song.capo+'ª casa':'Sem capo')
-  picker.blur()
-  document.activeElement.blur()
+  letGo(picker)
+  letGo(document.activeElement)
   $('#title').textContent=song.name
+  $('#songHeading').textContent=song.name+' · '+(song.artist || 'Minha cifra')
   const artist=document.createElement('small')
   artist.textContent=song.artist || 'Minha cifra'
   $('#title').append(artist)
@@ -710,7 +714,7 @@ onkeydown=e=>{
   }
 }
 function resizeFont(step){
-  document.activeElement.blur()
+  letGo(document.activeElement)
   if(isPhone()){
     write('phoneZoom',Math.round(Math.max(.7,Math.min(1.6,read('cifras:phoneZoom',1)+Math.sign(step)*.1))*10)/10)
     layout()
@@ -737,7 +741,7 @@ async function wake(){
 }
 function stage(active){
   if(!active)far(false)
-  full.blur()
+  letGo(full)
   document.body.classList.toggle('stage',active)
   document.body.classList.toggle('compact',active)
   $('#reveal').hidden=!active
@@ -774,7 +778,7 @@ function far(active){
 // O modo Distância usa a tela cheia do Palco. Sair do Palco sai dos dois, e
 // sair da Distância também sai do Palco quando foi ela que o abriu.
 $('#distance').onclick=async()=>{
-  $('#distance').blur()
+  letGo($('#distance'))
   if(distance && !isPhone()){
     const owned=farStage
     far(false)
@@ -817,7 +821,7 @@ function resumePanels(){
   panelPaused=false
 }
 $('#stageVoice').onclick=()=>{
-  $('#stageVoice').blur()
+  letGo($('#stageVoice'))
   $('#voice').click()
 }
 $('#reveal').onclick=()=>{document.body.classList.toggle('compact');layout()}

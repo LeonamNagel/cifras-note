@@ -375,7 +375,7 @@ export function setupPiano({getSong,getRows,getPosition,reveal,tune,resize,toast
     else refresh()
   }
   button.onclick=()=>{
-    button.blur()
+    if(!button.matches(':focus-visible'))button.blur()
     // O atalho P chega aqui mesmo com o botão escondido.
     if(!melody)return toast('Esta música ainda não tem melodia no piano.')
     toggle(!opened())

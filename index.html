@@ -22,8 +22,8 @@
 <link rel="stylesheet" href="app/inicio.css">
 <link rel="stylesheet" href="app/celular.css">
 <header>
-  <strong><button id="goHome" title="Início (H)" aria-label="Início"><svg viewBox="0 0 40 42"><path fill="currentColor" stroke="none" d="M2 11C4 -2 36 -2 38 11Q40 24 24 39Q20 43 16 39Q0 24 2 11"/><path stroke="#161616" stroke-width="3" d="M11 16v4m6-10v16m6-13v10m6-8v5"/></svg>Cifras<span>Note</span></button></strong>
-  <button class="picker" id="songs" aria-haspopup="dialog" aria-keyshortcuts="/" title="Buscar música (/)"><img src="imagens/praia.svg" alt=""><b id="title">Abrindo repertório…</b><i data-icon="search"></i></button>
+  <strong><button id="goHome" title="Início (H)" aria-label="Cifras Note, Início"><svg viewBox="0 0 40 42"><path fill="currentColor" stroke="none" d="M2 11C4 -2 36 -2 38 11Q40 24 24 39Q20 43 16 39Q0 24 2 11"/><path stroke="#161616" stroke-width="3" d="M11 16v4m6-10v16m6-13v10m6-8v5"/></svg>Cifras<span>Note</span></button></strong>
+  <button class="picker" id="songs" aria-haspopup="dialog" aria-keyshortcuts="/" title="Buscar música (/)"><img src="imagens/praia.svg" alt=""><b id="title">Abrindo repertório…</b><i data-icon="search"></i><span class="sr-only">, trocar de música</span></button>
   <button id="key" title="Tom e capotraste" aria-haspopup="dialog">Tom</button>
   <button id="about" title="Escolher versão e ver a fonte"><span>Versão</span><i data-icon="down"></i></button>
   <nav aria-label="Tamanho da letra">
@@ -40,7 +40,7 @@
 </header>
 <div id="rail">
   <button id="railHome" aria-label="Início" title="Início (H)"><i data-icon="home"></i></button>
-  <button id="map" aria-label="Navegar pelas seções" title="Ir para seção (S)"><i data-icon="map"></i><span></span></button>
+  <button id="map" aria-haspopup="dialog" title="Ir para seção (S)"><i data-icon="map"></i><span></span></button>
   <div id="markers"></div>
   <button id="favorite" aria-pressed="false" aria-label="Favoritar (V)" title="Favoritar (V)"><i data-icon="star"></i><span>Favorita</span></button>
   <button id="practice" title="Modo ensaio (E)"><i data-icon="repeat"></i><span>Ensaio</span></button>
@@ -57,6 +57,7 @@
 </div>
 <div id="loop" hidden></div>
 <div id="room">
+<h1 id="songHeading" class="sr-only"></h1>
 <main aria-label="Cifra"></main>
 <section id="listen" aria-label="Vídeo da música" hidden>
   <div class="listenRow" id="listenKind" role="group" aria-label="O que tocar"><button id="listenNormal" aria-pressed="true">Original</button><button id="listenSing" aria-pressed="false"><i data-icon="mic"></i>Karaokê</button></div>
